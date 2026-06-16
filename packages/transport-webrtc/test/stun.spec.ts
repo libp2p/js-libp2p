@@ -3,7 +3,7 @@ import { expect } from 'aegir/chai'
 import Sinon from 'sinon'
 import { handleStunRequest, isIcePwd, isIceUfrag } from '../src/private-to-public/utils/stun.ts'
 import { genUfrag } from '../src/util.ts'
-import type { IceUdpMuxRequest } from 'node-datachannel'
+import type { nonstandard } from '@webrtc-node/webrtc'
 
 describe('isIceUfrag', () => {
   it('accepts a generated ufrag', () => {
@@ -92,7 +92,7 @@ describe('handleStunRequest', () => {
   const clientPwd = 'clientPassword1234567890'
   const v2ServerUfrag = `libp2p+webrtc+v2/${clientPwd}`
 
-  function request (ufrag: string | null, localUfrag?: string): IceUdpMuxRequest {
+  function request (ufrag: string | null, localUfrag?: string): nonstandard.IceUdpMuxRequest {
     return { ufrag: ufrag as string, localUfrag: localUfrag as string, host: '1.2.3.4', port: 1234 }
   }
 
