@@ -1,68 +1,81 @@
 import { InvalidParametersError } from '@libp2p/interface'
 import { Crypto } from '@peculiar/webcrypto'
-import { PeerConnection } from 'node-datachannel'
-import { RTCPeerConnection } from 'node-datachannel/polyfill'
+import { nonstandard } from '@webrtc-node/webrtc'
 import { DEFAULT_ICE_SERVERS, MAX_MESSAGE_SIZE } from '../../constants.ts'
 import { DataChannelMuxerFactory } from '../../muxer.ts'
+import { RTCPeerConnection } from '../../webrtc/index.ts'
 import { generateTransportCertificate } from './generate-certificates.ts'
 import { isIcePwd, isIceUfrag } from './stun.ts'
 import type { DataChannelOptions, TransportCertificate } from '../../index.ts'
 import type { CounterGroup, Logger } from '@libp2p/interface'
-import type { CertificateFingerprint } from 'node-datachannel'
+import type { RTCPeerConnection as NodeRTCPeerConnection } from '@webrtc-node/webrtc'
 
 const crypto = new Crypto()
 
-interface DirectRTCPeerConnectionInit extends RTCConfiguration {
+// the nonstandard functions take the class as @webrtc-node/webrtc declares it
+function native (peerConnection: globalThis.RTCPeerConnection): NodeRTCPeerConnection {
+  return peerConnection as unknown as NodeRTCPeerConnection
+}
+
+interface DirectRTCPeerConnectionInit {
+  configuration: RTCConfiguration
   ufrag: string
   pwd: string
-  peerConnection: PeerConnection
+  certificate: TransportCertificate
+
+  /**
+   * Join the UDP mux that is listening on this port
+   */
+  enableIceUdpMux: boolean
+  muxPort?: number
 }
 
 export class DirectRTCPeerConnection extends RTCPeerConnection {
-  private peerConnection: PeerConnection
   private readonly ufrag: string
   private readonly pwd: string
 
   constructor (init: DirectRTCPeerConnectionInit) {
-    super(init)
+    super({
+      ...init.configuration,
+      certificates: [
+        nonstandard.importCertificate({
+          certificatePem: init.certificate.pem,
+          privateKeyPem: init.certificate.privateKey
+        })
+      ]
+    })
 
-    this.peerConnection = init.peerConnection
     this.ufrag = init.ufrag
     this.pwd = init.pwd
 
-    // make sure C++ peer connection is garbage collected
-    // https://github.com/murat-dogan/node-datachannel/issues/366#issuecomment-3228453155
-    this.addEventListener('connectionstatechange', () => {
-      switch (this.connectionState) {
-        case 'closed':
-          this.peerConnection.close()
-          break
-        default:
-          break
-      }
+    nonstandard.configurePeerConnection(native(this), {
+      // the noise handshake authenticates the remote fingerprint
+      disableFingerprintVerification: true,
+      enableIceUdpMux: init.enableIceUdpMux,
+      iceUdpMuxPort: init.muxPort,
+      maxMessageSize: MAX_MESSAGE_SIZE
     })
   }
 
   async createOffer (): Promise<globalThis.RTCSessionDescriptionInit | any> {
     // have to set the ICE credentials before creating the offer
-    this.setLocalCredentials('offer')
+    this.setLocalCredentials()
 
     return super.createOffer()
   }
 
   async createAnswer (): Promise<globalThis.RTCSessionDescriptionInit | any> {
     // have to set the ICE credentials before creating the answer
-    this.setLocalCredentials('answer')
+    this.setLocalCredentials()
 
     return super.createAnswer()
   }
 
-  // node-datachannel needs the ICE credentials set before the description is
-  // created. On the server they come from an attacker-controlled STUN username
-  // and an invalid value aborts the process inside the native ICE stack, so
-  // reject it with a recoverable error first. The browser path uses a native
+  // The ICE credentials have to be set before the description is created. On the
+  // server they come from an attacker-controlled STUN username, so reject an
+  // invalid value with a recoverable error first. The browser path uses a native
   // RTCPeerConnection and never reaches this class.
-  private setLocalCredentials (type: 'offer' | 'answer'): void {
+  private setLocalCredentials (): void {
     if (this.connectionState !== 'new') {
       return
     }
@@ -71,35 +84,29 @@ export class DirectRTCPeerConnection extends RTCPeerConnection {
       throw new InvalidParametersError('ufrag or pwd is not a valid ICE credential')
     }
 
-    this.peerConnection?.setLocalDescription(type, {
+    nonstandard.setLocalIceCredentials(native(this), {
       iceUfrag: this.ufrag,
       icePwd: this.pwd
     })
   }
 
-  remoteFingerprint (): CertificateFingerprint {
-    if (this.peerConnection == null) {
-      throw new Error('Invalid state: peer connection not set')
-    }
+  // RTCPeerConnection does not fire an event when it is closed locally, but the
+  // listener relies on one to stop tracking the connection
+  close (): void {
+    const wasClosed = this.connectionState === 'closed'
 
-    return this.peerConnection.remoteFingerprint()
-  }
-}
+    super.close()
 
-function mapIceServers (iceServers?: RTCIceServer[]): string[] {
-  return iceServers
-    ?.map((server) => {
-      const urls = Array.isArray(server.urls) ? server.urls : [server.urls]
-
-      return urls.map((url) => {
-        if (server.username != null && server.credential != null) {
-          const [protocol, rest] = url.split(/:(.*)/)
-          return `${protocol}:${server.username}:${server.credential}@${rest}`
-        }
-        return url
+    if (!wasClosed) {
+      queueMicrotask(() => {
+        this.dispatchEvent(new Event('connectionstatechange'))
       })
-    })
-    .flat() ?? []
+    }
+  }
+
+  remoteFingerprint (): nonstandard.CertificateFingerprint | null {
+    return nonstandard.getRemoteFingerprint(native(this))
+  }
 }
 
 export interface CreateDialerRTCPeerConnectionOptions {
@@ -113,8 +120,8 @@ export interface CreateDialerRTCPeerConnectionOptions {
 
   /**
    * The port of the UDP mux that received the STUN binding request. Without it
-   * libjuice joins the agent to the first registered mux, which may be bound to
-   * another address family
+   * the agent joins the oldest open mux, which may be bound to another address
+   * family
    */
   muxPort?: number
 }
@@ -141,26 +148,18 @@ export async function createDialerRTCPeerConnection (role: 'client' | 'server', 
   const pwd = options.pwd ?? ufrag
 
   const peerConnection = new DirectRTCPeerConnection({
-    ...rtcConfig,
+    configuration: {
+      ...rtcConfig,
+      iceServers: rtcConfig?.iceServers ?? DEFAULT_ICE_SERVERS.map(urls => ({ urls }))
+    },
     ufrag,
     pwd,
-    peerConnection: new PeerConnection(`${role}-${Date.now()}`, {
-      disableFingerprintVerification: true,
-      disableAutoNegotiation: true,
-      certificatePemFile: options.certificate.pem,
-      keyPemFile: options.certificate.privateKey,
-      enableIceUdpMux: role === 'server',
-      // the native layer only ignores ranges like 0-0 or 1024-65535, so a single
-      // port always pins the agent to that mux
-      portRangeBegin: options.muxPort,
-      portRangeEnd: options.muxPort,
-      maxMessageSize: MAX_MESSAGE_SIZE,
-      iceServers: mapIceServers(rtcConfig?.iceServers ?? DEFAULT_ICE_SERVERS.map(urls => ({ urls })))
-    })
+    certificate: options.certificate,
+    enableIceUdpMux: role === 'server',
+    muxPort: options.muxPort
   })
 
   const muxerFactory = new DataChannelMuxerFactory({
-    // @ts-expect-error https://github.com/murat-dogan/node-datachannel/pull/370
     peerConnection,
     metrics: options.events,
     log: options.log,
