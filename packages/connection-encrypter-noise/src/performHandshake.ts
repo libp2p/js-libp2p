@@ -5,7 +5,7 @@ import {
   logRemoteStaticKey,
   logCipherState
 } from './logger.ts'
-import { ZEROLEN, XXHandshakeState } from './protocol.ts'
+import { ZEROLEN, XX_PATTERN } from './protocol.ts'
 import { createHandshakePayload, decodeHandshakePayload } from './utils.ts'
 import type { HandshakeResult, HandshakeParams } from './types.ts'
 import type { AbortOptions } from '@libp2p/interface'
@@ -14,9 +14,10 @@ export async function performHandshakeInitiator (init: HandshakeParams, options?
   const { log, connection, crypto, privateKey, prologue, s, remotePeer, extensions } = init
 
   const payload = await createHandshakePayload(privateKey, s.publicKey, extensions)
-  const xx = new XXHandshakeState({
+  const pattern = init.pattern ?? XX_PATTERN
+  const xx = pattern.createState({
     crypto,
-    protocolName: 'Noise_XX_25519_ChaChaPoly_SHA256',
+    protocolName: pattern.protocolName,
     initiator: true,
     prologue,
     s
@@ -57,9 +58,10 @@ export async function performHandshakeResponder (init: HandshakeParams, options?
   const { log, connection, crypto, privateKey, prologue, s, remotePeer, extensions } = init
 
   const payload = await createHandshakePayload(privateKey, s.publicKey, extensions)
-  const xx = new XXHandshakeState({
+  const pattern = init.pattern ?? XX_PATTERN
+  const xx = pattern.createState({
     crypto,
-    protocolName: 'Noise_XX_25519_ChaChaPoly_SHA256',
+    protocolName: pattern.protocolName,
     initiator: false,
     prologue,
     s

@@ -7,10 +7,12 @@ import { wrapCrypto } from './crypto.ts'
 import { uint16BEDecode, uint16BEEncode } from './encoder.ts'
 import { registerMetrics } from './metrics.ts'
 import { performHandshakeInitiator, performHandshakeResponder } from './performHandshake.ts'
+import { XX_PATTERN } from './protocol.ts'
 import { toMessageStream } from './utils.ts'
 import type { ICryptoInterface } from './crypto.ts'
 import type { NoiseComponents } from './index.ts'
 import type { MetricsRegistry } from './metrics.ts'
+import type { HandshakePattern } from './protocol.ts'
 import type { HandshakeResult, ICrypto, INoiseConnection, INoiseExtensions, KeyPair } from './types.ts'
 import type { PeerId, SecuredConnection, PrivateKey, StreamMuxerFactory, SecureConnectionOptions, Logger, MessageStream } from '@libp2p/interface'
 import type { LengthPrefixedStream } from '@libp2p/utils'
@@ -29,8 +31,26 @@ export interface NoiseInit {
   prologueBytes?: Uint8Array
 }
 
+/**
+ * Options a subclass can use to run a different handshake on top of the
+ * shared connection encrypter
+ */
+export interface NoiseVariant {
+  protocol: string
+  pattern: HandshakePattern
+  metricsPrefix: string
+  logName: string
+}
+
+const CLASSICAL_VARIANT: NoiseVariant = {
+  protocol: '/noise',
+  pattern: XX_PATTERN,
+  metricsPrefix: 'libp2p_noise',
+  logName: 'libp2p:noise'
+}
+
 export class Noise implements INoiseConnection {
-  public protocol = '/noise'
+  public protocol: string
   public crypto: ICrypto
 
   private readonly prologue: Uint8Array
@@ -39,20 +59,23 @@ export class Noise implements INoiseConnection {
   private readonly metrics?: MetricsRegistry
   private readonly components: NoiseComponents
   private readonly log: Logger
+  private readonly pattern: HandshakePattern
 
-  constructor (components: NoiseComponents, init: NoiseInit = {}) {
+  constructor (components: NoiseComponents, init: NoiseInit = {}, variant: NoiseVariant = CLASSICAL_VARIANT) {
     const { staticNoiseKey, extensions, crypto, prologueBytes } = init
     const { metrics } = components
 
     this.components = components
-    this.log = components.logger.forComponent('libp2p:noise')
+    this.protocol = variant.protocol
+    this.pattern = variant.pattern
+    this.log = components.logger.forComponent(variant.logName)
     const _crypto = crypto ?? defaultCrypto
     this.crypto = wrapCrypto(_crypto)
     this.extensions = {
       webtransportCerthashes: [],
       ...extensions
     }
-    this.metrics = metrics ? registerMetrics(metrics) : undefined
+    this.metrics = metrics ? registerMetrics(metrics, variant.metricsPrefix) : undefined
 
     if (staticNoiseKey) {
       // accepts x25519 private key of length 32
@@ -177,6 +200,7 @@ export class Noise implements INoiseConnection {
         crypto: this.crypto,
         prologue: this.prologue,
         s: this.staticKey,
+        pattern: this.pattern,
         extensions: {
           streamMuxers,
           webtransportCerthashes: [],
@@ -214,6 +238,7 @@ export class Noise implements INoiseConnection {
         crypto: this.crypto,
         prologue: this.prologue,
         s: this.staticKey,
+        pattern: this.pattern,
         extensions: {
           streamMuxers,
           webtransportCerthashes: [],

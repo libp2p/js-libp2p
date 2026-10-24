@@ -1,5 +1,6 @@
 import type { Nonce } from './nonce.ts'
 import type { NoiseExtensions, NoiseHandshakePayload } from './proto/payload.ts'
+import type { HandshakePattern } from './protocol.ts'
 import type { ConnectionEncrypter, Logger, PeerId, PrivateKey } from '@libp2p/interface'
 import type { LengthPrefixedStream } from '@libp2p/utils'
 import type { Uint8ArrayList } from 'uint8arraylist'
@@ -27,6 +28,8 @@ export interface HandshakeParams {
   s: KeyPair
   remotePeer?: PeerId
   extensions?: NoiseExtensions
+  /** defaults to the classical XX pattern */
+  pattern?: HandshakePattern
 }
 
 export interface HandshakeResult {

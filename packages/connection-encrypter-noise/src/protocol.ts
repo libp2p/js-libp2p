@@ -238,9 +238,31 @@ export abstract class AbstractHandshakeState implements IHandshakeState {
 }
 
 /**
+ * The surface `performHandshake*` needs from a three message XX style
+ * handshake state
+ */
+export interface XXPatternState extends IHandshakeState {
+  ss: SymmetricState
+  writeMessageA(payload: Uint8Array | Uint8ArrayList): Uint8Array | Uint8ArrayList
+  readMessageA(message: Uint8ArrayList): Uint8Array | Uint8ArrayList
+  writeMessageB(payload: Uint8Array | Uint8ArrayList): Uint8Array | Uint8ArrayList
+  readMessageB(message: Uint8ArrayList): Uint8Array | Uint8ArrayList
+  writeMessageC(payload: Uint8Array | Uint8ArrayList): Uint8Array | Uint8ArrayList
+  readMessageC(message: Uint8ArrayList): Uint8Array | Uint8ArrayList
+}
+
+/**
+ * Names a handshake and knows how to build the state machine that runs it
+ */
+export interface HandshakePattern {
+  protocolName: string
+  createState(init: HandshakeStateInit): XXPatternState
+}
+
+/**
  * A IHandshakeState that's optimized for the XX pattern
  */
-export class XXHandshakeState extends AbstractHandshakeState {
+export class XXHandshakeState extends AbstractHandshakeState implements XXPatternState {
   // e
   writeMessageA (payload: Uint8Array | Uint8ArrayList): Uint8Array | Uint8ArrayList {
     return new Uint8ArrayList(this.writeE(), this.ss.encryptAndHash(payload))
@@ -310,4 +332,9 @@ function hashProtocolName (crypto: ICrypto, protocolName: Uint8Array): Uint8Arra
   } else {
     return crypto.hash(protocolName)
   }
+}
+
+export const XX_PATTERN: HandshakePattern = {
+  protocolName: 'Noise_XX_25519_ChaChaPoly_SHA256',
+  createState: (init) => new XXHandshakeState(init)
 }
