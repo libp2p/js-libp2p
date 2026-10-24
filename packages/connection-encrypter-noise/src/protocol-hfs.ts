@@ -26,7 +26,7 @@ import { Uint8ArrayList } from 'uint8arraylist'
 import { InvalidCryptoExchangeError } from './errors.ts'
 import { AbstractHandshakeState } from './protocol.ts'
 import type { IKem, KemKeyPair } from './kem.ts'
-import type { HandshakeStateInit } from './protocol.ts'
+import type { HandshakePattern, HandshakeStateInit } from './protocol.ts'
 
 export const NOISE_HFS_PROTOCOL_NAME = 'Noise_XXhfs_25519+MLKEM768_ChaChaPoly_SHA256'
 
@@ -251,5 +251,15 @@ export class XXhfsHandshakeState extends AbstractHandshakeState {
     } catch (e) {
       throw new InvalidCryptoExchangeError(`pq-handshake stage 2: ${(e as Error).message}`)
     }
+  }
+}
+
+/**
+ * The XXhfs handshake pattern, bound to a KEM backend
+ */
+export function xxhfsPattern (kem: IKem): HandshakePattern {
+  return {
+    protocolName: NOISE_HFS_PROTOCOL_NAME,
+    createState: (init) => new XXhfsHandshakeState({ ...init, kem })
   }
 }
