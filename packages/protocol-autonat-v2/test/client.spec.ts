@@ -1087,4 +1087,32 @@ describe('autonat v2 - client', () => {
     expect(addressManager.confirmObservedAddr.called)
       .to.be.false('Confirmed an address the remote never verified')
   })
+
+  it('should pass the caller signal when checking if a random peer is dialable', async () => {
+    addressManager.getAddressesWithMetadata.returns([{
+      multiaddr: multiaddr('/ip4/123.123.123.123/tcp/28319'),
+      verified: false,
+      type: 'observed',
+      expires: 0
+    }])
+
+    const peerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    randomWalk.walk.callsFake(async function * () {
+      yield { id: peerId, multiaddrs: [multiaddr('/ip4/124.124.124.124/tcp/28319')] }
+    })
+
+    const controller = new AbortController()
+    let abortedSignalSeen = false
+
+    connectionManager.isDialable.callsFake(async (multiaddrs, options) => {
+      controller.abort()
+      abortedSignalSeen = options?.signal?.aborted === true
+      return false
+    })
+
+    await service.client.findRandomPeers({ signal: controller.signal })
+
+    expect(connectionManager.isDialable.called).to.be.true()
+    expect(abortedSignalSeen).to.be.true('isDialable did not receive a signal that follows the caller signal')
+  })
 })
