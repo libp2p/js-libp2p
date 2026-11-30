@@ -111,6 +111,13 @@
     * @libp2p/websockets bumped from ^8.0.14 to ^8.0.15
     * libp2p bumped from ^1.2.2 to ^1.2.3
 
+## [7.0.5](https://github.com/libp2p/js-libp2p/compare/webrtc-v7.0.4...webrtc-v7.0.5) (2026-11-30)
+
+
+### Bug Fixes
+
+* revert @peculiar/x509 v3 bump in tls and webrtc ([#3746](https://github.com/libp2p/js-libp2p/issues/3746)) ([dac3122](https://github.com/libp2p/js-libp2p/commit/dac3122db0171ae9dc40d94126663c31696c4e26))
+
 ## [7.0.4](https://github.com/libp2p/js-libp2p/compare/webrtc-v7.0.3...webrtc-v7.0.4) (2026-11-29)
 
 
