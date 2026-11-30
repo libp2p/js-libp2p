@@ -10,9 +10,12 @@ updates:
     prefix: "deps"
     prefix-development: "chore"
   ignore:
-    # @peculiar/x509 v3 shares its global tsyringe tokens with v1/v2 and breaks
-    # when loaded alongside them (e.g. via @ipshipyard/libp2p-auto-tls and
-    # acme-client), so hold the @peculiar stack on its current majors
+    # every @peculiar/x509 major registers its algorithms in the same global
+    # tsyringe container, so x509 v3 (asn1-* v3) and v1/v2 (asn1-* v2) break
+    # each other's certificate generation when loaded in one process. Downstream
+    # apps combine tls/webrtc with @ipshipyard/libp2p-auto-tls (x509 ^2) and
+    # acme-client (x509 ^1), so keep the whole @peculiar stack on these majors
+    # until both of those depend on @peculiar/x509 ^3
     - dependency-name: "@peculiar/*"
       update-types: ["version-update:semver-major"]
   groups:
