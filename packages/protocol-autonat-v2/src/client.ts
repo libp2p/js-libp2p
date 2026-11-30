@@ -208,7 +208,9 @@ export class AutoNATv2Client implements Startable {
       this.log('starting random walk to find peers to run AutoNAT')
 
       for await (const peer of this.components.randomWalk.walk({ signal })) {
-        if (!(await this.components.connectionManager.isDialable(peer.multiaddrs))) {
+        if (!(await this.components.connectionManager.isDialable(peer.multiaddrs, {
+          signal
+        }))) {
           this.log.trace('random peer %p was not dialable %s', peer.id, peer.multiaddrs.map(ma => ma.toString()).join(', '))
 
           // skip peers we can't dial
