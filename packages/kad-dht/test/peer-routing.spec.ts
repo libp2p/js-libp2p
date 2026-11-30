@@ -141,6 +141,32 @@ describe('peer-routing', () => {
     })
   })
 
+  describe('getClosestPeersOffline duplicates', () => {
+    it('should list the target peer once when it is also in the routing table', async () => {
+      const targetPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      const key = targetPeerId.toMultihash().bytes
+
+      const targetPeer: Peer = stubInterface<Peer>({
+        id: targetPeerId,
+        addresses: [{
+          isCertified: true,
+          multiaddr: multiaddr('/ip4/127.0.0.1/tcp/4001')
+        }]
+      })
+
+      init.routingTable.closestPeers.returns([targetPeerId])
+      components.peerStore.get.withArgs(targetPeerId).resolves(targetPeer)
+      components.peerStore.getInfo.withArgs(targetPeerId).resolves({
+        id: targetPeerId,
+        multiaddrs: targetPeer.addresses.map(({ multiaddr }) => multiaddr)
+      })
+
+      const closer = await peerRouting.getClosestPeersOffline(key)
+
+      expect(closer.map(p => p.id.toString())).to.deep.equal([targetPeerId.toString()])
+    })
+  })
+
   describe('getClosestPeers', () => {
     it('only adds peers to the closest set if they responded to the query', async () => {
       const key = Uint8Array.from([0, 1, 2, 3, 4])

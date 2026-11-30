@@ -1,5 +1,6 @@
 import { InvalidMessageError } from '@libp2p/interface'
 import { Libp2pRecord } from '@libp2p/record'
+import { equals as uint8ArrayEquals } from 'uint8arrays/equals'
 import { StaleRecordError } from '../../errors.ts'
 import { isStaleRecord } from '../../record/selectors.ts'
 import { verifyRecord } from '../../record/validators.ts'
@@ -54,6 +55,11 @@ export class PutValueHandler implements DHTMessageHandler {
 
     try {
       const deserializedRecord = Libp2pRecord.deserialize(msg.record)
+
+      // the message key and the record key must be the same key
+      if (key == null || !uint8ArrayEquals(key, deserializedRecord.key)) {
+        throw new InvalidMessageError('PUT_VALUE record key did not match the message key')
+      }
 
       await verifyRecord(this.validators, deserializedRecord, options)
 
