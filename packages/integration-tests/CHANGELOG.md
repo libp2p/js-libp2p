@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.2.31](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.30...integration-tests-v1.2.31) (2026-11-30)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/tls bumped from ^3.1.16 to ^3.1.17
+    * @libp2p/webrtc bumped from ^7.0.4 to ^7.0.5
+
 ## [1.2.30](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.29...integration-tests-v1.2.30) (2026-11-29)
 
 

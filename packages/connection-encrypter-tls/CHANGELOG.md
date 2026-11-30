@@ -6,6 +6,13 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [3.1.17](https://github.com/libp2p/js-libp2p/compare/tls-v3.1.16...tls-v3.1.17) (2026-11-30)
+
+
+### Bug Fixes
+
+* revert @peculiar/x509 v3 bump in tls and webrtc ([#3746](https://github.com/libp2p/js-libp2p/issues/3746)) ([dac3122](https://github.com/libp2p/js-libp2p/commit/dac3122db0171ae9dc40d94126663c31696c4e26))
+
 ## [3.1.16](https://github.com/libp2p/js-libp2p/compare/tls-v3.1.15...tls-v3.1.16) (2026-11-29)
 
 
