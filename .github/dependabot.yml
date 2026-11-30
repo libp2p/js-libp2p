@@ -9,6 +9,12 @@ updates:
   commit-message:
     prefix: "deps"
     prefix-development: "chore"
+  ignore:
+    # @peculiar/x509 v3 shares its global tsyringe tokens with v1/v2 and breaks
+    # when loaded alongside them (e.g. via @ipshipyard/libp2p-auto-tls and
+    # acme-client), so hold the @peculiar stack on its current majors
+    - dependency-name: "@peculiar/*"
+      update-types: ["version-update:semver-major"]
   groups:
     libp2p-deps:
       patterns:
