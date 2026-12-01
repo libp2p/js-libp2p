@@ -222,6 +222,10 @@ export class AddressManager implements AddressManagerInterface {
    * Add peer observed addresses
    */
   addObservedAddr (addr: Multiaddr): void {
+    if (!isNetworkAddress(addr)) {
+      return
+    }
+
     const config = getNetConfig(addr)
     let socketAddress: string
 

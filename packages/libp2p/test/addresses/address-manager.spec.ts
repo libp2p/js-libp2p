@@ -268,6 +268,24 @@ describe('Address Manager', () => {
     expect(() => { am.removeObservedAddr(ma) }).to.not.throw()
   })
 
+  it('should ignore an added observed address without a network host', () => {
+    // identify passes on whatever observed address the remote peer sends
+    const ma = multiaddr('/webrtc/p2p/12D3KooWCqc3ea12m1Nrhj7uToW6PiNJcCL1FDn89rptNgAZPrF1/p2p-circuit')
+    const am = new AddressManager({
+      peerId,
+      transportManager: stubInterface<TransportManager>({
+        getAddrs: Sinon.stub().returns([]),
+        getListeners: Sinon.stub().returns([])
+      }),
+      peerStore,
+      events,
+      logger: defaultLogger()
+    })
+
+    expect(() => { am.addObservedAddr(ma) }).to.not.throw()
+    expect(am.getObservedAddrs()).to.be.empty()
+  })
+
   it('should strip our peer address from added observed addresses', () => {
     const ma = multiaddr('/ip4/123.123.123.123/tcp/39201')
     const am = new AddressManager({
