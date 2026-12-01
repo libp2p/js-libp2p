@@ -16,6 +16,7 @@ import pWaitFor from 'p-wait-for'
 import Sinon from 'sinon'
 import { stubInterface } from 'sinon-ts'
 import { setGlobalDispatcher, Agent } from 'undici'
+import { WebSocket } from 'ws'
 import { webSockets } from '../src/index.ts'
 import type { Connection, Libp2pEvents, Listener, Transport, Upgrader, TLSCertificate } from '@libp2p/interface'
 import type { StubbedInstance } from 'sinon-ts'
@@ -137,6 +138,25 @@ describe('listen', () => {
       }
 
       expect(uncaught.called).to.be.false()
+    })
+
+    it('closes the socket when an inbound connection is aborted', async () => {
+      listener = ws.createListener({ upgrader })
+      await listener.listen(ma)
+
+      const client = new WebSocket('ws://127.0.0.1:47382')
+
+      try {
+        await pEvent(client, 'open')
+        await pWaitFor(() => upgrader.upgradeInbound.called, { timeout: { milliseconds: 1000, message: 'upgradeInbound was not called' } })
+        const maConn = upgrader.upgradeInbound.firstCall.args[0]
+
+        const closed = pEvent(client, 'close', { timeout: 2000 })
+        maConn.abort(new Error('aborted locally'))
+        await closed
+      } finally {
+        client.terminate()
+      }
     })
 
     it('listen on addr with /ipfs/QmHASH', async () => {
