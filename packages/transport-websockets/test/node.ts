@@ -20,6 +20,7 @@ import { WebSocket } from 'ws'
 import { webSockets } from '../src/index.ts'
 import type { Connection, Libp2pEvents, Listener, Transport, Upgrader, TLSCertificate } from '@libp2p/interface'
 import type { StubbedInstance } from 'sinon-ts'
+import type { WebSocketServer } from 'ws'
 
 // allow connecting to self-signed certificates
 setGlobalDispatcher(new Agent({
@@ -156,6 +157,36 @@ describe('listen', () => {
         await closed
       } finally {
         client.terminate()
+      }
+    })
+
+    it('aborts the connection when the websocket errors', async () => {
+      listener = ws.createListener({ upgrader })
+      await listener.listen(ma)
+
+      // half open, so the client never closes its side: without an abort the
+      // server only destroys the socket when the ws close timer fires (30s)
+      const socket = net.connect({ port: 47382, host: '127.0.0.1', allowHalfOpen: true })
+
+      try {
+        await pEvent(socket, 'connect')
+        socket.write('GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n')
+        await pEvent(socket, 'data')
+        await pWaitFor(() => upgrader.upgradeInbound.called, { timeout: { milliseconds: 1000, message: 'upgradeInbound was not called' } })
+        const maConn = upgrader.upgradeInbound.firstCall.args[0]
+
+        // a masked close frame with code 1006, which an endpoint must never send
+        const mask = Uint8Array.from([1, 2, 3, 4])
+        const payload = Uint8Array.from([0x03, 0xee]).map((b, i) => b ^ mask[i % 4])
+        socket.write(Uint8Array.from([0x88, 0x80 | payload.length, ...mask, ...payload]))
+
+        await pWaitFor(() => maConn.status === 'aborted', { timeout: { milliseconds: 2000, message: 'connection was not aborted' } })
+        // the server side socket is gone, not waiting on the close timer
+        // @ts-expect-error private field
+        const wsServer: WebSocketServer = listener.wsServer
+        await pWaitFor(() => wsServer.clients.size === 0, { timeout: { milliseconds: 2000, message: 'websocket was not closed' } })
+      } finally {
+        socket.destroy()
       }
     })
 
