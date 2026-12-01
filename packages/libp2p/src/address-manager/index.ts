@@ -522,7 +522,7 @@ export class AddressManager implements AddressManagerInterface {
       const transportListeners = listeners.filter(listener => {
         return listener.getAddrs().filter(ma => {
           // only IPv4 addresses of the matcher type
-          return getNetConfig(ma).type === 'ip4' && matcher(ma)
+          return matcher(ma) && getNetConfig(ma).type === 'ip4'
         }).length > 0
       })
 
