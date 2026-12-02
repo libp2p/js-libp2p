@@ -175,10 +175,12 @@ describe('connection', () => {
 
   it('should record an inbound stream protocol in the peer store once per connection', async () => {
     const streamProtocol = '/test/protocol'
+    const handler = Sinon.stub()
 
-    registrar.getMiddleware.withArgs(streamProtocol).returns([])
+    // the registrar returns a new array for each stream
+    registrar.getMiddleware.withArgs(streamProtocol).callsFake(() => [])
     registrar.getHandler.withArgs(streamProtocol).returns({
-      handler: () => {},
+      handler,
       options: {}
     })
 
@@ -209,6 +211,7 @@ describe('connection', () => {
       await delay(50)
     }
 
+    expect(handler.callCount).to.equal(2, 'did not handle both streams')
     expect(peerStore.merge.callCount).to.equal(1)
   })
 

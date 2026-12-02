@@ -56,10 +56,10 @@ export class Connection extends TypedEventEmitter<MessageStreamEvents> implement
 
   /**
    * Protocols already recorded against the remote peer in the peer store by a
-   * stream on this connection. Each is merged once per connection rather than
-   * once per stream - the peer store treats the open connection itself as
-   * evidence the peer is live, so re-writing the record on every stream adds
-   * nothing but cost
+   * stream on this connection. Streams merge a protocol until one merge for it
+   * succeeds rather than every time, since the peer store treats an open
+   * connection as proof the peer is live. A protocol that identify later
+   * removes from the record is not re-added until the next connection
    */
   private readonly recordedProtocols: Set<string>
 
@@ -213,8 +213,8 @@ export class Connection extends TypedEventEmitter<MessageStreamEvents> implement
   }
 
   /**
-   * Ensure the remote peer is recorded as supporting `protocol`. Only the first
-   * stream on this connection for a given protocol writes to the peer store
+   * Ensure the remote peer is recorded as supporting `protocol`. Streams on this
+   * connection merge it until one merge succeeds, after which it is skipped
    */
   private async recordProtocol (protocol: string, options?: AbortOptions): Promise<void> {
     if (this.recordedProtocols.has(protocol)) {
