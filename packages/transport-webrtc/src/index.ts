@@ -309,41 +309,6 @@ export interface DataChannelOptions {
   maxBufferedAmount?: number
 
   /**
-   * When `bufferedAmount` is above `maxBufferedAmount`, we pause sending until
-   * the `bufferedAmountLow` event fires - this controls how long we wait for
-   * that event in ms
-   *
-   * @default 30_000
-   */
-  bufferedAmountLowEventTimeout?: number
-
-  /**
-   * When closing a stream, we wait for `bufferedAmount` to become 0 before
-   * closing the underlying RTCDataChannel - this controls how long we wait
-   * in ms
-   *
-   * @default 30_000
-   */
-  drainTimeout?: number
-
-  /**
-   * When closing a stream we first send a FIN flag to the remote and wait
-   * for a FIN_ACK reply before closing the underlying RTCDataChannel - this
-   * controls how long we wait for the acknowledgement in ms
-   *
-   * @default 5_000
-   */
-  closeTimeout?: number
-
-  /**
-   * When sending the first data message, if the channel is not in the "open"
-   * state, wait this long for the "open" event to fire.
-   *
-   * @default 5_000
-   */
-  openTimeout?: number
-
-  /**
    * Due to bugs in WebRTC implementations it's necessary for the remote end of
    * the connection to acknowledge the FIN message we send during stream
    * closing. A stream will wait for this many ms.
