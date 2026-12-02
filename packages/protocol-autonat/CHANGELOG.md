@@ -55,6 +55,38 @@
   * dependencies
     * @libp2p/utils bumped from ^5.2.4 to ^5.2.5
 
+## [3.0.34](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.33...autonat-v3.0.34) (2026-11-29)
+
+
+### Bug Fixes
+
+* pass abort signals when checking if random peers are dialable ([#3744](https://github.com/libp2p/js-libp2p/issues/3744)) ([1f777ae](https://github.com/libp2p/js-libp2p/commit/1f777aef3c9b2b6a899ca311b4b8f450acd974e5))
+
+
+### Dependencies
+
+* bump major versions from dependabot ([#3737](https://github.com/libp2p/js-libp2p/issues/3737)) ([848e264](https://github.com/libp2p/js-libp2p/commit/848e2648868514e54d7477b6b6a9d4cdcb5b44e8))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.3 to ^3.2.4
+    * @libp2p/peer-collections bumped from ^7.0.33 to ^7.0.34
+    * @libp2p/peer-id bumped from ^6.0.18 to ^6.0.19
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.2.0 to ^5.2.1
+    * @libp2p/logger bumped from ^6.2.16 to ^6.2.17
+
+## [3.0.33](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.32...autonat-v3.0.33) (2026-11-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.2 to ^3.2.3
+    * @libp2p/peer-collections bumped from ^7.0.32 to ^7.0.33
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+
 ## [3.0.32](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.31...autonat-v3.0.32) (2026-10-19)
 
 
