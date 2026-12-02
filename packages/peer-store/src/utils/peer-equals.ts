@@ -24,6 +24,13 @@ function addressesEqual (addressesA: Address[], addressesB: Address[]): boolean 
   })
 }
 
+/**
+ * `peerEquals` ignores when addresses were observed, this compares only that
+ */
+export function addressesObservedEqual (addressesA: Address[], addressesB: Address[]): boolean {
+  return compareArrays(addressesA, addressesB, (a, b) => a.observed === b.observed)
+}
+
 function protocolsEqual (protocolsA: string[], protocolsB: string[]): boolean {
   return compareArrays(protocolsA, protocolsB, (a, b) => a === b)
 }
