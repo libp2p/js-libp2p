@@ -222,6 +222,10 @@ export class AddressManager implements AddressManagerInterface {
    * Add peer observed addresses
    */
   addObservedAddr (addr: Multiaddr): void {
+    if (!isNetworkAddress(addr)) {
+      return
+    }
+
     const config = getNetConfig(addr)
     let socketAddress: string
 
@@ -518,7 +522,7 @@ export class AddressManager implements AddressManagerInterface {
       const transportListeners = listeners.filter(listener => {
         return listener.getAddrs().filter(ma => {
           // only IPv4 addresses of the matcher type
-          return getNetConfig(ma).type === 'ip4' && matcher(ma)
+          return matcher(ma) && getNetConfig(ma).type === 'ip4'
         }).length > 0
       })
 
