@@ -268,14 +268,16 @@ export class PersistentStore {
 
   async #saveIfDifferent (peerId: PeerId, peer: PeerPB, existingPeer?: ExistingPeer, options?: AbortOptions): Promise<PeerUpdate> {
     const changed = existingPeer == null || !peerEquals(peer, existingPeer.peerPB)
+    // also rewrite unchanged records to persist new observed times or refresh `updated`
+    const needsWrite = changed ||
+      !addressesObservedEqual(peer.addresses, existingPeer.peerPB.addresses) ||
+      this.#needsRefresh(existingPeer.peerPB)
 
-    // skip rewriting an identical record unless `updated` needs refreshing to
-    // stop the peer expiring
-    if (!changed && addressesObservedEqual(peer.addresses, existingPeer.peerPB.addresses) && !this.#needsRefresh(existingPeer.peerPB)) {
-      peer.updated = existingPeer.peerPB.updated
-    } else {
+    if (needsWrite) {
       peer.updated = Date.now()
       await this.datastore.put(peerIdToDatastoreKey(peerId), PeerPB.encode(peer), options)
+    } else {
+      peer.updated = existingPeer.peerPB.updated
     }
 
     return {
@@ -286,7 +288,10 @@ export class PersistentStore {
   }
 
   #needsRefresh (peer: PeerPB): boolean {
-    return peer.updated == null || peer.updated <= Date.now() - this.peerRefreshInterval
+    const now = Date.now()
+
+    // a future timestamp means the clock went backwards, rewrite to correct it
+    return peer.updated == null || peer.updated <= now - this.peerRefreshInterval || peer.updated > now
   }
 
   #maxAddressesFor (peerId: PeerId): number {

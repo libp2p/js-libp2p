@@ -51,6 +51,9 @@ export interface PersistentPeerStoreInit {
    * Any peer without multiaddrs that has not been updated after this number of
    * ms will be evicted from the peer store.
    *
+   * Storing unchanged peer data only counts as an update once every
+   * `maxPeerAge / 10` ms.
+   *
    * Defaults to six hours.
    *
    * @default 21_600_000

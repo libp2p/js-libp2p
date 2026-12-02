@@ -8,10 +8,11 @@ import { expect } from 'aegir/chai'
 import { MemoryDatastore } from 'datastore-core/memory'
 import { TypedEventEmitter } from 'main-event'
 import sinon from 'sinon'
+import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
 import { persistentPeerStore } from '../src/index.ts'
 import { Peer as PeerPB } from '../src/pb/peer.ts'
 import { peerIdToDatastoreKey } from '../src/utils/peer-id-to-datastore-key.ts'
-import type { Libp2pEvents, PeerId, PeerStore } from '@libp2p/interface'
+import type { Libp2pEvents, PeerData, PeerId, PeerStore } from '@libp2p/interface'
 import type { TypedEventTarget } from 'main-event'
 import type { SinonFakeTimers, SinonSpy } from 'sinon'
 
@@ -74,6 +75,7 @@ describe('unchanged writes', () => {
     expect(peer.addresses.map(({ multiaddr }) => multiaddr.toString())).to.deep.equal([
       addr1.toString()
     ])
+    await expect(peerStore.get(otherPeerId)).to.eventually.deep.equal(peer)
   })
 
   it('does not write an identical patch within the refresh interval', async () => {
@@ -107,7 +109,20 @@ describe('unchanged writes', () => {
     await peerStore.merge(otherPeerId, { multiaddrs: [addr1] })
 
     expect(put.callCount).to.equal(2, 'did not refresh peer')
-    expect(await storedUpdated()).to.be.greaterThan(updated ?? Infinity)
+    expect(updated).to.be.a('number')
+    expect(await storedUpdated()).to.be.greaterThan(updated as number)
+  })
+
+  it('writes an identical merge when the stored update is in the future', async () => {
+    await peerStore.merge(otherPeerId, { multiaddrs: [addr1] })
+
+    // clock went backwards
+    clock.setSystemTime(Date.now() - 1_000)
+
+    await peerStore.merge(otherPeerId, { multiaddrs: [addr1] })
+
+    expect(put.callCount).to.equal(2, 'did not correct future update time')
+    expect(await storedUpdated()).to.equal(Date.now())
   })
 
   it('writes a changed merge within the refresh interval', async () => {
@@ -124,11 +139,35 @@ describe('unchanged writes', () => {
     ].sort())
   })
 
+  const changes: Array<[string, Partial<PeerData>]> = [
+    ['protocols', { protocols: ['/foo/1.0.0'] }],
+    ['metadata', { metadata: { foo: uint8ArrayFromString('bar') } }],
+    ['tag value', { tags: { foo: { value: 10 } } }],
+    ['tag expiry', { tags: { foo: { value: 5, ttl: 60_000 } } }],
+    ['peer record envelope', { peerRecordEnvelope: uint8ArrayFromString('envelope') }]
+  ]
+
+  for (const [name, data] of changes) {
+    it(`writes a changed ${name} within the refresh interval`, async () => {
+      await peerStore.merge(otherPeerId, {
+        multiaddrs: [addr1],
+        tags: { foo: { value: 5 } }
+      })
+
+      clock.tick(1)
+
+      const peer = await peerStore.merge(otherPeerId, data)
+
+      expect(put.callCount).to.equal(2, `did not write changed ${name}`)
+      await expect(peerStore.get(otherPeerId)).to.eventually.deep.equal(peer)
+    })
+  }
+
   it('keeps a peer that is only refreshed by identical merges', async () => {
     await peerStore.merge(otherPeerId, { multiaddrs: [addr1] })
 
     // past maxAddressAge, so only `updated` keeps the peer alive
-    for (let elapsed = 0; elapsed < MAX_PEER_AGE * 2; elapsed += REFRESH_INTERVAL / 2) {
+    for (let elapsed = REFRESH_INTERVAL / 2; elapsed <= MAX_PEER_AGE * 2; elapsed += REFRESH_INTERVAL / 2) {
       clock.tick(REFRESH_INTERVAL / 2)
 
       await expect(peerStore.has(otherPeerId)).to.eventually.be.true(`evicted peer after ${elapsed}ms`)
