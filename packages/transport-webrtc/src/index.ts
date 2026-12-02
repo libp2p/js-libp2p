@@ -301,10 +301,10 @@ export interface DataChannelOptions {
   maxMessageSize?: number
 
   /**
-   * If the channel's `bufferedAmount` grows over this amount in bytes, wait
-   * for it to drain before sending more data
+   * When the channel's `bufferedAmount` reaches this many bytes, pause sending
+   * until it has fully drained
    *
-   * @default 16_777_216
+   * @default 2_097_152
    */
   maxBufferedAmount?: number
 
