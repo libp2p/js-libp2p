@@ -481,15 +481,21 @@ export class DefaultConnectionManager implements ConnectionManager, Startable {
 
     this.connections.set(peerId, storedConns)
 
-    // only need to store RSA public keys, all other types are embedded in the peer id
-    if (peerId.publicKey != null && peerId.type === 'RSA') {
-      await this.peerStore.patch(peerId, {
-        publicKey: peerId.publicKey
-      })
-    }
-
+    // emit before awaiting the peer store so a connection that closes meanwhile
+    // cannot emit `peer:disconnect` before `peer:connect`
     if (isNewPeer) {
       this.events.safeDispatchEvent('peer:connect', { detail: connection.remotePeer })
+    }
+
+    // only need to store RSA public keys, all other types are embedded in the peer id
+    if (peerId.publicKey != null && peerId.type === 'RSA') {
+      try {
+        await this.peerStore.patch(peerId, {
+          publicKey: peerId.publicKey
+        })
+      } catch (err) {
+        this.log.error('could not store public key of %p - %e', peerId, err)
+      }
     }
   }
 
