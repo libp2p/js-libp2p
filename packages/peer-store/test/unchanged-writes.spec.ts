@@ -147,7 +147,7 @@ describe('unchanged writes', () => {
     ['peer record envelope', { peerRecordEnvelope: uint8ArrayFromString('envelope') }]
   ]
 
-  for (const [name, data] of changes) {
+  changes.forEach(([name, data]) => {
     it(`writes a changed ${name} within the refresh interval`, async () => {
       await peerStore.merge(otherPeerId, {
         multiaddrs: [addr1],
@@ -161,7 +161,7 @@ describe('unchanged writes', () => {
       expect(put.callCount).to.equal(2, `did not write changed ${name}`)
       await expect(peerStore.get(otherPeerId)).to.eventually.deep.equal(peer)
     })
-  }
+  })
 
   it('keeps a peer that is only refreshed by identical merges', async () => {
     await peerStore.merge(otherPeerId, { multiaddrs: [addr1] })
