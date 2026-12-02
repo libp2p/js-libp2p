@@ -69,9 +69,9 @@ export class PersistentStore {
   private readonly maxAddresses: number
 
   /**
-   * Peers with at least one open connection, each with the generation of its
-   * most recent connect so a disconnect that completes after a reconnect does
-   * not forget the newer connection
+   * Peers with an open connection or whose disconnect is still being recorded,
+   * each with the generation of its most recent connect so a disconnect that
+   * completes after a reconnect does not forget the newer connection
    */
   private readonly connected: PeerMap<number>
   private lastGeneration: number
@@ -93,8 +93,8 @@ export class PersistentStore {
   }
 
   /**
-   * Record that `peerId` has an open connection. Until it disconnects its
-   * record is not expired, however old its `updated` stamp is
+   * Record that `peerId` has an open connection. Until its disconnect has been
+   * recorded, its record is not expired, however old its `updated` stamp is
    */
   markConnected (peerId: PeerId): void {
     this.connected.set(peerId, ++this.lastGeneration)
@@ -110,11 +110,22 @@ export class PersistentStore {
   }
 
   /**
+   * Every peer that is treated as connected, including those whose disconnect
+   * is still being recorded, with its generation
+   */
+  connectedPeers (): Array<[PeerId, number]> {
+    return [...this.connected.entries()]
+  }
+
+  /**
    * Record that the connection of `generation` to `peerId` has closed. The
-   * record's `updated` stamp is set to now before the peer stops being treated
-   * as connected, so its age is measured from the moment it was last known to
-   * be live, and a read made while the stamp is being written still finds the
-   * record
+   * caller must hold the peer's write lock.
+   *
+   * The record's `updated` stamp is set to now before the peer stops being
+   * treated as connected, so its age is measured from the moment it was last
+   * known to be live and lock-free reads such as `all` still find the record
+   * while the stamp is written. If the stamp cannot be written the peer stops
+   * being treated as connected anyway, so its record may expire on the next read
    */
   async markDisconnected (peerId: PeerId, generation: number | undefined, options?: AbortOptions): Promise<void> {
     try {
@@ -127,8 +138,9 @@ export class PersistentStore {
   }
 
   /**
-   * Set the stored record's `updated` stamp to now without decoding its
-   * addresses. Does nothing if no record is stored
+   * Set the stored record's `updated` stamp to now, leaving the rest of the
+   * stored record as it is (expired addresses and tags are not dropped). The
+   * caller must hold the peer's write lock. Does nothing if no record is stored.
    */
   async touch (peerId: PeerId, options?: AbortOptions): Promise<void> {
     const key = peerIdToDatastoreKey(peerId)

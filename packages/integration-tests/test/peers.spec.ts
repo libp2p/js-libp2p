@@ -1,5 +1,7 @@
+import { generateKeyPair } from '@libp2p/crypto/keys'
 import { KEEP_ALIVE } from '@libp2p/interface'
 import { expect } from 'aegir/chai'
+import { MemoryDatastore } from 'datastore-core'
 import delay from 'delay'
 import { createLibp2p } from 'libp2p'
 import pWaitFor from 'p-wait-for'
@@ -77,6 +79,36 @@ describe('peers', () => {
     )
 
     await expect(nodes[0].peerStore.has(nodes[1].peerId)).to.eventually.be.true('lost the record of a peer as it disconnected')
+  })
+
+  it('should keep the record of a peer that was connected when the node stopped', async () => {
+    const options = createBaseOptions({
+      privateKey: await generateKeyPair('Ed25519'),
+      datastore: new MemoryDatastore(),
+      peerStore: {
+        maxAddressAge: 100,
+        maxPeerAge: 1000
+      }
+    })
+
+    await nodes[0].stop()
+    nodes[0] = await createLibp2p(options)
+
+    await nodes[0].dial(nodes[1].getMultiaddrs())
+
+    // connected for longer than `maxPeerAge` with no writes to the record after identify
+    await delay(1500)
+
+    await nodes[0].stop()
+
+    // read the same datastore without starting, since starting takes time that
+    // counts toward `maxPeerAge`
+    nodes[0] = await createLibp2p({
+      ...options,
+      start: false
+    })
+
+    await expect(nodes[0].peerStore.has(nodes[1].peerId)).to.eventually.be.true('lost the record of a peer that was connected when the node stopped')
   })
 
   it('should store the multiaddr for a peer after a successful dial', async () => {

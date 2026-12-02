@@ -2,6 +2,7 @@
 /* eslint max-nested-callbacks: ["error", 6] */
 
 import { generateKeyPair } from '@libp2p/crypto/keys'
+import { start, stop } from '@libp2p/interface'
 import { defaultLogger } from '@libp2p/logger'
 import { peerIdFromPrivateKey } from '@libp2p/peer-id'
 import { RecordEnvelope, PeerRecord } from '@libp2p/peer-record'
@@ -10,12 +11,25 @@ import { expect } from 'aegir/chai'
 import { MemoryDatastore } from 'datastore-core/memory'
 import delay from 'delay'
 import { TypedEventEmitter } from 'main-event'
+import sinon from 'sinon'
 import { persistentPeerStore } from '../src/index.ts'
+import { Peer as PeerPB } from '../src/pb/peer.ts'
+import { peerIdToDatastoreKey } from '../src/utils/peer-id-to-datastore-key.ts'
 import type { PersistentPeerStoreComponents } from '../src/index.ts'
 import type { Libp2pEvents, PeerId, PrivateKey, PeerStore } from '@libp2p/interface'
+import type { Datastore } from 'interface-datastore'
 import type { TypedEventTarget } from 'main-event'
 
 const addr1 = multiaddr('/ip4/127.0.0.1/tcp/8000')
+
+function slowDownPuts (datastore: Datastore, ms: number): void {
+  const put = datastore.put.bind(datastore)
+
+  datastore.put = async (...args) => {
+    await delay(ms)
+    return put(...args)
+  }
+}
 
 describe('PersistentPeerStore', () => {
   let key: PrivateKey
@@ -627,7 +641,7 @@ describe('PersistentPeerStore', () => {
 
       events.safeDispatchEvent('peer:disconnect', { detail: otherPeerId })
 
-      // read while the disconnect is being recorded
+      // a read queued behind the disconnect write
       await expect(peerStore.get(otherPeerId)).to.eventually.be.ok('expired a peer as it disconnected')
 
       await delay(50)
@@ -668,6 +682,232 @@ describe('PersistentPeerStore', () => {
       await delay(50)
 
       await expect(peerStore.has(otherPeerId)).to.eventually.be.false()
+    })
+
+    it('should treat a peer as connected until its disconnect has been recorded', async () => {
+      // not shared with the peer store from `beforeEach`, which would take the
+      // peer's lock first
+      const events = new TypedEventEmitter<Libp2pEvents>()
+      const peerStore = persistentPeerStore({
+        ...components,
+        events
+      }, {
+        maxAddressAge: 50,
+        maxPeerAge: 100
+      })
+
+      await peerStore.save(otherPeerId, {
+        multiaddrs: [
+          multiaddr('/ip4/123.123.123.123/tcp/1234')
+        ]
+      })
+
+      events.safeDispatchEvent('peer:connect', { detail: otherPeerId })
+
+      await delay(300)
+
+      slowDownPuts(components.datastore, 100)
+      events.safeDispatchEvent('peer:disconnect', { detail: otherPeerId })
+      await delay(10)
+
+      // `all` takes no lock so it runs while the disconnect is being written
+      expect((await peerStore.all()).map(peer => peer.id))
+        .to.deep.include(otherPeerId, 'expired a peer while its disconnect was being recorded')
+    })
+  })
+
+  describe('stop', () => {
+    const init = {
+      maxAddressAge: 50,
+      maxPeerAge: 200
+    }
+    // not shared with the peer store from the outer `beforeEach`, which would
+    // take each peer's lock first
+    let connectionEvents: TypedEventTarget<Libp2pEvents>
+    let store: PeerStore
+
+    async function saveRecord (id: PeerId): Promise<void> {
+      await store.save(id, {
+        multiaddrs: [
+          multiaddr('/ip4/123.123.123.123/tcp/1234')
+        ]
+      })
+    }
+
+    async function storedUpdated (id: PeerId): Promise<number | undefined> {
+      return PeerPB.decode(await components.datastore.get(peerIdToDatastoreKey(id))).updated
+    }
+
+    beforeEach(() => {
+      connectionEvents = new TypedEventEmitter()
+      store = persistentPeerStore({
+        ...components,
+        events: connectionEvents
+      }, init)
+    })
+
+    it('should record the disconnect of peers that are connected when it stops', async () => {
+      await saveRecord(otherPeerId)
+      connectionEvents.safeDispatchEvent('peer:connect', { detail: otherPeerId })
+
+      // connected for longer than `maxPeerAge` with no writes to the record
+      await delay(500)
+
+      // libp2p closes connections on stop without emitting `peer:disconnect`
+      await stop(store)
+
+      // a restarted node reading the same datastore
+      const restarted = persistentPeerStore({
+        ...components,
+        events: new TypedEventEmitter()
+      }, init)
+
+      await expect(restarted.get(otherPeerId)).to.eventually.be.ok('expired a peer that was connected when the node stopped')
+    })
+
+    it('should record the disconnect of every connected peer', async () => {
+      const peers = [
+        otherPeerId,
+        peerIdFromPrivateKey(await generateKeyPair('Ed25519')),
+        peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      ]
+
+      for (const id of peers) {
+        await saveRecord(id)
+        connectionEvents.safeDispatchEvent('peer:connect', { detail: id })
+      }
+
+      await delay(10)
+      const stopping = Date.now()
+      await stop(store)
+
+      for (const id of peers) {
+        expect(await storedUpdated(id)).to.be.at.least(stopping, `did not record the disconnect of ${id}`)
+      }
+    })
+
+    it('should not rewrite peers that disconnected before it stops', async () => {
+      await saveRecord(otherPeerId)
+      connectionEvents.safeDispatchEvent('peer:connect', { detail: otherPeerId })
+      connectionEvents.safeDispatchEvent('peer:disconnect', { detail: otherPeerId })
+
+      // let the disconnect be recorded
+      await delay(50)
+      const disconnected = await storedUpdated(otherPeerId)
+
+      await delay(10)
+      await stop(store)
+
+      expect(await storedUpdated(otherPeerId)).to.equal(disconnected)
+    })
+
+    it('should not create a record for a connected peer that has none', async () => {
+      connectionEvents.safeDispatchEvent('peer:connect', { detail: otherPeerId })
+
+      await stop(store)
+
+      expect(await components.datastore.has(peerIdToDatastoreKey(otherPeerId))).to.be.false()
+    })
+
+    it('should record the other disconnects when one fails', async () => {
+      const failingPeer = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+
+      for (const id of [failingPeer, otherPeerId]) {
+        await saveRecord(id)
+        connectionEvents.safeDispatchEvent('peer:connect', { detail: id })
+      }
+
+      const get = components.datastore.get.bind(components.datastore)
+      const failingKey = peerIdToDatastoreKey(failingPeer).toString()
+      components.datastore.get = async (key, options) => {
+        if (key.toString() === failingKey) {
+          throw new Error('Urk!')
+        }
+
+        return get(key, options)
+      }
+
+      await delay(10)
+      const stopping = Date.now()
+      await expect(stop(store)).to.eventually.be.undefined()
+
+      expect(await storedUpdated(otherPeerId)).to.be.at.least(stopping)
+    })
+
+    it('should not lose a write that is in progress when it stops', async () => {
+      await saveRecord(otherPeerId)
+      connectionEvents.safeDispatchEvent('peer:connect', { detail: otherPeerId })
+
+      slowDownPuts(components.datastore, 100)
+      const merging = store.merge(otherPeerId, {
+        tags: {
+          tagA: {}
+        }
+      })
+      await delay(10)
+
+      await stop(store)
+      await merging
+
+      const record = PeerPB.decode(await components.datastore.get(peerIdToDatastoreKey(otherPeerId)))
+      expect(record.tags.has('tagA')).to.be.true('the disconnect overwrote a merge')
+    })
+
+    it('should finish recording disconnects before it stops', async () => {
+      await saveRecord(otherPeerId)
+
+      const stamped = Date.now()
+      connectionEvents.safeDispatchEvent('peer:connect', { detail: otherPeerId })
+      await delay(10)
+
+      slowDownPuts(components.datastore, 100)
+      connectionEvents.safeDispatchEvent('peer:disconnect', { detail: otherPeerId })
+
+      await stop(store)
+
+      expect(await storedUpdated(otherPeerId)).to.be.greaterThan(stamped, 'stopped before the disconnect was recorded')
+    })
+
+    it('should not write anything when stopped twice', async () => {
+      await saveRecord(otherPeerId)
+      connectionEvents.safeDispatchEvent('peer:connect', { detail: otherPeerId })
+
+      await stop(store)
+
+      const put = sinon.spy(components.datastore, 'put')
+      await stop(store)
+
+      expect(put.called).to.be.false()
+    })
+
+    it('should not treat peers as connected after it stops', async () => {
+      await saveRecord(otherPeerId)
+      connectionEvents.safeDispatchEvent('peer:connect', { detail: otherPeerId })
+
+      await stop(store)
+      await start(store)
+      await delay(500)
+
+      await expect(store.get(otherPeerId)).to.eventually.be.rejected()
+        .with.property('name', 'NotFoundError')
+    })
+
+    it('should track connections again after it restarts', async () => {
+      await saveRecord(otherPeerId)
+
+      await stop(store)
+      await start(store)
+
+      connectionEvents.safeDispatchEvent('peer:connect', { detail: otherPeerId })
+      await delay(500)
+
+      await expect(store.get(otherPeerId)).to.eventually.be.ok('expired a peer connected after a restart')
+
+      const disconnecting = Date.now()
+      connectionEvents.safeDispatchEvent('peer:disconnect', { detail: otherPeerId })
+      await delay(50)
+
+      expect(await storedUpdated(otherPeerId)).to.be.at.least(disconnecting)
     })
   })
 
