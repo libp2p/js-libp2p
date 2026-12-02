@@ -129,10 +129,6 @@ export class WebRTCStream extends AbstractStream {
     }
   }
 
-  sendNewStream (): void {
-    // opening new streams is handled by WebRTC so this is a noop
-  }
-
   _sendMessage (data: Uint8ArrayList): void {
     if (this.channel.readyState !== 'open') {
       throw new StreamStateError(`Invalid datachannel state - ${this.channel.readyState}`)
