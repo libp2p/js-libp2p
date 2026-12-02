@@ -52,63 +52,6 @@ describe('PeerDistanceList', () => {
     })
   })
 
-  describe('closer', () => {
-    let pdl: PeerDistanceList
-
-    before(async () => {
-      pdl = new PeerDistanceList(key, 100)
-
-      await pdl.add(p1)
-      await pdl.add(p2)
-      await pdl.add(p3)
-      await pdl.add(p4)
-    })
-
-    it('single closer peer', async () => {
-      const closer = await pdl.anyCloser([p6.id])
-
-      expect(closer).to.be.eql(true)
-    })
-
-    it('single further peer', async () => {
-      const closer = await pdl.anyCloser([p7.id])
-
-      expect(closer).to.be.eql(false)
-    })
-
-    it('closer and further peer', async () => {
-      const closer = await pdl.anyCloser([p6.id, p7.id])
-
-      expect(closer).to.be.eql(true)
-    })
-
-    it('single peer equal to furthest in list', async () => {
-      const closer = await pdl.anyCloser([p2.id])
-
-      expect(closer).to.be.eql(false)
-    })
-
-    it('no peers', async () => {
-      const closer = await pdl.anyCloser([])
-
-      expect(closer).to.be.eql(false)
-    })
-
-    it('empty peer distance list', async () => {
-      const pdl = new PeerDistanceList(key, 100)
-      const closer = await pdl.anyCloser([p1.id])
-
-      expect(closer).to.be.eql(true)
-    })
-
-    it('empty peer distance list and no peers', async () => {
-      const pdl = new PeerDistanceList(key, 100)
-      const closer = await pdl.anyCloser([])
-
-      expect(closer).to.be.eql(false)
-    })
-  })
-
   describe('canAddKadId', () => {
     // distance to the key (= p1): p1 < p4 < p3 < p6 < p2 (p7 equals p2)
     it('returns true when the list is under capacity', async () => {

@@ -2,7 +2,7 @@ import { xor as uint8ArrayXor } from 'uint8arrays/xor'
 import { xorCompare as uint8ArrayXorCompare } from 'uint8arrays/xor-compare'
 import { convertPeerId } from './utils.ts'
 import type { DisjointPath } from './index.ts'
-import type { AbortOptions, PeerId, PeerInfo } from '@libp2p/interface'
+import type { AbortOptions, PeerInfo } from '@libp2p/interface'
 
 interface PeerDistance {
   peer: PeerInfo
@@ -109,35 +109,5 @@ export class PeerDistanceList {
     const furthest = this.peerDistances[this.peerDistances.length - 1].distance
 
     return uint8ArrayXorCompare(distance, furthest) === -1
-  }
-
-  /**
-   * Indicates whether any of the peerIds passed as a parameter are closer
-   * to the origin key than the furthest peerId in the PeerDistanceList.
-   */
-  async isCloser (peerId: PeerId, options?: AbortOptions): Promise<boolean> {
-    if (this.length === 0) {
-      return true
-    }
-
-    const dhtKey = await convertPeerId(peerId, options)
-    const dhtKeyXor = uint8ArrayXor(dhtKey, this.originDhtKey)
-    const furthestDistance = this.peerDistances[this.peerDistances.length - 1].distance
-
-    return uint8ArrayXorCompare(dhtKeyXor, furthestDistance) === -1
-  }
-
-  /**
-   * Indicates whether any of the peerIds passed as a parameter are closer
-   * to the origin key than the furthest peerId in the PeerDistanceList.
-   */
-  async anyCloser (peerIds: PeerId[], options?: AbortOptions): Promise<boolean> {
-    if (peerIds.length === 0) {
-      return false
-    }
-
-    return Promise.any(
-      peerIds.map(async peerId => this.isCloser(peerId, options))
-    )
   }
 }
