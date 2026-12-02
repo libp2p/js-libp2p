@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.48](https://github.com/libp2p/js-libp2p/compare/transport-interop-libp2p-main-v1.0.47...transport-interop-libp2p-main-v1.0.48) (2026-11-30)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/tls bumped from ^3.1.16 to ^3.1.17
+    * @libp2p/webrtc bumped from ^7.0.4 to ^7.0.5
+
 ## [1.0.47](https://github.com/libp2p/js-libp2p/compare/transport-interop-libp2p-main-v1.0.46...transport-interop-libp2p-main-v1.0.47) (2026-11-29)
 
 
