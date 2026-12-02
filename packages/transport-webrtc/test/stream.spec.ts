@@ -150,6 +150,7 @@ async function setup (): Promise<{ peerConnection: RTCPeerConnection, dataChanne
   const stream = createStream({
     channel: dataChannel,
     direction: 'outbound',
+    finAckTimeout: 1,
     log: defaultLogger().forComponent('test')
   })
 
