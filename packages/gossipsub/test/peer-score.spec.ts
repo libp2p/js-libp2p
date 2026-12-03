@@ -644,6 +644,46 @@ describe('PeerScore', () => {
     expect(aScore).to.equal(-3.9204)
   })
 
+  it('should keep the retained score and replace the old IPs on reconnect', () => {
+    const peer = 'peer'
+    const params = createPeerScoreParams({ behaviourPenaltyWeight: -1 })
+    const ps = new PeerScore(params, null, logger, { scoreCacheValidityMs: 1000 })
+    ps.addPeer(peer)
+    ps.addIP(peer, '192.0.2.1')
+    ps.addPenalty(peer, 1, scorePenaltyAny)
+    ps.removePeer(peer)
+
+    ps.addPeer(peer)
+    ps.addIP(peer, '192.0.2.2')
+    expect(ps.peerIPs.has('192.0.2.1')).to.be.false()
+    expect(ps.scoreCache.has(peer)).to.be.false()
+    expect(ps.score(peer)).to.equal(-1)
+
+    ps.addPeer(peer)
+    expect(ps.peerIPs.get('192.0.2.2')?.has(peer)).to.be.true()
+    expect(ps.peerStats.get(peer)?.knownIPs.has('192.0.2.2')).to.be.true()
+  })
+
+  it('should discard expired stats on reconnect before the next refresh', () => {
+    const clock = sinon.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const peer = 'peer'
+      const params = createPeerScoreParams({ retainScore: 100, behaviourPenaltyWeight: -1 })
+      const ps = new PeerScore(params, null, logger, { scoreCacheValidityMs: 1000 })
+      ps.addPeer(peer)
+      ps.addIP(peer, '192.0.2.1')
+      ps.addPenalty(peer, 1, scorePenaltyAny)
+      ps.removePeer(peer)
+      clock.tick(params.retainScore + 1)
+
+      ps.addPeer(peer)
+      expect(ps.peerIPs.has('192.0.2.1')).to.be.false()
+      expect(ps.score(peer)).to.equal(0)
+    } finally {
+      clock.restore()
+    }
+  })
+
   it('should handle score retention', async function () {
     const mytopic = 'mytopic'
     const params = createPeerScoreParams({
