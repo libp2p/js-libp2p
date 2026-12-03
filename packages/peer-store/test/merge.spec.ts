@@ -12,7 +12,7 @@ import { pEvent } from 'p-event'
 import { persistentPeerStore } from '../src/index.ts'
 import { Peer as PeerPB } from '../src/pb/peer.ts'
 import { peerIdToDatastoreKey } from '../src/utils/peer-id-to-datastore-key.ts'
-import type { Libp2pEvents, PeerId, PeerStore, PeerData } from '@libp2p/interface'
+import type { Libp2pEvents, PeerId, PeerStore, PeerData, PeerUpdate } from '@libp2p/interface'
 import type { Datastore } from 'interface-datastore'
 import type { TypedEventTarget } from 'main-event'
 
@@ -209,6 +209,26 @@ describe('merge', () => {
     expect(updated).to.have.property('tags').that.deep.equals(original.tags)
     expect(updated).to.have.property('protocols').that.deep.equals(original.protocols)
     expect(updated).to.have.property('peerRecordEnvelope').that.deep.equals(original.peerRecordEnvelope)
+  })
+
+  it('emits peer:update event when merging metadata', async () => {
+    await peerStore.merge(otherPeerId, {
+      metadata: {
+        foo: Uint8Array.from([0, 1, 2])
+      }
+    })
+
+    const eventPromise = pEvent<'peer:update', CustomEvent<PeerUpdate>>(events, 'peer:update')
+
+    await peerStore.merge(otherPeerId, {
+      metadata: {
+        bar: Uint8Array.from([3, 4, 5])
+      }
+    })
+
+    const event = await eventPromise
+    expect([...(event.detail.previous?.metadata.keys() ?? [])]).to.deep.equal(['foo'])
+    expect([...event.detail.peer.metadata.keys()]).to.deep.equal(['bar', 'foo'])
   })
 
   it('merges tags', async () => {
