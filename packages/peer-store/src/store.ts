@@ -266,6 +266,11 @@ export class PersistentStore {
     }
   }
 
+  /**
+   * Stores `peer` unless it matches `existingPeer`, the record read from the
+   * datastore by the caller. An unchanged record is still rewritten once every
+   * `peerRefreshInterval` so the peer does not expire
+   */
   async #saveIfDifferent (peerId: PeerId, peer: PeerPB, existingPeer?: ExistingPeer, options?: AbortOptions): Promise<PeerUpdate> {
     const changed = existingPeer == null || !peerEquals(peer, existingPeer.peerPB)
     // also rewrite unchanged records to persist new observed times or refresh `updated`
