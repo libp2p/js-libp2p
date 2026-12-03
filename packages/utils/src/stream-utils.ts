@@ -305,6 +305,7 @@ export interface LengthPrefixedStream<S extends MessageStream = MessageStream> {
 export interface LengthPrefixedStreamOpts extends ByteStreamOpts {
   lengthEncoder (value: number): Uint8ArrayList | Uint8Array
   lengthDecoder (data: Uint8ArrayList): number
+  /** Defaults to the varint width of maxDataLength, or of Number.MAX_SAFE_INTEGER for the default decoder. */
   maxLengthLength: number
   maxDataLength: number
 }
@@ -312,10 +313,9 @@ export interface LengthPrefixedStreamOpts extends ByteStreamOpts {
 export function lpStream <T extends MessageStream> (stream: T, opts: Partial<LengthPrefixedStreamOpts> = {}): LengthPrefixedStream<T> {
   const bytes = byteStream(stream, opts)
 
-  if (opts.maxDataLength != null && opts.maxLengthLength == null) {
-    // if max data length is set but max length length is not, calculate the
-    // max length length needed to encode max data length
-    opts.maxLengthLength = varint.encodingLength(opts.maxDataLength)
+  let maxLengthLength = opts.maxLengthLength
+  if (maxLengthLength == null && (opts.maxDataLength != null || opts.lengthDecoder == null)) {
+    maxLengthLength = varint.encodingLength(opts.maxDataLength ?? Number.MAX_SAFE_INTEGER)
   }
 
   const decodeLength = opts?.lengthDecoder ?? varint.decode
@@ -327,6 +327,10 @@ export function lpStream <T extends MessageStream> (stream: T, opts: Partial<Len
       const lengthBuffer = new Uint8ArrayList()
 
       while (true) {
+        if (maxLengthLength != null && lengthBuffer.byteLength >= maxLengthLength) {
+          throw new InvalidDataLengthLengthError(`Message length needs more than ${maxLengthLength} bytes`)
+        }
+
         // read one byte at a time until we can decode a varint
         const buf = await bytes.read({
           ...options,
@@ -353,10 +357,6 @@ export function lpStream <T extends MessageStream> (stream: T, opts: Partial<Len
 
         if (dataLength < 0) {
           throw new InvalidMessageLengthError('Invalid message length')
-        }
-
-        if (opts?.maxLengthLength != null && lengthBuffer.byteLength > opts.maxLengthLength) {
-          throw new InvalidDataLengthLengthError(`Message length length too long - ${lengthBuffer.byteLength} > ${opts.maxLengthLength}`)
         }
 
         if (dataLength > -1) {
