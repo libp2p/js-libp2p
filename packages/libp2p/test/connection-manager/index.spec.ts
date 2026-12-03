@@ -3,6 +3,8 @@ import { InvalidParametersError, KEEP_ALIVE, start, stop } from '@libp2p/interfa
 import { peerIdFromPrivateKey } from '@libp2p/peer-id'
 import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
+import delay from 'delay'
+import pDefer from 'p-defer'
 import pWaitFor from 'p-wait-for'
 import sinon from 'sinon'
 import { stubInterface } from 'sinon-ts'
@@ -489,6 +491,59 @@ describe('Connection Manager', () => {
     expect(connectionManager.getConnections(remotePeer)).to.have.lengthOf(1)
 
     expect(conn1.close.called).to.be.false()
+  })
+
+  it('should emit peer:connect before peer:disconnect when a connection closes while its public key is stored', async () => {
+    connectionManager = new DefaultConnectionManager(components, defaultOptions)
+    await start(connectionManager)
+
+    const remotePeer = peerIdFromPrivateKey(await generateKeyPair('RSA', 512))
+    const patch = pDefer<any>()
+    components.peerStore.patch.returns(patch.promise)
+
+    const emitted: string[] = []
+    components.events.addEventListener('peer:connect', () => emitted.push('peer:connect'))
+    components.events.addEventListener('peer:disconnect', () => emitted.push('peer:disconnect'))
+
+    const conn = stubInterface<Connection>({
+      remoteAddr: multiaddr('/ip4/34.4.63.125/tcp/4001'),
+      remotePeer,
+      status: 'open'
+    })
+
+    components.events.safeDispatchEvent('connection:open', { detail: conn })
+
+    conn.status = 'closed'
+    components.events.safeDispatchEvent('connection:close', { detail: conn })
+
+    patch.resolve(undefined)
+    await delay(10)
+
+    expect(components.peerStore.patch.calledOnce).to.be.true('did not store the public key')
+    expect(emitted).to.deep.equal(['peer:connect', 'peer:disconnect'])
+  })
+
+  it('should emit peer:connect when storing the public key fails', async () => {
+    connectionManager = new DefaultConnectionManager(components, defaultOptions)
+    await start(connectionManager)
+
+    const remotePeer = peerIdFromPrivateKey(await generateKeyPair('RSA', 512))
+    components.peerStore.patch.rejects(new Error('Urk!'))
+
+    const onConnect = sinon.stub()
+    components.events.addEventListener('peer:connect', onConnect)
+
+    components.events.safeDispatchEvent('connection:open', {
+      detail: stubInterface<Connection>({
+        remoteAddr: multiaddr('/ip4/34.4.63.125/tcp/4001'),
+        remotePeer,
+        status: 'open'
+      })
+    })
+
+    await delay(10)
+
+    expect(onConnect.called).to.be.true('did not emit peer:connect')
   })
 
   it('should close connections on stop', async () => {
