@@ -10,7 +10,7 @@ import { RecordEnvelope, PeerRecord } from '@libp2p/peer-record'
 import all from 'it-all'
 import { PersistentStore } from './store.ts'
 import type { PeerUpdate } from './store.ts'
-import type { ComponentLogger, Libp2pEvents, Logger, PeerId, PeerStore, Peer, PeerData, PeerQuery, PeerInfo, AbortOptions, ConsumePeerRecordOptions, Metrics } from '@libp2p/interface'
+import type { ComponentLogger, Libp2pEvents, Logger, PeerId, PeerStore, Peer, PeerData, PeerQuery, PeerInfo, AbortOptions, ConsumePeerRecordOptions, Metrics, Startable } from '@libp2p/interface'
 import type { Multiaddr } from '@multiformats/multiaddr'
 import type { Datastore } from 'interface-datastore'
 import type { TypedEventTarget } from 'main-event'
@@ -75,7 +75,7 @@ export interface PersistentPeerStoreInit {
 /**
  * An implementation of PeerStore that stores data in a Datastore
  */
-class PersistentPeerStore implements PeerStore {
+class PersistentPeerStore implements PeerStore, Startable {
   private readonly store: PersistentStore
   private readonly events: TypedEventTarget<Libp2pEvents>
   private readonly peerId: PeerId
@@ -86,9 +86,32 @@ class PersistentPeerStore implements PeerStore {
     this.events = components.events
     this.peerId = components.peerId
     this.store = new PersistentStore(components, init)
+
+    this.events.addEventListener('peer:connect', (evt) => {
+      this.store.markConnected(evt.detail)
+    })
+    this.events.addEventListener('peer:disconnect', (evt) => {
+      void this.#onDisconnect(evt.detail, this.store.connectionGeneration(evt.detail))
+    })
   }
 
   readonly [Symbol.toStringTag] = '@libp2p/peer-store'
+
+  start (): void {}
+
+  stop (): void {}
+
+  /**
+   * libp2p closes its connections on stop without emitting `peer:disconnect`,
+   * so once every component has stopped, record the disconnect of every peer
+   * still treated as connected. A disconnect already being recorded holds or is
+   * queued for the peer's write lock, so this also waits for it to finish
+   */
+  async afterStop (): Promise<void> {
+    await Promise.all(
+      this.store.connectedPeers().map(async ([peerId, generation]) => this.#onDisconnect(peerId, generation))
+    )
+  }
 
   async forEach (fn: (peer: Peer,) => void, query?: PeerQuery): Promise<void> {
     for await (const peer of this.store.all(query)) {
@@ -233,6 +256,20 @@ class PersistentPeerStore implements PeerStore {
     }, options)
 
     return true
+  }
+
+  async #onDisconnect (peerId: PeerId, generation: number | undefined): Promise<void> {
+    try {
+      const release = await this.store.getWriteLock(peerId)
+
+      try {
+        await this.store.markDisconnected(peerId, generation)
+      } finally {
+        release()
+      }
+    } catch (err: any) {
+      this.log.error('could not record disconnect of %p - %e', peerId, err)
+    }
   }
 
   #emitIfUpdated (id: PeerId, result: PeerUpdate): void {
