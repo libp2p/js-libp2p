@@ -224,6 +224,22 @@ export class PeerScore {
   }
 
   addPeer (id: PeerIdStr): void {
+    const retained = this.peerStats.get(id)
+    if (retained != null) {
+      if (retained.connected) {
+        return
+      }
+
+      this.removeIPsForPeer(id, retained.knownIPs)
+      this.scoreCache.delete(id)
+      if (Date.now() <= retained.expire) {
+        retained.connected = true
+        retained.expire = 0
+        retained.knownIPs.clear()
+        return
+      }
+    }
+
     // create peer stats (not including topic stats for each topic to be scored)
     // topic stats will be added as needed
     const pstats: PeerStats = {
