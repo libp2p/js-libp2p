@@ -37,6 +37,16 @@ describe('outbound stream recovery', () => {
     }
   }
 
+  function createConnection (peer: Connection['remotePeer']): StubbedInstance<Connection> {
+    return stubInterface<Connection>({
+      remotePeer: peer,
+      remoteAddr: multiaddr('/ip4/127.0.0.1/tcp/9000'),
+      direction: 'outbound',
+      status: 'open',
+      limits: undefined
+    })
+  }
+
   async function setup (): Promise<{
     peer: Connection['remotePeer']
     connection: StubbedInstance<Connection>
@@ -49,13 +59,7 @@ describe('outbound stream recovery', () => {
     sandbox.useFakeTimers()
     sandbox.stub(Math, 'random').returns(0.5)
     const outbound = createStream()
-    const connection = stubInterface<Connection>({
-      remotePeer: peer,
-      remoteAddr: multiaddr('/ip4/127.0.0.1/tcp/9000'),
-      direction: 'outbound',
-      status: 'open',
-      limits: undefined
-    })
+    const connection = createConnection(peer)
     connection.newStream.resolves(outbound.stream)
     const connectionManager = stubInterface<ConnectionManager>()
     connectionManager.getConnections.returns([connection])
@@ -119,6 +123,64 @@ describe('outbound stream recovery', () => {
     deferred.resolve(outbound.stream)
     await sandbox.clock.tickAsync(0)
     expect(pubsub.streamsOutbound.has(peer.toString())).to.be.true()
+  })
+
+  it('opens a stream for another peer while the first is still opening', async () => {
+    const { topology, peer, connection, connectionManager, outbound } = await setup()
+    const otherPeer = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    const otherOutbound = createStream()
+    const otherConnection = createConnection(otherPeer)
+    const pending = pDefer<Stream>()
+    connection.newStream.returns(pending.promise)
+    otherConnection.newStream.resolves(otherOutbound.stream)
+    connectionManager.getConnections.withArgs(otherPeer).returns([otherConnection])
+
+    topology.onConnect?.(peer, connection)
+    await sandbox.clock.tickAsync(0)
+    topology.onConnect?.(otherPeer, otherConnection)
+    await sandbox.clock.tickAsync(0)
+    const otherSubscriptionsSent = otherOutbound.stream.send.callCount
+    pending.resolve(outbound.stream)
+    await sandbox.clock.tickAsync(0)
+
+    expect(otherSubscriptionsSent).to.equal(1)
+    expect(connection.newStream.callCount).to.equal(1)
+    expect(otherConnection.newStream.callCount).to.equal(1)
+    expect(pubsub.streamsOutbound.size).to.equal(2)
+  })
+
+  it('bounds simultaneous opens and skips disconnected peers waiting to open', async () => {
+    const { topology, connectionManager } = await setup()
+    const pending = await Promise.all(Array.from({ length: 6 }, async () => {
+      const peer = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      const connection = createConnection(peer)
+      const opened = pDefer<Stream>()
+      connection.newStream.returns(opened.promise)
+      connectionManager.getConnections.withArgs(peer).returns([connection])
+      return { peer, connection, opened }
+    }))
+
+    for (const { peer, connection } of pending) {
+      topology.onConnect?.(peer, connection)
+    }
+    await sandbox.clock.tickAsync(0)
+    const started = (): number[] => pending.map(({ connection }) => connection.newStream.callCount)
+    expect(started()).to.deep.equal([1, 1, 1, 1, 0, 0])
+
+    topology.onDisconnect?.(pending[1].peer)
+    topology.onDisconnect?.(pending[4].peer)
+    await sandbox.clock.tickAsync(0)
+    expect(started()).to.deep.equal([1, 1, 1, 1, 0, 0])
+
+    pending[0].opened.resolve(createStream().stream)
+    await sandbox.clock.tickAsync(0)
+    expect(started()).to.deep.equal([1, 1, 1, 1, 0, 1])
+
+    for (const { opened } of pending.slice(1)) {
+      opened.resolve(createStream().stream)
+    }
+    await sandbox.clock.tickAsync(0)
+    expect(pubsub.streamsOutbound.size).to.equal(4)
   })
 
   it('reopens closed streams after a delay', async () => {

@@ -1,8 +1,8 @@
 import { AbortError, StreamStateError, TypedEventEmitter, serviceCapabilities, serviceDependencies } from '@libp2p/interface'
 import { peerIdFromMultihash, peerIdFromString } from '@libp2p/peer-id'
+import { Queue } from '@libp2p/utils'
 import { encode } from 'it-length-prefixed'
 import { pipe } from 'it-pipe'
-import { pushable } from 'it-pushable'
 import * as Digest from 'multiformats/hashes/digest'
 import * as constants from './constants.ts'
 import {
@@ -104,11 +104,13 @@ type ReceivedMessageResult =
 
 interface OutboundStreamAttempt {
   peerId: PeerId
+  queueController?: AbortController
   nextConnection?: Connection
   failures: number
   nextAttempt: number
 }
 
+const MAX_CONCURRENT_OUTBOUND_STREAM_OPENS = 4
 const OUTBOUND_STREAM_RETRY_INITIAL_DELAY = 1000
 const OUTBOUND_STREAM_RETRY_MAX_DELAY = 30_000
 const OUTBOUND_STREAM_RETRY_RESET_INTERVAL = 60_000
@@ -130,8 +132,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
   public readonly streamsInbound = new Map<PeerIdStr, InboundStream>()
   public readonly streamsOutbound = new Map<PeerIdStr, OutboundStream>()
 
-  /** Ensures outbound streams are created sequentially */
-  private outboundInflightQueue = pushable<OutboundStreamAttempt>({ objectMode: true })
+  private readonly outboundStreamQueue = new Queue<void>({ concurrency: MAX_CONCURRENT_OUTBOUND_STREAM_OPENS })
   private readonly outboundStreamAttempts = new Map<PeerIdStr, OutboundStreamAttempt>()
 
   /** Direct peers */
@@ -465,15 +466,6 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     this.publishConfig = getPublishConfigFromPeerId(this.globalSignaturePolicy, this.components.peerId, this.components.privateKey)
 
-    // Create the outbound inflight queue
-    // This ensures that outbound stream creation happens sequentially
-    this.outboundInflightQueue = pushable({ objectMode: true })
-    pipe(this.outboundInflightQueue, async (source) => {
-      for await (const attempt of source) {
-        await this.createOutboundStream(attempt)
-      }
-    }).catch((e) => { this.log.error('outbound inflight queue error', e) })
-
     // set direct peer addresses in the address book
     await Promise.all(
       this.opts.directPeers.map(async (p) => {
@@ -568,6 +560,9 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     const { registrarTopologyIds } = this.status
     this.status = { code: GossipStatusCode.stopped }
+    for (const attempt of this.outboundStreamAttempts.values()) {
+      attempt.queueController?.abort()
+    }
     this.outboundStreamAttempts.clear()
 
     if (this.opts.tagMeshPeers) {
@@ -579,8 +574,6 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     const registrar = this.components.registrar
     await Promise.all(this.protocols.map(async (protocol) => registrar.unhandle(protocol)))
     registrarTopologyIds.forEach((id) => { registrar.unregister(id) })
-
-    this.outboundInflightQueue.end()
 
     const closePromises = []
     for (const outboundStream of this.streamsOutbound.values()) {
@@ -691,7 +684,18 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     // Pending queue entries and in-flight opens must both suppress duplicate attempts.
     attempt.nextAttempt = Infinity
     this.outboundStreamAttempts.set(id, attempt)
-    this.outboundInflightQueue.push(attempt)
+    const queueController = new AbortController()
+    attempt.queueController = queueController
+    this.outboundStreamQueue.add(async () => {
+      // Keep counting the transport operation until it settles, even if the peer disconnects meanwhile.
+      delete attempt.queueController
+      await this.createOutboundStream(attempt)
+    }, { signal: queueController.signal }).catch((err) => {
+      if (this.outboundStreamAttempts.get(id) === attempt) {
+        this.log.error('outbound stream queue error', err)
+        this.scheduleOutboundStreamRetry(attempt)
+      }
+    })
   }
 
   private async createOutboundStream (attempt: OutboundStreamAttempt): Promise<void> {
@@ -838,6 +842,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     // delete peer
     this.log('delete peer %p', peerId)
     this.peers.delete(id)
+    this.outboundStreamAttempts.get(id)?.queueController?.abort()
     this.outboundStreamAttempts.delete(id)
 
     const outboundStream = this.streamsOutbound.get(id)
