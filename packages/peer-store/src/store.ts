@@ -7,7 +7,7 @@ import { CID } from 'multiformats/cid'
 import { MAX_ADDRESS_AGE, MAX_ADDRESSES, MAX_PEER_AGE } from './constants.ts'
 import { Peer as PeerPB } from './pb/peer.ts'
 import { bytesToPeer, pbToPeer } from './utils/bytes-to-peer.ts'
-import { peerEquals } from './utils/peer-equals.ts'
+import { addressesObservedEqual, peerEquals } from './utils/peer-equals.ts'
 import { NAMESPACE_COMMON, peerIdToDatastoreKey } from './utils/peer-id-to-datastore-key.ts'
 import { toPeerPB } from './utils/to-peer-pb.ts'
 import type { AddressFilter, PersistentPeerStoreComponents, PersistentPeerStoreInit } from './index.ts'
@@ -66,6 +66,7 @@ export class PersistentStore {
   private readonly log: Logger
   private readonly maxAddressAge: number
   private readonly maxPeerAge: number
+  private readonly peerRefreshInterval: number
   private readonly maxAddresses: number
 
   /**
@@ -87,6 +88,7 @@ export class PersistentStore {
     })
     this.maxAddressAge = init.maxAddressAge ?? MAX_ADDRESS_AGE
     this.maxPeerAge = init.maxPeerAge ?? MAX_PEER_AGE
+    this.peerRefreshInterval = this.maxPeerAge / 10
     this.maxAddresses = init.maxAddresses ?? MAX_ADDRESSES
     this.connected = new PeerMap()
     this.lastGeneration = 0
@@ -342,18 +344,37 @@ export class PersistentStore {
     }
   }
 
+  /**
+   * Stores `peer` unless it matches `existingPeer`, the record read from the
+   * datastore by the caller. An unchanged record is still rewritten once every
+   * `peerRefreshInterval` so the peer does not expire
+   */
   async #saveIfDifferent (peerId: PeerId, peer: PeerPB, existingPeer?: ExistingPeer, options?: AbortOptions): Promise<PeerUpdate> {
-    // record last update
-    peer.updated = Date.now()
-    const buf = PeerPB.encode(peer)
+    const changed = existingPeer == null || !peerEquals(peer, existingPeer.peerPB)
+    // also rewrite unchanged records to persist new observed times or refresh `updated`
+    const needsWrite = changed ||
+      !addressesObservedEqual(peer.addresses, existingPeer.peerPB.addresses) ||
+      this.#needsRefresh(existingPeer.peerPB)
 
-    await this.datastore.put(peerIdToDatastoreKey(peerId), buf, options)
+    if (needsWrite) {
+      peer.updated = Date.now()
+      await this.datastore.put(peerIdToDatastoreKey(peerId), PeerPB.encode(peer), options)
+    } else {
+      peer.updated = existingPeer.peerPB.updated
+    }
 
     return {
       peer: pbToPeer(peerId, peer, this.maxAddressAge),
       previous: existingPeer?.peer,
-      updated: existingPeer == null || !peerEquals(peer, existingPeer.peerPB)
+      updated: changed
     }
+  }
+
+  #needsRefresh (peer: PeerPB): boolean {
+    const now = Date.now()
+
+    // a future timestamp means the clock went backwards, rewrite to correct it
+    return peer.updated == null || peer.updated <= now - this.peerRefreshInterval || peer.updated > now
   }
 
   #maxAddressesFor (peerId: PeerId): number {
