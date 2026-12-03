@@ -375,11 +375,94 @@ describe('Connection Manager', () => {
       .to.be.false()
 
     // finish the maConn1 pending upgrade
-    connectionManager.afterUpgradeInbound()
+    connectionManager.afterUpgradeInbound(maConn1)
 
     // should be true because we have now completed the upgrade of maConn1
     expect(connectionManager.acceptIncomingConnection(maConn2))
       .to.be.true()
+  })
+
+  it('should share pending upgrade slots across ports and release them per host', () => {
+    connectionManager = new DefaultConnectionManager(components, {
+      maxIncomingPendingConnections: 3,
+      maxIncomingPendingConnectionsPerHost: 2
+    })
+
+    const first = stubInterface<MultiaddrConnection>({ remoteAddr: multiaddr('/ip4/192.0.2.1/tcp/1001') })
+    const second = stubInterface<MultiaddrConnection>({ remoteAddr: multiaddr('/ip4/192.0.2.1/tcp/1002') })
+    const mapped = stubInterface<MultiaddrConnection>({ remoteAddr: multiaddr('/ip6/::ffff:192.0.2.1/tcp/1003') })
+    const other = stubInterface<MultiaddrConnection>({ remoteAddr: multiaddr('/ip6/2001:db8::1/tcp/1001') })
+
+    expect(connectionManager.acceptIncomingConnection(first)).to.be.true()
+    expect(connectionManager.acceptIncomingConnection(second)).to.be.true()
+    expect(connectionManager.acceptIncomingConnection(mapped)).to.be.false()
+    expect(connectionManager.acceptIncomingConnection(other)).to.be.true()
+
+    connectionManager.afterUpgradeInbound(other)
+    expect(connectionManager.acceptIncomingConnection(mapped)).to.be.false()
+    connectionManager.afterUpgradeInbound(first)
+    expect(connectionManager.acceptIncomingConnection(mapped)).to.be.true()
+    connectionManager.afterUpgradeInbound(second)
+    connectionManager.afterUpgradeInbound(mapped)
+    expect(connectionManager.acceptIncomingConnection(second)).to.be.true()
+  })
+
+  it('should keep allowlisted upgrades outside the per-host limit', () => {
+    connectionManager = new DefaultConnectionManager(components, {
+      allow: ['/ip6/2001:db8::1'],
+      maxIncomingPendingConnections: 1,
+      maxIncomingPendingConnectionsPerHost: 1
+    })
+    const first = stubInterface<MultiaddrConnection>({ remoteAddr: multiaddr('/ip6/2001:db8::1/tcp/1001') })
+    const second = stubInterface<MultiaddrConnection>({ remoteAddr: multiaddr('/ip6/2001:db8::1/tcp/1002') })
+    const other = stubInterface<MultiaddrConnection>({ remoteAddr: multiaddr('/ip4/192.0.2.1/tcp/1001') })
+
+    expect(connectionManager.acceptIncomingConnection(first)).to.be.true()
+    expect(connectionManager.acceptIncomingConnection(second)).to.be.true()
+    expect(connectionManager.acceptIncomingConnection(other)).to.be.false()
+    connectionManager.afterUpgradeInbound(first)
+    connectionManager.afterUpgradeInbound(second)
+    expect(connectionManager.acceptIncomingConnection(other)).to.be.true()
+  })
+
+  it('should release outstanding slots on restart without releasing new upgrades', async () => {
+    connectionManager = new DefaultConnectionManager(components, { maxIncomingPendingConnectionsPerHost: 1 })
+    const previous = stubInterface<MultiaddrConnection>({ remoteAddr: multiaddr('/ip6/2001:db8::1/tcp/1001') })
+    const current = stubInterface<MultiaddrConnection>({ remoteAddr: multiaddr('/ip6/2001:db8::1/tcp/1002') })
+
+    await connectionManager.start()
+    expect(connectionManager.acceptIncomingConnection(previous)).to.be.true()
+    await connectionManager.stop()
+    await connectionManager.start()
+    expect(connectionManager.acceptIncomingConnection(current)).to.be.true()
+    connectionManager.afterUpgradeInbound(previous)
+    expect(connectionManager.acceptIncomingConnection(previous)).to.be.false()
+    connectionManager.afterUpgradeInbound(current)
+    expect(connectionManager.acceptIncomingConnection(previous)).to.be.true()
+  })
+
+  it('should require a positive per-host limit', () => {
+    expect(() => new DefaultConnectionManager(components, { maxIncomingPendingConnectionsPerHost: 0 }))
+      .to.throw('maxIncomingPendingConnectionsPerHost must be a positive integer')
+  })
+
+  it('should allow parallel upgrades from one IP by default', () => {
+    connectionManager = new DefaultConnectionManager(components, { maxIncomingPendingConnections: 2 })
+    for (const port of [1001, 1002]) {
+      const maConn = stubInterface<MultiaddrConnection>({ remoteAddr: multiaddr(`/ip6/2001:db8::1/tcp/${port}`) })
+      expect(connectionManager.acceptIncomingConnection(maConn)).to.be.true()
+    }
+  })
+
+  it('should apply only the global limit to transports without an IP', () => {
+    connectionManager = new DefaultConnectionManager(components, {
+      maxIncomingPendingConnections: 2,
+      maxIncomingPendingConnectionsPerHost: 1
+    })
+    const connections = [1, 2, 3].map(i => stubInterface<MultiaddrConnection>({ remoteAddr: multiaddr(`/unix/socket${i}`) }))
+    expect(connectionManager.acceptIncomingConnection(connections[0])).to.be.true()
+    expect(connectionManager.acceptIncomingConnection(connections[1])).to.be.true()
+    expect(connectionManager.acceptIncomingConnection(connections[2])).to.be.false()
   })
 
   it('should allow dialing peers when an existing limited connection exists', async () => {

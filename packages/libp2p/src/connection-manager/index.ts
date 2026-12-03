@@ -1,6 +1,7 @@
+import { IpNet, iPv4FromIPv6, ipToString, isIPv4mappedIPv6 } from '@chainsafe/netmask'
 import { ConnectionClosedError, InvalidMultiaddrError, InvalidParametersError, InvalidPeerIdError, NotStartedError, start, stop } from '@libp2p/interface'
 import { PeerMap } from '@libp2p/peer-collections'
-import { getNetConfig, isNetworkAddress, RateLimiter } from '@libp2p/utils'
+import { RateLimiter, tryGetNetConfig } from '@libp2p/utils'
 import { multiaddr } from '@multiformats/multiaddr'
 import { pEvent } from 'p-event'
 import { CustomProgressEvent } from 'progress-events'
@@ -11,7 +12,6 @@ import { DialQueue } from './dial-queue.ts'
 import { ReconnectQueue } from './reconnect-queue.ts'
 import { dnsaddrResolver } from './resolvers/index.ts'
 import { findExistingConnection, multiaddrToIpNet } from './utils.ts'
-import type { IpNet } from '@chainsafe/netmask'
 import type { PendingDial, AddressSorter, Libp2pEvents, AbortOptions, ComponentLogger, Logger, Connection, MultiaddrConnection, ConnectionGater, Metrics, PeerId, PeerStore, Startable, PendingDialStatus, PeerRouting, IsDialableOptions, MultiaddrResolver, Stream, NewStreamOptions, DialTarget } from '@libp2p/interface'
 import type { ConnectionManager, OpenConnectionOptions, TransportManager } from '@libp2p/interface-internal'
 import type { JobStatus } from '@libp2p/utils'
@@ -147,6 +147,15 @@ export interface ConnectionManagerInit {
   maxIncomingPendingConnections?: number
 
   /**
+   * The maximum number of simultaneous incoming connection upgrades from one
+   * IP address. Peers sharing a NAT share this allowance. Allowlisted peers
+   * bypass it, and transports without a remote IP use only the global limit.
+   *
+   * @default Infinity
+   */
+  maxIncomingPendingConnectionsPerHost?: number
+
+  /**
    * When a peer tagged with `KEEP_ALIVE` disconnects, attempt to redial them
    * this many times.
    *
@@ -206,7 +215,9 @@ export class DefaultConnectionManager implements ConnectionManager, Startable {
   private readonly allow: IpNet[]
   private readonly deny: IpNet[]
   private readonly maxIncomingPendingConnections: number
-  private incomingPendingConnections: number
+  private readonly maxIncomingPendingConnectionsPerHost: number
+  private readonly incomingPendingConnections = new Map<MultiaddrConnection, string | undefined>()
+  private readonly pendingConnectionsByHost = new Map<string, number>()
   private outboundPendingConnections: number
   private maxConnections: number
 
@@ -246,8 +257,12 @@ export class DefaultConnectionManager implements ConnectionManager, Startable {
     this.allow = (init.allow ?? []).map(str => multiaddrToIpNet(multiaddr(str)))
     this.deny = (init.deny ?? []).map(str => multiaddrToIpNet(multiaddr(str)))
 
-    this.incomingPendingConnections = 0
     this.maxIncomingPendingConnections = init.maxIncomingPendingConnections ?? defaultOptions.maxIncomingPendingConnections
+    this.maxIncomingPendingConnectionsPerHost = init.maxIncomingPendingConnectionsPerHost ?? Infinity
+    if (this.maxIncomingPendingConnectionsPerHost !== Infinity &&
+        (!Number.isSafeInteger(this.maxIncomingPendingConnectionsPerHost) || this.maxIncomingPendingConnectionsPerHost < 1)) {
+      throw new InvalidParametersError('Connection Manager maxIncomingPendingConnectionsPerHost must be a positive integer or Infinity')
+    }
     this.outboundPendingConnections = 0
 
     // controls individual peers trying to dial us too quickly
@@ -304,7 +319,7 @@ export class DefaultConnectionManager implements ConnectionManager, Startable {
       calculate: () => {
         const metric = {
           inbound: 0,
-          'inbound pending': this.incomingPendingConnections,
+          'inbound pending': this.incomingPendingConnections.size,
           outbound: 0,
           'outbound pending': this.outboundPendingConnections
         }
@@ -424,6 +439,8 @@ export class DefaultConnectionManager implements ConnectionManager, Startable {
     this.log('closing %d connections', tasks.length)
     await Promise.all(tasks)
     this.connections.clear()
+    this.incomingPendingConnections.clear()
+    this.pendingConnectionsByHost.clear()
 
     this.log('stopped')
   }
@@ -643,45 +660,44 @@ export class DefaultConnectionManager implements ConnectionManager, Startable {
   }
 
   acceptIncomingConnection (maConn: MultiaddrConnection): boolean {
-    // check deny list
-    const denyConnection = this.deny.some(ipNet => {
-      if (isNetworkAddress(maConn.remoteAddr)) {
-        const config = getNetConfig(maConn.remoteAddr)
-        return ipNet.contains(config.host)
-      }
-
-      return false
-    })
+    const config = tryGetNetConfig(maConn.remoteAddr)
+    const denyConnection = config != null && this.deny.some(ipNet => ipNet.contains(config.host))
 
     if (denyConnection) {
       this.log('connection from %a refused - connection remote address was in deny list', maConn.remoteAddr)
       return false
     }
 
-    // check allow list
-    const allowConnection = this.allow.some(ipNet => {
-      if (isNetworkAddress(maConn.remoteAddr)) {
-        const config = getNetConfig(maConn.remoteAddr)
-        return ipNet.contains(config.host)
-      }
-
-      return true
-    })
+    const allowConnection = this.allow.some(ipNet => config == null || ipNet.contains(config.host))
 
     if (allowConnection) {
-      this.incomingPendingConnections++
+      this.incomingPendingConnections.set(maConn, undefined)
 
       return true
     }
 
     // check pending connections
-    if (this.incomingPendingConnections === this.maxIncomingPendingConnections) {
-      this.log('connection from %a refused - incomingPendingConnections exceeded by host', maConn.remoteAddr)
+    if (this.incomingPendingConnections.size >= this.maxIncomingPendingConnections) {
+      this.log('connection from %a refused - maxIncomingPendingConnections exceeded', maConn.remoteAddr)
       return false
     }
 
-    if (isNetworkAddress(maConn.remoteAddr)) {
-      const config = getNetConfig(maConn.remoteAddr)
+    let host: string | undefined
+    if (config != null) {
+      if (this.maxIncomingPendingConnectionsPerHost !== Infinity && (config.type === 'ip4' || config.type === 'ip6')) {
+        host = config.host
+        if (config.type === 'ip6') {
+          const ip = new IpNet(config.host, 128).network
+          if (isIPv4mappedIPv6(ip)) {
+            host = ipToString(iPv4FromIPv6(ip))
+          }
+        }
+
+        if ((this.pendingConnectionsByHost.get(host) ?? 0) >= this.maxIncomingPendingConnectionsPerHost) {
+          this.log('connection from %a refused - maxIncomingPendingConnectionsPerHost exceeded', maConn.remoteAddr)
+          return false
+        }
+      }
 
       try {
         this.inboundConnectionRateLimiter.consume(config.host, 1)
@@ -692,7 +708,10 @@ export class DefaultConnectionManager implements ConnectionManager, Startable {
     }
 
     if (this.getConnections().length < this.maxConnections) {
-      this.incomingPendingConnections++
+      this.incomingPendingConnections.set(maConn, host)
+      if (host != null) {
+        this.pendingConnectionsByHost.set(host, (this.pendingConnectionsByHost.get(host) ?? 0) + 1)
+      }
 
       return true
     }
@@ -701,8 +720,18 @@ export class DefaultConnectionManager implements ConnectionManager, Startable {
     return false
   }
 
-  afterUpgradeInbound (): void {
-    this.incomingPendingConnections--
+  afterUpgradeInbound (maConn: MultiaddrConnection): void {
+    const host = this.incomingPendingConnections.get(maConn)
+    this.incomingPendingConnections.delete(maConn)
+
+    if (host != null) {
+      const count = this.pendingConnectionsByHost.get(host) ?? 0
+      if (count <= 1) {
+        this.pendingConnectionsByHost.delete(host)
+      } else {
+        this.pendingConnectionsByHost.set(host, count - 1)
+      }
+    }
   }
 
   getDialQueue (): PendingDial[] {
