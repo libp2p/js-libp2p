@@ -70,6 +70,13 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [10.1.28](https://github.com/libp2p/js-libp2p/compare/websockets-v10.1.27...websockets-v10.1.28) (2026-12-04)
+
+
+### Bug Fixes
+
+* handle errors on inbound websockets ([#3697](https://github.com/libp2p/js-libp2p/issues/3697)) ([ca7815e](https://github.com/libp2p/js-libp2p/commit/ca7815e44378fcf342b50b66245af69b6fd436ce))
+
 ## [10.1.27](https://github.com/libp2p/js-libp2p/compare/websockets-v10.1.26...websockets-v10.1.27) (2026-11-29)
 
 
