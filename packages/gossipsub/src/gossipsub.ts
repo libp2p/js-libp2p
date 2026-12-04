@@ -557,9 +557,13 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     const { registrarTopologyIds } = this.status
     this.status = { code: GossipStatusCode.stopped }
 
+    const closePromises = []
     if (this.opts.tagMeshPeers) {
       this.removeEventListener('gossipsub:graft', this.tagMeshPeer)
       this.removeEventListener('gossipsub:prune', this.untagMeshPeer)
+      for (const peerId of this.peers.values()) {
+        closePromises.push(this.removePeerFromMesh(peerId))
+      }
     }
 
     // unregister protocol and handlers
@@ -569,7 +573,6 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     this.outboundInflightQueue.end()
 
-    const closePromises = []
     for (const outboundStream of this.streamsOutbound.values()) {
       closePromises.push(outboundStream.close())
     }
@@ -809,12 +812,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     }
     this.peerTopicBytes.delete(id)
 
-    // Remove this peer from the mesh
-    for (const [topicStr, peers] of this.mesh) {
-      if (peers.delete(id)) {
-        this.metrics?.onRemoveFromMesh(topicStr, ChurnReason.Dc, 1)
-      }
-    }
+    void this.removePeerFromMesh(peerId)
 
     // Remove this peer from the fanout
     for (const peers of this.fanout.values()) {
@@ -837,6 +835,27 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     this.score.removePeer(id)
 
     this.acceptFromWhitelist.delete(id)
+  }
+
+  private async removePeerFromMesh (peerId: PeerId): Promise<void> {
+    const id = peerId.toString()
+    const tags = new Map<string, undefined>()
+    for (const [topic, peers] of this.mesh) {
+      if (peers.delete(id)) {
+        this.metrics?.onRemoveFromMesh(topic, ChurnReason.Dc, 1)
+        if (this.opts.tagMeshPeers) {
+          tags.set(topic, undefined)
+        }
+      }
+    }
+
+    if (tags.size > 0) {
+      try {
+        await this.components.peerStore.merge(peerId, { tags })
+      } catch (err) {
+        this.log.error('Error untagging mesh peer %p', peerId, err)
+      }
+    }
   }
 
   // API METHODS

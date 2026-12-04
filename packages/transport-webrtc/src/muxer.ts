@@ -2,7 +2,7 @@ import { AbstractStreamMuxer } from '@libp2p/utils'
 import { DEFAULT_MAX_EARLY_STREAMS, MAX_EARLY_DATA_CHANNEL_BYTES, MAX_EARLY_DATA_CHANNEL_MESSAGES, MUXER_PROTOCOL } from './constants.ts'
 import { createStream, WebRTCStream } from './stream.ts'
 import type { DataChannelOptions } from './index.ts'
-import type { ComponentLogger, CounterGroup, Logger, StreamMuxer, StreamMuxerFactory, CreateStreamOptions, MultiaddrConnection } from '@libp2p/interface'
+import type { CounterGroup, Logger, StreamMuxer, StreamMuxerFactory, CreateStreamOptions, MultiaddrConnection } from '@libp2p/interface'
 
 export interface DataChannelMuxerFactoryInit {
   /**
@@ -36,10 +36,6 @@ export interface DataChannelMuxerFactoryInit {
    * Options used to create data channels
    */
   dataChannelOptions?: DataChannelOptions
-}
-
-export interface DataChannelMuxerFactoryComponents {
-  logger: ComponentLogger
 }
 
 interface EarlyDataChannel {
@@ -211,10 +207,6 @@ export interface DataChannelMuxerInit extends DataChannelMuxerFactoryInit {
    * along with the messages that arrived on them in that window
    */
   earlyDataChannels: EarlyDataChannel[]
-}
-
-export interface DataChannelMuxerComponents {
-  logger: ComponentLogger
 }
 
 /**
