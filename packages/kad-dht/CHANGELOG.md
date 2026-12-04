@@ -106,6 +106,20 @@
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
     * @libp2p/peer-store bumped from ^10.0.9 to ^10.0.10
 
+## [16.4.12](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.11...kad-dht-v16.4.12) (2026-12-04)
+
+
+### Bug Fixes
+
+* **kad-dht:** remove unused anyCloser and isCloser ([#3749](https://github.com/libp2p/js-libp2p/issues/3749)) ([c4cc9a1](https://github.com/libp2p/js-libp2p/commit/c4cc9a150f8325abbcc8d4150a7d9ea1122fb265))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/peer-store bumped from ^12.0.34 to ^12.0.35
+
 ## [16.4.11](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.10...kad-dht-v16.4.11) (2026-11-29)
 
 
