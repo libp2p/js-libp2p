@@ -86,6 +86,7 @@ export class PeerScore {
     delete this._backgroundInterval
     this.peerIPs.clear()
     this.peerStats.clear()
+    this.scoreCache.clear()
     this.deliveryRecords.clear()
     this.log('stopped')
   }
@@ -273,6 +274,7 @@ export class PeerScore {
     if (this.score(id) > 0) {
       this.removeIPsForPeer(id, pstats.knownIPs)
       this.peerStats.delete(id)
+      this.scoreCache.delete(id)
       return
     }
 
