@@ -1,5 +1,20 @@
 # Changelog
 
+## [17.2.4](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.3...gossipsub-v17.2.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* **gossipsub:** clear mesh tags when disconnecting peers ([98369dc](https://github.com/libp2p/js-libp2p/commit/98369dce6104ed09fa64afa2b96eee49021b99dd))
+* **gossipsub:** remove mesh topic tags on disconnect ([#3755](https://github.com/libp2p/js-libp2p/issues/3755)) ([98369dc](https://github.com/libp2p/js-libp2p/commit/98369dce6104ed09fa64afa2b96eee49021b99dd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/peer-store bumped from ^12.0.34 to ^12.0.35
+
 ## [17.2.3](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.2...gossipsub-v17.2.3) (2026-11-29)
 
 

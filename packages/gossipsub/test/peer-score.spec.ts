@@ -721,6 +721,25 @@ describe('PeerScore score cache', function () {
     expect(computeStoreStub.calledOnce).to.be.true()
   })
 
+  it('should evict the cached score when discarding a positive-scoring peer', function () {
+    computeStoreStub.returns(10)
+    ps2.addPeer(peerA)
+    ps2.removePeer(peerA)
+
+    expect(ps2.scoreCache.has(peerA)).to.be.false()
+  })
+
+  it('should clear cached scores when stopped', function () {
+    computeStoreStub.returns(10)
+    ps2.start()
+    ps2.addPeer(peerA)
+    ps2.score(peerA)
+    expect(ps2.scoreCache.has(peerA)).to.be.true()
+
+    ps2.stop()
+    expect(ps2.scoreCache.size).to.equal(0)
+  })
+
   it('should invalidate the cache after decayInterval timeout', function () {
     computeStoreStub.returns(10)
     ps2.addPeer(peerA)

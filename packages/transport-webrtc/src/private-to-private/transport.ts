@@ -173,7 +173,6 @@ export class WebRTCTransport implements Transport<WebRTCDialEvents>, Startable {
       dataChannel: this.init.dataChannel,
       maxEarlyStreams: this.init.maxEarlyStreams,
       multiaddr: ma,
-      dataChannelOptions: this.init.dataChannel,
       signal: options.signal,
       connectionManager: this.components.connectionManager,
       transportManager: this.components.transportManager,

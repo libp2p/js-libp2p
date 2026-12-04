@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.2.32](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.31...integration-tests-v1.2.32) (2026-12-04)
+
+
+### Bug Fixes
+
+* stop rewriting the peer record on every stream ([#3692](https://github.com/libp2p/js-libp2p/issues/3692)) ([096e3d0](https://github.com/libp2p/js-libp2p/commit/096e3d05ecd265d6ed3ddb722a05c4ab04a41522))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/bootstrap bumped from ^12.0.38 to ^12.0.39
+    * @libp2p/daemon-client bumped from ^10.0.45 to ^10.0.46
+    * @libp2p/daemon-server bumped from ^9.0.45 to ^9.0.46
+    * @libp2p/gossipsub bumped from ^17.2.3 to ^17.2.4
+    * @libp2p/interface-compliance-tests bumped from ^7.0.38 to ^7.0.39
+    * @libp2p/interop bumped from ^14.0.45 to ^14.0.46
+    * @libp2p/kad-dht bumped from ^16.4.11 to ^16.4.12
+    * @libp2p/mdns bumped from ^12.0.38 to ^12.0.39
+    * @libp2p/mplex bumped from ^12.0.38 to ^12.0.39
+    * @libp2p/noise bumped from ^17.0.9 to ^17.0.10
+    * @libp2p/webrtc bumped from ^7.0.5 to ^7.0.6
+    * @libp2p/websockets bumped from ^10.1.27 to ^10.1.28
+    * @libp2p/webtransport bumped from ^6.0.46 to ^6.0.47
+    * @libp2p/yamux bumped from ^8.0.9 to ^8.0.10
+    * libp2p bumped from ^3.5.3 to ^3.5.4
+
 ## [1.2.31](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.30...integration-tests-v1.2.31) (2026-11-30)
 
 
