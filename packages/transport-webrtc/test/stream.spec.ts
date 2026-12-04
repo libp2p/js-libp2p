@@ -32,7 +32,6 @@ describe('Max message size', () => {
     const webrtcStream = createStream({
       channel,
       direction: 'outbound',
-      closeTimeout: 1,
       log: defaultLogger().forComponent('test')
     })
 
@@ -120,7 +119,6 @@ describe('Datachannel send errors', () => {
     const webrtcStream = createStream({
       channel: channelA,
       direction: 'outbound',
-      closeTimeout: 1,
       log: defaultLogger().forComponent('test')
     })
 
@@ -152,7 +150,7 @@ async function setup (): Promise<{ peerConnection: RTCPeerConnection, dataChanne
   const stream = createStream({
     channel: dataChannel,
     direction: 'outbound',
-    closeTimeout: 1,
+    finAckTimeout: 1,
     log: defaultLogger().forComponent('test')
   })
 
