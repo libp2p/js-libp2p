@@ -1,9 +1,24 @@
 import { peerIdFromMultihash } from '@libp2p/peer-id'
-import { CODE_P2P, multiaddr, registry } from '@multiformats/multiaddr'
+import { CODE_P2P, registry } from '@multiformats/multiaddr'
 import * as Digest from 'multiformats/hashes/digest'
 import { equals as uint8ArrayEquals } from 'uint8arrays/equals'
 import type { PeerId } from '@libp2p/interface'
 import type { Multiaddr } from '@multiformats/multiaddr'
+
+/**
+ * If the last component of the passed multiaddr is `/p2p/<peerId>`, return
+ * the multihash bytes of the peer id
+ */
+function trailingMultihash (ma: Multiaddr): Uint8Array | undefined {
+  const last = ma.getComponents().at(-1)
+  const { valueToBytes } = registry.getProtocol(CODE_P2P)
+
+  if (last?.code !== CODE_P2P || last.value == null || valueToBytes == null) {
+    return
+  }
+
+  return valueToBytes(last.value)
+}
 
 /**
  * If the last component of the passed multiaddr is `/p2p/<peerId>`, remove
@@ -20,14 +35,9 @@ import type { Multiaddr } from '@multiformats/multiaddr'
  * ```
  */
 export function stripTrailingPeerId (ma: Multiaddr, peerId: PeerId): Multiaddr {
-  const last = ma.getComponents().at(-1)
+  const multihash = trailingMultihash(ma)
 
-  if (last?.code !== CODE_P2P) {
-    return ma
-  }
-
-  // compare p2p multiaddrs by bytes
-  if (uint8ArrayEquals(multiaddr([last]).bytes, multiaddr(`/p2p/${peerId}`).bytes)) {
+  if (multihash != null && uint8ArrayEquals(multihash, peerId.toMultihash().bytes)) {
     return ma.decapsulateCode(CODE_P2P)
   }
 
@@ -50,12 +60,9 @@ export function stripTrailingPeerId (ma: Multiaddr, peerId: PeerId): Multiaddr {
  * ```
  */
 export function getTrailingPeerId (ma: Multiaddr): PeerId | undefined {
-  const last = ma.getComponents().at(-1)
-  const { valueToBytes } = registry.getProtocol(CODE_P2P)
+  const multihash = trailingMultihash(ma)
 
-  if (last?.code !== CODE_P2P || last.value == null || valueToBytes == null) {
-    return
+  if (multihash != null) {
+    return peerIdFromMultihash(Digest.decode(multihash))
   }
-
-  return peerIdFromMultihash(Digest.decode(valueToBytes(last.value)))
 }
