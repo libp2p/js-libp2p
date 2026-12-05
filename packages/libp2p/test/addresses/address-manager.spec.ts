@@ -354,10 +354,25 @@ describe('Address Manager', () => {
     expect(am.getObservedAddrs()).to.be.empty()
 
     am.addObservedAddr(ma)
-    am.addObservedAddr(multiaddr(`${ma.toString()}/p2p/${peerId.toString()}`))
+    am.addObservedAddr(multiaddr(`${ma.toString()}/p2p/${peerId.toCID().toString()}`))
 
     expect(am.getObservedAddrs()).to.have.lengthOf(1)
     expect(am.getObservedAddrs().map(ma => ma.toString())).to.include(ma.toString())
+  })
+
+  it('should not strip our peer id from an added observed address where we are the relay', () => {
+    const ma = multiaddr(`/ip4/123.123.123.123/tcp/39201/p2p/${peerId.toString()}/p2p-circuit`)
+    const am = new AddressManager({
+      peerId,
+      transportManager: stubInterface<TransportManager>(),
+      peerStore,
+      events,
+      logger: defaultLogger()
+    })
+
+    am.addObservedAddr(ma)
+
+    expect(am.getObservedAddrs().map(ma => ma.toString())).to.deep.equal([ma.toString()])
   })
 
   it('should add our peer id to path multiaddrs', () => {
