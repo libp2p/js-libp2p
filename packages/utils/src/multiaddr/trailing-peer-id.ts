@@ -13,8 +13,11 @@ import type { Multiaddr } from '@multiformats/multiaddr'
  * @example
  *
  * ```TypeScript
+ * import { peerIdFromString } from '@libp2p/peer-id'
  * import { getTrailingPeerId } from '@libp2p/utils'
  * import { multiaddr } from '@multiformats/multiaddr'
+ *
+ * const peerId = peerIdFromString('12D3KooW...')
  *
  * getTrailingPeerId(multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${peerId}`))
  * // PeerId(12D3KooW...)
@@ -36,18 +39,21 @@ export function getTrailingPeerId (ma: Multiaddr): PeerId | undefined {
 }
 
 /**
- * If the multiaddr ends with `/p2p/` and the passed `peerId`, remove it,
- * otherwise return the multiaddr unchanged. Throws an `InvalidMultiaddrError`
- * if the trailing peer id cannot be decoded.
+ * If the multiaddr ends with `/p2p/<peerId>` for the passed `peerId`, remove
+ * it, otherwise return the multiaddr unchanged. Throws an
+ * `InvalidMultiaddrError` if the trailing peer id cannot be decoded.
  *
  * @example
  *
  * ```TypeScript
+ * import { peerIdFromString } from '@libp2p/peer-id'
  * import { stripTrailingPeerId } from '@libp2p/utils'
  * import { multiaddr } from '@multiformats/multiaddr'
  *
+ * const peerId = peerIdFromString('12D3KooW...')
+ *
  * stripTrailingPeerId(multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${peerId}`), peerId)
- * // /ip4/123.123.123.123/tcp/1234
+ * // Multiaddr(/ip4/123.123.123.123/tcp/1234)
  * ```
  */
 export function stripTrailingPeerId (ma: Multiaddr, peerId: PeerId): Multiaddr {
