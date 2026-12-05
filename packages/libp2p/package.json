@@ -1,6 +1,6 @@
 {
   "name": "libp2p",
-  "version": "3.5.4",
+  "version": "3.5.5",
   "description": "JavaScript implementation of libp2p, a modular peer to peer network stack",
   "license": "Apache-2.0 OR MIT",
   "homepage": "https://github.com/libp2p/js-libp2p/tree/main/packages/libp2p#readme",
@@ -90,7 +90,7 @@
     "@libp2p/multistream-select": "^7.0.34",
     "@libp2p/peer-collections": "^7.0.34",
     "@libp2p/peer-id": "^6.0.19",
-    "@libp2p/peer-store": "^12.0.35",
+    "@libp2p/peer-store": "^12.0.36",
     "@libp2p/utils": "^7.4.7",
     "@multiformats/dns": "^1.0.6",
     "@multiformats/multiaddr": "^13.0.3",
