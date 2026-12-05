@@ -1,7 +1,6 @@
 import { peerIdFromMultihash } from '@libp2p/peer-id'
-import { CODE_P2P, multiaddr } from '@multiformats/multiaddr'
+import { CODE_P2P, multiaddr, registry } from '@multiformats/multiaddr'
 import * as Digest from 'multiformats/hashes/digest'
-import * as varint from 'uint8-varint'
 import { equals as uint8ArrayEquals } from 'uint8arrays/equals'
 import type { PeerId } from '@libp2p/interface'
 import type { Multiaddr } from '@multiformats/multiaddr'
@@ -52,15 +51,11 @@ export function stripTrailingPeerId (ma: Multiaddr, peerId: PeerId): Multiaddr {
  */
 export function getTrailingPeerId (ma: Multiaddr): PeerId | undefined {
   const last = ma.getComponents().at(-1)
+  const { valueToBytes } = registry.getProtocol(CODE_P2P)
 
-  if (last?.code !== CODE_P2P) {
+  if (last?.code !== CODE_P2P || last.value == null || valueToBytes == null) {
     return
   }
 
-  // skip the protocol code and length prefix to get the multihash
-  const bytes = multiaddr([last]).bytes
-  const offset = varint.encodingLength(CODE_P2P)
-  const multihash = bytes.subarray(offset + varint.encodingLength(varint.decode(bytes, offset)))
-
-  return peerIdFromMultihash(Digest.decode(multihash))
+  return peerIdFromMultihash(Digest.decode(valueToBytes(last.value)))
 }
