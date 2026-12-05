@@ -187,7 +187,6 @@ describe('multiaddr getTrailingPeerId', () => {
   for (const [name, create] of Object.entries(MALFORMED)) {
     it(`throws when the trailing peer id is ${name}`, () => {
       expect(() => getTrailingPeerId(create())).to.throw().with.property('name', 'InvalidMultiaddrError')
-      expect(() => getTrailingPeerId(create())).to.throw().with.property('cause').that.is.an.instanceOf(Error)
     })
   }
 

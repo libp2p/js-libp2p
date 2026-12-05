@@ -34,9 +34,7 @@ export function getTrailingPeerId (ma: Multiaddr): PeerId | undefined {
   try {
     return peerIdFromMultihash(Digest.decode(valueToBytes(last.value)))
   } catch (err: any) {
-    const error = new InvalidMultiaddrError(`Invalid peer id in multiaddr ${ma}: ${err.message}`)
-    error.cause = err
-    throw error
+    throw new InvalidMultiaddrError(`Invalid peer id in multiaddr ${ma}: ${err.message}`)
   }
 }
 
