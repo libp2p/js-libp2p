@@ -10,6 +10,7 @@ import type { PeerId } from '@libp2p/interface'
 import type { Multiaddr } from '@multiformats/multiaddr'
 
 const SHA2_512_MULTIHASH = Digest.create(0x13, new Uint8Array(64).fill(1)).bytes
+const PEER_ID = peerIdFromString('12D3KooWD3eckifWpRn9wQpMG9R9hX3sD158z7EqHWmweQAJU5SA')
 
 /**
  * Create a `/p2p` multiaddr from raw value bytes, as if decoded from the wire
@@ -101,7 +102,7 @@ describe('multiaddr stripTrailingPeerId', () => {
 
   for (const [name, create] of Object.entries(MALFORMED)) {
     it(`throws when the trailing peer id is ${name}`, () => {
-      expect(() => stripTrailingPeerId(create(), self)).to.throw().with.property('name', 'InvalidMultiaddrError')
+      expect(() => stripTrailingPeerId(create(), PEER_ID)).to.throw().with.property('name', 'InvalidMultiaddrError')
     })
   }
 })
