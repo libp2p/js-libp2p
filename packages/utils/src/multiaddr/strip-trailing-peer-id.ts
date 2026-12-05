@@ -24,7 +24,7 @@ export function stripTrailingPeerId (ma: Multiaddr, peerId: PeerId): Multiaddr {
     return ma
   }
 
-  // compare encoded bytes so base58btc and CID peer ids both match
+  // compare p2p multiaddrs by bytes
   if (uint8ArrayEquals(multiaddr([last]).bytes, multiaddr(`/p2p/${peerId}`).bytes)) {
     return ma.decapsulateCode(CODE_P2P)
   }
