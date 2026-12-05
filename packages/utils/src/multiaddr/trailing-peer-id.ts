@@ -38,6 +38,7 @@ export function stripTrailingPeerId (ma: Multiaddr, peerId: PeerId): Multiaddr {
   const multihash = trailingMultihash(ma)
 
   if (multihash != null && uint8ArrayEquals(multihash, peerId.toMultihash().bytes)) {
+    // safe because multihash is only defined when p2p is the last component
     return ma.decapsulateCode(CODE_P2P)
   }
 
