@@ -1,4 +1,7 @@
+import { peerIdFromMultihash } from '@libp2p/peer-id'
 import { CODE_P2P, multiaddr } from '@multiformats/multiaddr'
+import * as Digest from 'multiformats/hashes/digest'
+import * as varint from 'uint8-varint'
 import { equals as uint8ArrayEquals } from 'uint8arrays/equals'
 import type { PeerId } from '@libp2p/interface'
 import type { Multiaddr } from '@multiformats/multiaddr'
@@ -34,7 +37,8 @@ export function stripTrailingPeerId (ma: Multiaddr, peerId: PeerId): Multiaddr {
 
 /**
  * If the last component of the passed multiaddr is `/p2p/<peerId>`, return
- * the peer id as it appears in the multiaddr, otherwise return `undefined`
+ * the peer id, otherwise return `undefined`. Throws if the peer id cannot be
+ * decoded.
  *
  * @example
  *
@@ -42,14 +46,21 @@ export function stripTrailingPeerId (ma: Multiaddr, peerId: PeerId): Multiaddr {
  * import { getTrailingPeerId } from '@libp2p/utils'
  * import { multiaddr } from '@multiformats/multiaddr'
  *
- * getTrailingPeerId(multiaddr('/ip4/123.123.123.123/tcp/1234/p2p/12D3KooW...'))
- * // '12D3KooW...'
+ * getTrailingPeerId(multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${peerId}`))
+ * // PeerId(12D3KooW...)
  * ```
  */
-export function getTrailingPeerId (ma: Multiaddr): string | undefined {
+export function getTrailingPeerId (ma: Multiaddr): PeerId | undefined {
   const last = ma.getComponents().at(-1)
 
-  if (last?.code === CODE_P2P) {
-    return last.value
+  if (last?.code !== CODE_P2P) {
+    return
   }
+
+  // skip the protocol code and length prefix to get the multihash
+  const bytes = multiaddr([last]).bytes
+  const offset = varint.encodingLength(CODE_P2P)
+  const multihash = bytes.subarray(offset + varint.encodingLength(varint.decode(bytes, offset)))
+
+  return peerIdFromMultihash(Digest.decode(multihash))
 }

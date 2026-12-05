@@ -2,6 +2,9 @@ import { generateKeyPair } from '@libp2p/crypto/keys'
 import { peerIdFromPrivateKey } from '@libp2p/peer-id'
 import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
+import { base58btc } from 'multiformats/bases/base58'
+import { CID } from 'multiformats/cid'
+import { sha512 } from 'multiformats/hashes/sha2'
 import { getTrailingPeerId, stripTrailingPeerId } from '../../src/index.ts'
 import type { PeerId } from '@libp2p/interface'
 
@@ -75,13 +78,32 @@ describe('multiaddr getTrailingPeerId', () => {
   it('returns a trailing peer id', () => {
     const ma = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${peer}`)
 
-    expect(getTrailingPeerId(ma)).to.equal(peer.toString())
+    expect(getTrailingPeerId(ma)?.equals(peer)).to.be.true()
   })
 
-  it('returns a trailing peer id encoded as a CID unchanged', () => {
+  it('returns a trailing peer id encoded as a base32 CID', () => {
     const ma = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${peer.toCID()}`)
 
-    expect(getTrailingPeerId(ma)).to.equal(peer.toCID().toString())
+    expect(getTrailingPeerId(ma)?.equals(peer)).to.be.true()
+  })
+
+  it('returns a trailing peer id encoded as a base58btc CID', () => {
+    const ma = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${peer.toCID().toString(base58btc)}`)
+
+    expect(getTrailingPeerId(ma)?.equals(peer)).to.be.true()
+  })
+
+  it('returns a trailing peer id from a multiaddr created from bytes', () => {
+    const ma = multiaddr(multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${peer}`).bytes)
+
+    expect(getTrailingPeerId(ma)?.equals(peer)).to.be.true()
+  })
+
+  it('throws when the trailing peer id cannot be decoded', async () => {
+    const digest = await sha512.digest(Uint8Array.from([0, 1, 2, 3]))
+    const ma = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${CID.createV1(0x72, digest)}`)
+
+    expect(() => getTrailingPeerId(ma)).to.throw()
   })
 
   it('returns undefined for an address without a peer id', () => {
@@ -93,7 +115,7 @@ describe('multiaddr getTrailingPeerId', () => {
   it('returns the target peer id of a circuit address', () => {
     const ma = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${relay}/p2p-circuit/p2p/${peer}`)
 
-    expect(getTrailingPeerId(ma)).to.equal(peer.toString())
+    expect(getTrailingPeerId(ma)?.equals(peer)).to.be.true()
   })
 
   it('returns undefined for a circuit address without a target peer id', () => {
@@ -105,6 +127,6 @@ describe('multiaddr getTrailingPeerId', () => {
   it('returns the target peer id of a webrtc circuit address', () => {
     const ma = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${relay}/p2p-circuit/webrtc/p2p/${peer}`)
 
-    expect(getTrailingPeerId(ma)).to.equal(peer.toString())
+    expect(getTrailingPeerId(ma)?.equals(peer)).to.be.true()
   })
 })
