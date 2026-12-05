@@ -1,7 +1,8 @@
 /* eslint-disable complexity */
 import { isIPv4 } from '@chainsafe/is-ip'
-import { debounce, createScalableCuckooFilter, isPrivateIp, getNetConfig, isNetworkAddress, isLoopback, stripTrailingPeerId } from '@libp2p/utils'
-import { multiaddr } from '@multiformats/multiaddr'
+import { peerIdFromString } from '@libp2p/peer-id'
+import { debounce, createScalableCuckooFilter, isPrivateIp, getNetConfig, isNetworkAddress, isLoopback } from '@libp2p/utils'
+import { CODE_P2P, multiaddr } from '@multiformats/multiaddr'
 import { QUIC_V1, TCP, WebSockets, WebSocketsSecure } from '@multiformats/multiaddr-matcher'
 import { DNSMappings } from './dns-mappings.ts'
 import { IPMappings } from './ip-mappings.ts'
@@ -94,6 +95,25 @@ export interface AddressFilter {
 
 const defaultAddressFilter = (addrs: Multiaddr[]): Multiaddr[] => addrs
 
+/**
+ * If the passed multiaddr contains the passed peer id, remove it
+ */
+function stripPeerId (ma: Multiaddr, peerId: PeerId): Multiaddr {
+  const observedPeerIdStr = ma.getComponents().findLast(c => c.code === CODE_P2P)?.value
+
+  // strip our peer id if it has been passed
+  if (observedPeerIdStr != null) {
+    const observedPeerId = peerIdFromString(observedPeerIdStr)
+
+    // use same encoding for comparison
+    if (observedPeerId.equals(peerId)) {
+      ma = ma.decapsulate(multiaddr(`/p2p/${peerId.toString()}`))
+    }
+  }
+
+  return ma
+}
+
 export class AddressManager implements AddressManagerInterface {
   private readonly log: Logger
   private readonly components: AddressManagerComponents
@@ -153,7 +173,14 @@ export class AddressManager implements AddressManagerInterface {
     // if announce addresses have been configured, ensure they make it into our peer
     // record for things like identify
     const addrs = this.getAddresses()
-      .map(ma => stripTrailingPeerId(ma, this.components.peerId))
+      .map(ma => {
+        // strip our peer id if it is present
+        if (ma.getComponents().findLast(c => c.code === CODE_P2P)?.value === this.components.peerId.toString()) {
+          return ma.decapsulate(`/p2p/${this.components.peerId.toString()}`)
+        }
+
+        return ma
+      })
 
     this.components.peerStore.patch(this.components.peerId, {
       multiaddrs: addrs
@@ -223,7 +250,7 @@ export class AddressManager implements AddressManagerInterface {
 
     this.observedAddressFilter.add(socketAddress)
 
-    addr = stripTrailingPeerId(addr, this.components.peerId)
+    addr = stripPeerId(addr, this.components.peerId)
 
     // ignore observed address if it is an IP mapping
     if (this.ipMappings.has(addr)) {
@@ -239,7 +266,7 @@ export class AddressManager implements AddressManagerInterface {
   }
 
   confirmObservedAddr (addr: Multiaddr, options?: ConfirmAddressOptions): void {
-    addr = stripTrailingPeerId(addr, this.components.peerId)
+    addr = stripPeerId(addr, this.components.peerId)
     let startingConfidence = true
 
     if (options?.type === 'transport' || this.transportAddresses.has(addr)) {
@@ -287,7 +314,7 @@ export class AddressManager implements AddressManagerInterface {
   }
 
   removeObservedAddr (addr: Multiaddr, options?: ConfirmAddressOptions): void {
-    addr = stripTrailingPeerId(addr, this.components.peerId)
+    addr = stripPeerId(addr, this.components.peerId)
 
     let startingConfidence = true
 
