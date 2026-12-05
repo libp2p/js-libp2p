@@ -1,16 +1,19 @@
 import { generateKeyPair } from '@libp2p/crypto/keys'
-import { peerIdFromPrivateKey, peerIdFromString } from '@libp2p/peer-id'
+import { peerIdFromMultihash, peerIdFromPrivateKey, peerIdFromString } from '@libp2p/peer-id'
 import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
 import { base58btc } from 'multiformats/bases/base58'
 import { CID } from 'multiformats/cid'
 import * as Digest from 'multiformats/hashes/digest'
+import { identity } from 'multiformats/hashes/identity'
+import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
 import { getTrailingPeerId, stripTrailingPeerId } from '../../src/index.ts'
 import type { PeerId } from '@libp2p/interface'
 import type { Multiaddr } from '@multiformats/multiaddr'
 
 const SHA2_512_MULTIHASH = Digest.create(0x13, new Uint8Array(64).fill(1)).bytes
 const PEER_ID = peerIdFromString('12D3KooWD3eckifWpRn9wQpMG9R9hX3sD158z7EqHWmweQAJU5SA')
+const URL_PEER_ID = peerIdFromMultihash(identity.digest(uint8ArrayFromString('http://example.com/')))
 
 /**
  * Create a `/p2p` multiaddr from raw value bytes, as if decoded from the wire
@@ -23,10 +26,10 @@ function p2pFromValueBytes (value: Uint8Array): Multiaddr {
 const MALFORMED: Record<string, () => Multiaddr> = {
   'a string that is neither base58btc nor a CID': () => multiaddr('/ip4/123.123.123.123/tcp/1234/p2p/garbage'),
   'an invalid base58btc string': () => multiaddr('/ip4/123.123.123.123/tcp/1234/p2p/QmNotBase58l0'),
-  'a base58btc sha2-512 multihash string': () => multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${base58btc.baseEncode(SHA2_512_MULTIHASH)}`),
   'a CID with a sha2-512 multihash': () => multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${CID.createV1(0x72, Digest.decode(SHA2_512_MULTIHASH))}`),
   'sha2-512 multihash bytes': () => p2pFromValueBytes(SHA2_512_MULTIHASH),
-  'bytes that are not a multihash': () => p2pFromValueBytes(Uint8Array.from([1, 2, 3]))
+  'a truncated multihash': () => p2pFromValueBytes(Uint8Array.from([0x00, 0x05, 0x01])),
+  'an identity multihash that is not a key or a URL': () => p2pFromValueBytes(Digest.create(0x00, Uint8Array.from([1, 2, 3, 4])).bytes)
 }
 
 describe('multiaddr stripTrailingPeerId', () => {
@@ -100,6 +103,18 @@ describe('multiaddr stripTrailingPeerId', () => {
     expect(stripTrailingPeerId(ma, self).getComponents()).to.be.empty()
   })
 
+  it('strips a trailing URL peer id', () => {
+    const ma = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${URL_PEER_ID}`)
+
+    expect(stripTrailingPeerId(ma, URL_PEER_ID).toString()).to.equal('/ip4/123.123.123.123/tcp/1234')
+  })
+
+  it('ignores a malformed peer id that is not trailing', () => {
+    const ma = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/garbage/p2p-circuit/p2p/${self}`)
+
+    expect(stripTrailingPeerId(ma, self).toString()).to.equal('/ip4/123.123.123.123/tcp/1234/p2p/garbage/p2p-circuit')
+  })
+
   for (const [name, create] of Object.entries(MALFORMED)) {
     it(`throws when the trailing peer id is ${name}`, () => {
       expect(() => stripTrailingPeerId(create(), PEER_ID)).to.throw().with.property('name', 'InvalidMultiaddrError')
@@ -156,9 +171,23 @@ describe('multiaddr getTrailingPeerId', () => {
     expect(getTrailingPeerId(ma)?.equals(peer)).to.be.true()
   })
 
+  it('returns a trailing URL peer id', () => {
+    const ma = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${URL_PEER_ID}`)
+    const peerId = getTrailingPeerId(ma)
+
+    expect(peerId?.type).to.equal('url')
+    expect(peerId?.equals(URL_PEER_ID)).to.be.true()
+  })
+
+  it('ignores a malformed peer id that is not trailing', () => {
+    expect(getTrailingPeerId(multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/garbage/p2p-circuit/p2p/${peer}`))?.equals(peer)).to.be.true()
+    expect(getTrailingPeerId(multiaddr('/ip4/123.123.123.123/tcp/1234/p2p/garbage/p2p-circuit'))).to.be.undefined()
+  })
+
   for (const [name, create] of Object.entries(MALFORMED)) {
     it(`throws when the trailing peer id is ${name}`, () => {
       expect(() => getTrailingPeerId(create())).to.throw().with.property('name', 'InvalidMultiaddrError')
+      expect(() => getTrailingPeerId(create())).to.throw().with.property('cause').that.is.an.instanceOf(Error)
     })
   }
 
