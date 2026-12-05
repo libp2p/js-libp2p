@@ -31,3 +31,25 @@ export function stripTrailingPeerId (ma: Multiaddr, peerId: PeerId): Multiaddr {
 
   return ma
 }
+
+/**
+ * If the last component of the passed multiaddr is `/p2p/<peerId>`, return
+ * the peer id as it appears in the multiaddr, otherwise return `undefined`
+ *
+ * @example
+ *
+ * ```TypeScript
+ * import { getTrailingPeerId } from '@libp2p/utils'
+ * import { multiaddr } from '@multiformats/multiaddr'
+ *
+ * getTrailingPeerId(multiaddr('/ip4/123.123.123.123/tcp/1234/p2p/12D3KooW...'))
+ * // '12D3KooW...'
+ * ```
+ */
+export function getTrailingPeerId (ma: Multiaddr): string | undefined {
+  const last = ma.getComponents().at(-1)
+
+  if (last?.code === CODE_P2P) {
+    return last.value
+  }
+}
