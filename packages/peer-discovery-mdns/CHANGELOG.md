@@ -105,6 +105,15 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [12.0.39](https://github.com/libp2p/js-libp2p/compare/mdns-v12.0.38...mdns-v12.0.39) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.38 to ^7.0.39
+
 ## [12.0.38](https://github.com/libp2p/js-libp2p/compare/mdns-v12.0.37...mdns-v12.0.38) (2026-11-29)
 
 

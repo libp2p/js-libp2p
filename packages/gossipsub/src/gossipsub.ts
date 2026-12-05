@@ -557,9 +557,13 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     const { registrarTopologyIds } = this.status
     this.status = { code: GossipStatusCode.stopped }
 
+    const closePromises = []
     if (this.opts.tagMeshPeers) {
       this.removeEventListener('gossipsub:graft', this.tagMeshPeer)
       this.removeEventListener('gossipsub:prune', this.untagMeshPeer)
+      for (const peerId of this.peers.values()) {
+        closePromises.push(this.removePeerFromMesh(peerId))
+      }
     }
 
     // unregister protocol and handlers
@@ -569,7 +573,6 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     this.outboundInflightQueue.end()
 
-    const closePromises = []
     for (const outboundStream of this.streamsOutbound.values()) {
       closePromises.push(outboundStream.close())
     }
@@ -743,7 +746,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     const inboundStream = new InboundStream(stream, { maxDataLength: this.opts.maxInboundDataLength })
     this.streamsInbound.set(id, inboundStream)
 
-    this.pipePeerReadStream(peerId, inboundStream.source).catch((err) => { this.log(err) })
+    this.pipePeerReadStream(peerId, inboundStream).catch((err) => { this.log(err) })
   }
 
   /**
@@ -809,12 +812,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     }
     this.peerTopicBytes.delete(id)
 
-    // Remove this peer from the mesh
-    for (const [topicStr, peers] of this.mesh) {
-      if (peers.delete(id)) {
-        this.metrics?.onRemoveFromMesh(topicStr, ChurnReason.Dc, 1)
-      }
-    }
+    void this.removePeerFromMesh(peerId)
 
     // Remove this peer from the fanout
     for (const peers of this.fanout.values()) {
@@ -837,6 +835,27 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     this.score.removePeer(id)
 
     this.acceptFromWhitelist.delete(id)
+  }
+
+  private async removePeerFromMesh (peerId: PeerId): Promise<void> {
+    const id = peerId.toString()
+    const tags = new Map<string, undefined>()
+    for (const [topic, peers] of this.mesh) {
+      if (peers.delete(id)) {
+        this.metrics?.onRemoveFromMesh(topic, ChurnReason.Dc, 1)
+        if (this.opts.tagMeshPeers) {
+          tags.set(topic, undefined)
+        }
+      }
+    }
+
+    if (tags.size > 0) {
+      try {
+        await this.components.peerStore.merge(peerId, { tags })
+      } catch (err) {
+        this.log.error('Error untagging mesh peer %p', peerId, err)
+      }
+    }
   }
 
   // API METHODS
@@ -898,9 +917,9 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
   /**
    * Responsible for processing each RPC message received by other peers.
    */
-  private async pipePeerReadStream (peerId: PeerId, stream: AsyncIterable<Uint8ArrayList>): Promise<void> {
+  private async pipePeerReadStream (peerId: PeerId, inboundStream: InboundStream): Promise<void> {
     try {
-      await pipe(stream, async (source) => {
+      await pipe(inboundStream.source, async (source) => {
         for await (const data of source) {
           try {
             // TODO: Check max gossip message size, before decodeRpc()
@@ -936,7 +955,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
       })
     } catch (err) {
       this.metrics?.onPeerReadStreamError()
-      this.handlePeerReadStreamError(err as Error, peerId)
+      this.handlePeerReadStreamError(err as Error, peerId, inboundStream)
     }
   }
 
@@ -944,8 +963,13 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
    * Handle error when read stream pipe throws, less of the functional use but more
    * to for testing purposes to spy on the error handling
    */
-  private handlePeerReadStreamError (err: Error, peerId: PeerId): void {
+  private handlePeerReadStreamError (err: Error, peerId: PeerId, inboundStream: InboundStream): void {
     this.log.error(err)
+    // an error on an inbound stream that is no longer the peer's entry ends
+    // that stream alone; the peer and its current inbound stream stay
+    if (this.streamsInbound.get(peerId.toString()) !== inboundStream) {
+      return
+    }
     this.onPeerDisconnected(peerId)
   }
 

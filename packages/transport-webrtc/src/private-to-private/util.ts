@@ -9,7 +9,6 @@ import type { RTCPeerConnection } from '../webrtc/index.ts'
 import type { AbortOptions, LoggerOptions, PeerId, Stream } from '@libp2p/interface'
 import type { Multiaddr } from '@multiformats/multiaddr'
 import type { MessageStream } from 'it-protobuf-stream'
-import type { DeferredPromise } from 'p-defer'
 import type { ProgressOptions } from 'progress-events'
 
 export interface ReadCandidatesOptions extends AbortOptions, LoggerOptions, ProgressOptions<WebRTCDialEvents> {
@@ -81,7 +80,7 @@ export const readCandidatesUntilConnected = async (pc: RTCPeerConnection, stream
   }
 }
 
-function resolveOnConnected (pc: RTCPeerConnection, promise: DeferredPromise<void>): void {
+function resolveOnConnected (pc: RTCPeerConnection, promise: PromiseWithResolvers<void>): void {
   if (pc.connectionState === 'connected') {
     promise.resolve()
     return

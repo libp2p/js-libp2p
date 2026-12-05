@@ -64,17 +64,6 @@ export function decodeCerthash (certhash: string): MultihashDigest {
   return digest.decode(multibaseDecoder.decode(certhash))
 }
 
-export function certhashToFingerprint (certhash: string): string {
-  const multibaseDecoded = decodeCerthash(certhash)
-
-  return new Array(multibaseDecoded.bytes.length)
-    .fill(0)
-    .map((val, index) => {
-      return multibaseDecoded.digest[index].toString(16).padStart(2, '0').toUpperCase()
-    })
-    .join(':')
-}
-
 /**
  * Extract the fingerprint from a multiaddr
  */
