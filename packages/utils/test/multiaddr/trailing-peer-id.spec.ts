@@ -1,20 +1,42 @@
 import { generateKeyPair } from '@libp2p/crypto/keys'
-import { peerIdFromPrivateKey } from '@libp2p/peer-id'
+import { peerIdFromPrivateKey, peerIdFromString } from '@libp2p/peer-id'
 import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
 import { base58btc } from 'multiformats/bases/base58'
 import { CID } from 'multiformats/cid'
-import { sha512 } from 'multiformats/hashes/sha2'
+import * as Digest from 'multiformats/hashes/digest'
 import { getTrailingPeerId, stripTrailingPeerId } from '../../src/index.ts'
 import type { PeerId } from '@libp2p/interface'
+import type { Multiaddr } from '@multiformats/multiaddr'
+
+const SHA2_512_MULTIHASH = Digest.create(0x13, new Uint8Array(64).fill(1)).bytes
+
+/**
+ * Create a `/p2p` multiaddr from raw value bytes, as if decoded from the wire
+ */
+function p2pFromValueBytes (value: Uint8Array): Multiaddr {
+  return multiaddr(Uint8Array.from([0xa5, 0x03, value.length, ...value]))
+}
+
+// multiaddr accepts these but their /p2p values do not decode to a peer id
+const MALFORMED: Record<string, () => Multiaddr> = {
+  'a string that is neither base58btc nor a CID': () => multiaddr('/ip4/123.123.123.123/tcp/1234/p2p/garbage'),
+  'an invalid base58btc string': () => multiaddr('/ip4/123.123.123.123/tcp/1234/p2p/QmNotBase58l0'),
+  'a base58btc sha2-512 multihash string': () => multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${base58btc.baseEncode(SHA2_512_MULTIHASH)}`),
+  'a CID with a sha2-512 multihash': () => multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${CID.createV1(0x72, Digest.decode(SHA2_512_MULTIHASH))}`),
+  'sha2-512 multihash bytes': () => p2pFromValueBytes(SHA2_512_MULTIHASH),
+  'bytes that are not a multihash': () => p2pFromValueBytes(Uint8Array.from([1, 2, 3]))
+}
 
 describe('multiaddr stripTrailingPeerId', () => {
   let self: PeerId
   let relay: PeerId
+  let rsa: PeerId
 
   before(async () => {
     self = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
     relay = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    rsa = peerIdFromPrivateKey(await generateKeyPair('RSA', 512))
   })
 
   it('strips a trailing self peer id', () => {
@@ -64,15 +86,35 @@ describe('multiaddr stripTrailingPeerId', () => {
 
     expect(stripTrailingPeerId(ma, self).toString()).to.equal(`/ip4/123.123.123.123/tcp/1234/p2p/${relay}/p2p-circuit/webrtc`)
   })
+
+  it('strips a trailing RSA peer id when the passed peer id has no key', () => {
+    const ma = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${rsa}`)
+
+    expect(stripTrailingPeerId(ma, peerIdFromString(rsa.toString())).toString()).to.equal('/ip4/123.123.123.123/tcp/1234')
+  })
+
+  it('strips an address that is only a self peer id', () => {
+    const ma = multiaddr(`/p2p/${self}`)
+
+    expect(stripTrailingPeerId(ma, self).getComponents()).to.be.empty()
+  })
+
+  for (const [name, create] of Object.entries(MALFORMED)) {
+    it(`throws when the trailing peer id is ${name}`, () => {
+      expect(() => stripTrailingPeerId(create(), self)).to.throw().with.property('name', 'InvalidMultiaddrError')
+    })
+  }
 })
 
 describe('multiaddr getTrailingPeerId', () => {
   let peer: PeerId
   let relay: PeerId
+  let rsa: PeerId
 
   before(async () => {
     peer = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
     relay = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    rsa = peerIdFromPrivateKey(await generateKeyPair('RSA', 512))
   })
 
   it('returns a trailing peer id', () => {
@@ -99,12 +141,25 @@ describe('multiaddr getTrailingPeerId', () => {
     expect(getTrailingPeerId(ma)?.equals(peer)).to.be.true()
   })
 
-  it('throws when the trailing peer id cannot be decoded', async () => {
-    const digest = await sha512.digest(Uint8Array.from([0, 1, 2, 3]))
-    const ma = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${CID.createV1(0x72, digest)}`)
+  it('returns a trailing RSA peer id', () => {
+    const ma = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${rsa}`)
+    const peerId = getTrailingPeerId(ma)
 
-    expect(() => getTrailingPeerId(ma)).to.throw()
+    expect(peerId?.type).to.equal('RSA')
+    expect(peerId?.equals(rsa)).to.be.true()
   })
+
+  it('returns the peer id of an address that is only a peer id', () => {
+    const ma = multiaddr(`/p2p/${peer}`)
+
+    expect(getTrailingPeerId(ma)?.equals(peer)).to.be.true()
+  })
+
+  for (const [name, create] of Object.entries(MALFORMED)) {
+    it(`throws when the trailing peer id is ${name}`, () => {
+      expect(() => getTrailingPeerId(create())).to.throw().with.property('name', 'InvalidMultiaddrError')
+    })
+  }
 
   it('returns undefined for an address without a peer id', () => {
     const ma = multiaddr('/ip4/123.123.123.123/tcp/1234')
