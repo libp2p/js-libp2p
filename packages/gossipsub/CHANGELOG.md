@@ -1,5 +1,20 @@
 # Changelog
 
+## [17.2.5](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.4...gossipsub-v17.2.5) (2026-12-05)
+
+
+### Bug Fixes
+
+* **gossipsub:** clear cached scores when discarding peer state ([#3754](https://github.com/libp2p/js-libp2p/issues/3754)) ([425659d](https://github.com/libp2p/js-libp2p/commit/425659db54017e28dc1ae22e6cdb604f172559b5))
+* **gossipsub:** keep the peer when a replaced inbound stream errors ([#3702](https://github.com/libp2p/js-libp2p/issues/3702)) ([11be418](https://github.com/libp2p/js-libp2p/commit/11be418aa008398d4181c548ec83b5db8cd67f58))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/peer-store bumped from ^12.0.35 to ^12.0.36
+
 ## [17.2.4](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.3...gossipsub-v17.2.4) (2026-12-04)
 
 

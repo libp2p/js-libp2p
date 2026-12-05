@@ -1,6 +1,6 @@
 {
   "name": "@libp2p/kad-dht",
-  "version": "16.4.12",
+  "version": "16.4.13",
   "description": "JavaScript implementation of the Kad-DHT for libp2p",
   "license": "Apache-2.0 OR MIT",
   "homepage": "https://github.com/libp2p/js-libp2p/tree/main/packages/kad-dht#readme",
@@ -82,7 +82,7 @@
   },
   "devDependencies": {
     "@libp2p/logger": "^6.2.17",
-    "@libp2p/peer-store": "^12.0.35",
+    "@libp2p/peer-store": "^12.0.36",
     "@types/lodash.random": "^3.2.9",
     "@types/lodash.range": "^3.2.9",
     "@types/sinon": "^22.0.0",
