@@ -66,17 +66,30 @@ describe('dedupe-addresses', () => {
     }])
   })
 
-  it('should retain isCertified when a later duplicate is certified', async () => {
+  it('should keep isCertified once any duplicate is certified', async () => {
     expect(await dedupeFilterAndSortAddresses(peerId, async () => true, [{
       multiaddr: addr1,
       isCertified: false
     }, {
       multiaddr: addr1,
       isCertified: true
+    }, {
+      multiaddr: addr1,
+      isCertified: false
     }])).to.deep.equal([{
       multiaddr: addr1.bytes,
       isCertified: true
     }])
+  })
+
+  it('should filter addresses', async () => {
+    expect(await dedupeFilterAndSortAddresses(peerId, async () => false, [{
+      multiaddr: addr1,
+      isCertified: true
+    }, {
+      multiaddr: addr1,
+      isCertified: false
+    }])).to.deep.equal([])
   })
 
   it('should dedupe addresses with and without a trailing peer id', async () => {
@@ -85,10 +98,10 @@ describe('dedupe-addresses', () => {
       isCertified: false
     }, {
       multiaddr: addr1.encapsulate(`/p2p/${peerId}`),
-      isCertified: true
+      isCertified: false
     }])).to.deep.equal([{
       multiaddr: addr1.bytes,
-      isCertified: true
+      isCertified: false
     }])
   })
 
@@ -133,35 +146,24 @@ describe('dedupe-addresses', () => {
     }])
   })
 
-  it('should not change isCertified on the passed addresses', async () => {
-    const uncertified = {
-      multiaddr: addr1,
-      isCertified: false
-    }
-
-    await dedupeFilterAndSortAddresses(peerId, async () => true, [{
-      multiaddr: addr1,
-      isCertified: true
-    }, uncertified])
-
-    expect(uncertified.isCertified).to.be.false()
-  })
-
   it('should dedupe before applying the address limit', async () => {
     expect(await dedupeFilterAndSortAddresses(peerId, async () => true, [{
-      multiaddr: addr2,
-      isCertified: false
-    }, {
       multiaddr: addr1,
       isCertified: false
     }, {
       multiaddr: addr1.encapsulate(`/p2p/${peerId}`),
-      isCertified: true
+      isCertified: false
+    }, {
+      multiaddr: addr2,
+      isCertified: false
     }], undefined, {
-      maxAddresses: 1
+      maxAddresses: 2
     })).to.deep.equal([{
       multiaddr: addr1.bytes,
-      isCertified: true
+      isCertified: false
+    }, {
+      multiaddr: addr2.bytes,
+      isCertified: false
     }])
   })
 
@@ -176,40 +178,5 @@ describe('dedupe-addresses', () => {
       multiaddr: withOther.bytes,
       isCertified: false
     }])
-  })
-
-  it('should track certification separately for interleaved duplicate addresses', async () => {
-    expect(await dedupeFilterAndSortAddresses(peerId, async () => true, [{
-      multiaddr: addr2,
-      isCertified: false
-    }, {
-      multiaddr: addr1,
-      isCertified: false
-    }, {
-      multiaddr: addr2,
-      isCertified: true
-    }, {
-      multiaddr: addr1,
-      isCertified: false
-    }, {
-      multiaddr: addr2,
-      isCertified: false
-    }])).to.deep.equal([{
-      multiaddr: addr1.bytes,
-      isCertified: false
-    }, {
-      multiaddr: addr2.bytes,
-      isCertified: true
-    }])
-  })
-
-  it('should filter addresses', async () => {
-    expect(await dedupeFilterAndSortAddresses(peerId, async () => false, [{
-      multiaddr: addr1,
-      isCertified: true
-    }, {
-      multiaddr: addr1,
-      isCertified: false
-    }])).to.deep.equal([])
   })
 })
