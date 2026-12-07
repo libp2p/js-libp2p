@@ -66,7 +66,7 @@ describe('dedupe-addresses', () => {
     }])
   })
 
-  it('should upgrade isCertified when a certified duplicate follows an uncertified address', async () => {
+  it('should retain isCertified when a later duplicate is certified', async () => {
     expect(await dedupeFilterAndSortAddresses(peerId, async () => true, [{
       multiaddr: addr1,
       isCertified: false
@@ -175,6 +175,31 @@ describe('dedupe-addresses', () => {
     }])).to.deep.equal([{
       multiaddr: withOther.bytes,
       isCertified: false
+    }])
+  })
+
+  it('should track certification separately for interleaved duplicate addresses', async () => {
+    expect(await dedupeFilterAndSortAddresses(peerId, async () => true, [{
+      multiaddr: addr2,
+      isCertified: false
+    }, {
+      multiaddr: addr1,
+      isCertified: false
+    }, {
+      multiaddr: addr2,
+      isCertified: true
+    }, {
+      multiaddr: addr1,
+      isCertified: false
+    }, {
+      multiaddr: addr2,
+      isCertified: false
+    }])).to.deep.equal([{
+      multiaddr: addr1.bytes,
+      isCertified: false
+    }, {
+      multiaddr: addr2.bytes,
+      isCertified: true
     }])
   })
 

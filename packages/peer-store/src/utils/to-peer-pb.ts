@@ -32,7 +32,7 @@ export async function toPeerPB (peerId: PeerId, data: Partial<PeerData>, strateg
 
   let addresses: Address[] = existingPeer?.addresses ?? []
   let protocols = new Set<string>(existingPeer?.protocols ?? [])
-  let metadata: Map<string, Uint8Array> = existingPeer?.metadata ?? new Map()
+  let metadata: Map<string, Uint8Array> = new Map(existingPeer?.metadata)
   let tags: Map<string, Tag> = existingPeer?.tags ?? new Map()
   let peerRecordEnvelope: Uint8Array | undefined = existingPeer?.peerRecordEnvelope
 

@@ -100,12 +100,6 @@ function calculateProtobufOverhead (maxMessageSize = MAX_MESSAGE_SIZE): number {
 export const PROTOBUF_OVERHEAD = calculateProtobufOverhead()
 
 /**
- * When closing a stream, we wait for `bufferedAmount` to become 0 before
- * closing the underlying RTCDataChannel - this controls how long we wait in ms
- */
-export const DATA_CHANNEL_DRAIN_TIMEOUT = 30_000
-
-/**
  * Wait for the remote to acknowledge our FIN for this long
  */
 export const DEFAULT_FIN_ACK_TIMEOUT = 10_000
@@ -129,11 +123,6 @@ export const DEFAULT_CERTIFICATE_DATASTORE_KEY = '/libp2p/webrtc-direct/certific
  * Used to store the certificate private key in the keychain
  */
 export const DEFAULT_CERTIFICATE_PRIVATE_KEY_NAME = 'webrtc-direct-certificate-private-key'
-
-/**
- * The default type of certificate private key
- */
-export const DEFAULT_CERTIFICATE_PRIVATE_KEY_TYPE = 'ECDSA'
 
 /**
  * How long the certificate is valid for
