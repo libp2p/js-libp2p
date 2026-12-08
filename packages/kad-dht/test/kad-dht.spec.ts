@@ -198,6 +198,80 @@ describe('KadDHT', () => {
       expect(res).to.have.property('value').that.equalBytes(value)
     })
 
+    it('put - stores and sends a valid record', async function () {
+      this.timeout(10 * 1000)
+
+      const key = uint8ArrayFromString('/v/hello')
+      const value = uint8ArrayFromString('world')
+
+      const [dhtA, dhtB] = await Promise.all([
+        testDHT.spawn(),
+        testDHT.spawn()
+      ])
+
+      await testDHT.connect(dhtA, dhtB)
+
+      const sendRequestSpy = sinon.spy(dhtA.dht.network, 'sendRequest')
+
+      await drain(dhtA.dht.put(key, value))
+
+      expect(await dhtA.components.datastore.has(kadUtils.bufferToRecordKey('/dht/record', key))).to.be.true()
+      expect(sendRequestSpy.getCalls().some(call => call.args[0].equals(dhtB.components.peerId) && call.args[1].type === MessageType.PUT_VALUE))
+        .to.be.true('did not send PUT_VALUE to dhtB')
+    })
+
+    it('put - rejects a record with no validator before storing or sending it', async function () {
+      this.timeout(10 * 1000)
+
+      const key = uint8ArrayFromString('/unknown/hello')
+      const value = uint8ArrayFromString('world')
+
+      const [dhtA, dhtB] = await Promise.all([
+        testDHT.spawn(),
+        testDHT.spawn()
+      ])
+
+      await testDHT.connect(dhtA, dhtB)
+
+      const getClosestPeersSpy = sinon.spy(dhtA.dht.peerRouting, 'getClosestPeers')
+      const sendRequestSpy = sinon.spy(dhtA.dht.network, 'sendRequest')
+
+      await expect(drain(dhtA.dht.put(key, value))).to.eventually.be.rejected
+        .with.property('name', 'InvalidParametersError')
+
+      expect(await dhtA.components.datastore.has(kadUtils.bufferToRecordKey('/dht/record', key))).to.be.false()
+      expect(getClosestPeersSpy).to.have.property('called', false)
+      expect(sendRequestSpy).to.have.property('called', false)
+    })
+
+    it('put - rejects an invalid record before storing or sending it', async function () {
+      this.timeout(10 * 1000)
+
+      const error = new Error('invalid record')
+      const key = uint8ArrayFromString('/v/hello')
+      const value = uint8ArrayFromString('world')
+
+      const [dhtA, dhtB] = await Promise.all([
+        testDHT.spawn({
+          validators: {
+            v: sinon.stub().rejects(error)
+          }
+        }),
+        testDHT.spawn()
+      ])
+
+      await testDHT.connect(dhtA, dhtB)
+
+      const getClosestPeersSpy = sinon.spy(dhtA.dht.peerRouting, 'getClosestPeers')
+      const sendRequestSpy = sinon.spy(dhtA.dht.network, 'sendRequest')
+
+      await expect(drain(dhtA.dht.put(key, value))).to.eventually.be.rejectedWith(error)
+
+      expect(await dhtA.components.datastore.has(kadUtils.bufferToRecordKey('/dht/record', key))).to.be.false()
+      expect(getClosestPeersSpy).to.have.property('called', false)
+      expect(sendRequestSpy).to.have.property('called', false)
+    })
+
     it('put - get', async function () {
       this.timeout(10 * 1000)
 
