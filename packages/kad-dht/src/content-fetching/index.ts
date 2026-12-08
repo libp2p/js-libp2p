@@ -142,6 +142,9 @@ export class ContentFetching {
   async * put (key: Uint8Array, value: Uint8Array, options: RoutingOptions): AsyncGenerator<unknown, void, undefined> {
     this.log('put key %b value %b', key, value)
 
+    // refuse records that peers and getLocal would reject
+    await verifyRecord(this.validators, new Libp2pRecord(key, value, new Date()), options)
+
     // create record in the dht format
     const record = createPutRecord(key, value)
 
