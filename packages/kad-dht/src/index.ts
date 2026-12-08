@@ -327,7 +327,7 @@ export interface KadDHT {
   readonly d: number
 
   /**
-   * Validators validate DHT records that are found
+   * Validators validate DHT records that are found or put
    */
   readonly validators: Record<string, ValidateFn>
 
@@ -368,7 +368,8 @@ export interface KadDHT {
   cancelReprovide(key: CID, options?: AbortOptions): Promise<void>
 
   /**
-   * Store the passed value under the passed key on the DHT
+   * Store the passed value under the passed key on the DHT. Throws if the key
+   * has no matching validator or the validator rejects the value
    */
   put(key: Uint8Array, value: Uint8Array, options?: RoutingOptions): AsyncIterable<QueryEvent>
 
