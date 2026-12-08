@@ -212,6 +212,9 @@ export class WebRTCDirectListener extends TypedEventEmitter<ListenerEvents> impl
     })
 
     try {
+      // if the mux stopped meanwhile, the agent would bind its port again
+      signal.throwIfAborted()
+
       await connect(peerConnection, results.muxerFactory, serverUfrag, {
         role: 'server',
         log: this.log,
