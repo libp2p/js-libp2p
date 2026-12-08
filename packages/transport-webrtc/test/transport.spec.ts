@@ -329,6 +329,40 @@ describe('WebRTCDirect Transport', () => {
     await otherListener.close()
   })
 
+  it('accepts dials on listeners for each family on separate ports', async function () {
+    if (!LISTEN_SUPPORTED || !supportsIpV6()) {
+      return this.skip()
+    }
+
+    const ip4Listener = transport.createListener({ upgrader })
+    const ip6Listener = transport.createListener({ upgrader })
+    const clientTransport = new WebRTCDirectTransport(await createTransportComponents())
+    const outboundConnection = stubInterface<Connection>()
+
+    await start(clientTransport)
+
+    try {
+      // the IPv4 mux is created first so it must not capture the IPv6 agents
+      await ip4Listener.listen(multiaddr('/ip4/127.0.0.1/udp/0'))
+      await ip6Listener.listen(multiaddr('/ip6/::1/udp/0'))
+
+      for (const serverAddr of [...ip4Listener.getAddrs(), ...ip6Listener.getAddrs()]) {
+        const conn = await clientTransport.dial(serverAddr, {
+          upgrader: stubInterface<Upgrader>({
+            upgradeOutbound: async () => outboundConnection
+          }),
+          signal: AbortSignal.timeout(10_000)
+        })
+
+        expect(conn).to.equal(outboundConnection, `could not dial ${serverAddr}`)
+      }
+    } finally {
+      await ip4Listener.close()
+      await ip6Listener.close()
+      await stop(clientTransport)
+    }
+  })
+
   it('rejects an unknown dialer version', () => {
     expect(() => new WebRTCDirectTransport(components, {
       // @ts-expect-error not a known version

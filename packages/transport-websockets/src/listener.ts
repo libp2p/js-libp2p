@@ -175,7 +175,20 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
 
   onWsServerConnection (socket: ws.WebSocket, req: http.IncomingMessage): void {
     let addr: string | ws.AddressInfo | null
+    let maConn: MultiaddrConnection | undefined
     socket.binaryType = 'arraybuffer'
+
+    // `ws` emits 'error' when the remote breaks the protocol (e.g. a close frame
+    // with a reserved code such as 1006), then closes the socket - without a
+    // listener the error is thrown and takes the whole process down
+    socket.on('error', (err) => {
+      this.log.error('websocket error - %e', err)
+      this.metrics.errors?.increment({ [`${this.addr} inbound_websocket_error`]: true })
+
+      // ws only destroys the socket once the remote closes its side or the
+      // close timer fires, so abort the connection now
+      maConn?.abort(err)
+    })
 
     try {
       addr = this.server.address()
@@ -193,8 +206,6 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
       socket.close()
       return
     }
-
-    let maConn: MultiaddrConnection
 
     try {
       maConn = webSocketToMaConn({

@@ -20,7 +20,7 @@ export async function verifyRecord (validators: Validators, record: Libp2pRecord
     throw new InvalidParametersError('Record key is missing a namespace')
   }
 
-  const validator = validators[parts[1].toString()]
+  const validator = Object.hasOwn(validators, parts[1]) ? validators[parts[1]] : undefined
 
   if (validator == null) {
     throw new InvalidParametersError(`No validator available for key type "${parts[1]}"`)

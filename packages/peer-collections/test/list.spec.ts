@@ -32,4 +32,15 @@ describe('peer-list', () => {
 
     expect(list.indexOf(peer)).to.equal(0)
   })
+
+  it('should check whether a peer is in the list', async () => {
+    const peer = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    const samePeer = peerIdFromMultihash(peer.toMultihash())
+    const otherPeer = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    const list = new PeerList([peer])
+
+    expect(list.includes(peer)).to.equal(true)
+    expect(list.includes(samePeer)).to.equal(true)
+    expect(list.includes(otherPeer)).to.equal(false)
+  })
 })
