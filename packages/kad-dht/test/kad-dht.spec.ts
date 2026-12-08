@@ -250,11 +250,12 @@ describe('KadDHT', () => {
       const error = new Error('invalid record')
       const key = uint8ArrayFromString('/v/hello')
       const value = uint8ArrayFromString('world')
+      const validator = sinon.stub().rejects(error)
 
       const [dhtA, dhtB] = await Promise.all([
         testDHT.spawn({
           validators: {
-            v: sinon.stub().rejects(error)
+            v: validator
           }
         }),
         testDHT.spawn()
@@ -266,6 +267,8 @@ describe('KadDHT', () => {
       const sendRequestSpy = sinon.spy(dhtA.dht.network, 'sendRequest')
 
       await expect(drain(dhtA.dht.put(key, value))).to.eventually.be.rejectedWith(error)
+      expect(validator.firstCall.args[0]).to.equalBytes(key)
+      expect(validator.firstCall.args[1]).to.equalBytes(value)
 
       expect(await dhtA.components.datastore.has(kadUtils.bufferToRecordKey('/dht/record', key))).to.be.false()
       expect(getClosestPeersSpy).to.have.property('called', false)
