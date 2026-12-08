@@ -12,6 +12,7 @@ import { PeerRouting as KADDHTPeerRouting } from './peer-routing/index.ts'
 import { Providers } from './providers.ts'
 import { QueryManager } from './query/manager.ts'
 import { QuerySelf } from './query-self.ts'
+import { RecordLocks } from './record/locks.ts'
 import { selectors as recordSelectors } from './record/selectors.ts'
 import { validators as recordValidators } from './record/validators.ts'
 import { Reprovider } from './reprovider.ts'
@@ -246,9 +247,12 @@ export class KadDHT extends TypedEventEmitter<PeerDiscoveryEvents> implements Ka
       queryManager: this.queryManager,
       logPrefix
     })
+    const recordLocks = new RecordLocks()
+
     this.contentFetching = new ContentFetching(components, {
       validators: this.validators,
       selectors: this.selectors,
+      recordLocks,
       peerRouting: this.peerRouting,
       queryManager: this.queryManager,
       network: this.network,
@@ -273,6 +277,8 @@ export class KadDHT extends TypedEventEmitter<PeerDiscoveryEvents> implements Ka
       providers: this.providers,
       peerRouting: this.peerRouting,
       validators: this.validators,
+      selectors: this.selectors,
+      recordLocks,
       logPrefix,
       metricsPrefix,
       datastorePrefix,
