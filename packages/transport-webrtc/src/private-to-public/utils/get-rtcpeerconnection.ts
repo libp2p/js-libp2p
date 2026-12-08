@@ -110,6 +110,13 @@ export interface CreateDialerRTCPeerConnectionOptions {
   dataChannel?: DataChannelOptions
   maxEarlyStreams?: number
   pwd?: string
+
+  /**
+   * The port of the UDP mux that received the STUN binding request. Server
+   * agents must join this mux, otherwise libjuice hands them the first mux
+   * created in the process, which may not reach the remote address
+   */
+  muxPort?: number
 }
 
 export async function createDialerRTCPeerConnection (role: 'client', ufrag: string, options?: CreateDialerRTCPeerConnectionOptions): Promise<{ peerConnection: globalThis.RTCPeerConnection, muxerFactory: DataChannelMuxerFactory }>
@@ -143,6 +150,9 @@ export async function createDialerRTCPeerConnection (role: 'client' | 'server', 
       certificatePemFile: options.certificate.pem,
       keyPemFile: options.certificate.privateKey,
       enableIceUdpMux: role === 'server',
+      // libdatachannel applies any range with a start above 1024 or an end
+      // other than 0 or 65535, so every valid port is pinned
+      ...(options.muxPort != null ? { portRangeBegin: options.muxPort, portRangeEnd: options.muxPort } : {}),
       maxMessageSize: MAX_MESSAGE_SIZE,
       iceServers: mapIceServers(rtcConfig?.iceServers ?? DEFAULT_ICE_SERVERS.map(urls => ({ urls })))
     })

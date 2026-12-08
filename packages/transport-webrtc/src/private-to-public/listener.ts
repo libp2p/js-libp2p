@@ -150,7 +150,7 @@ export class WebRTCDirectListener extends TypedEventEmitter<ListenerEvents> impl
           return stunListener(host, port, this.log, (serverUfrag, clientUfrag, clientPwd, remoteHost, remotePort) => {
             const signal = this.components.upgrader.createInboundAbortSignal(this.shutdownController.signal)
 
-            this.incomingConnection(serverUfrag, clientUfrag, clientPwd, remoteHost, remotePort, signal)
+            this.incomingConnection(listener.port, serverUfrag, clientUfrag, clientPwd, remoteHost, remotePort, signal)
               .catch(err => {
                 this.log.error('error processing incoming STUN request - %e', err)
               })
@@ -171,7 +171,7 @@ export class WebRTCDirectListener extends TypedEventEmitter<ListenerEvents> impl
     return listener
   }
 
-  private async incomingConnection (serverUfrag: string, clientUfrag: string, clientPwd: string | undefined, remoteHost: string, remotePort: number, signal: AbortSignal): Promise<void> {
+  private async incomingConnection (muxPort: number, serverUfrag: string, clientUfrag: string, clientPwd: string | undefined, remoteHost: string, remotePort: number, signal: AbortSignal): Promise<void> {
     const key = `${remoteHost}:${remotePort}:${serverUfrag}:${clientUfrag}`
     let peerConnection = this.connections.get(key)
 
@@ -192,7 +192,8 @@ export class WebRTCDirectListener extends TypedEventEmitter<ListenerEvents> impl
       events: this.metrics?.listenerEvents,
       log: this.log,
       dataChannel: this.init.dataChannel,
-      maxEarlyStreams: this.init.maxEarlyStreams
+      maxEarlyStreams: this.init.maxEarlyStreams,
+      muxPort
     })
     peerConnection = results.peerConnection
 
