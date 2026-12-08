@@ -150,8 +150,8 @@ export async function createDialerRTCPeerConnection (role: 'client' | 'server', 
       certificatePemFile: options.certificate.pem,
       keyPemFile: options.certificate.privateKey,
       enableIceUdpMux: role === 'server',
-      // libdatachannel applies any range with a start above 1024 or an end
-      // other than 0 or 65535, so every valid port is pinned
+      // the native range is applied when it starts above 1024 or does not end
+      // at 0 or 65535, which holds for any single valid port
       ...(options.muxPort != null ? { portRangeBegin: options.muxPort, portRangeEnd: options.muxPort } : {}),
       maxMessageSize: MAX_MESSAGE_SIZE,
       iceServers: mapIceServers(rtcConfig?.iceServers ?? DEFAULT_ICE_SERVERS.map(urls => ({ urls })))
