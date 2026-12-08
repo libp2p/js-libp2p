@@ -4,36 +4,37 @@ import { encode } from 'it-length-prefixed'
 import { pipe } from 'it-pipe'
 import { pushable } from 'it-pushable'
 import * as Digest from 'multiformats/hashes/digest'
-import * as constants from './constants.js'
+import * as constants from './constants.ts'
 import {
   ACCEPT_FROM_WHITELIST_DURATION_MS,
   ACCEPT_FROM_WHITELIST_MAX_MESSAGES,
   ACCEPT_FROM_WHITELIST_THRESHOLD_SCORE,
   BACKOFF_SLACK
-} from './constants.js'
+} from './constants.ts'
 import { StrictNoSign, StrictSign, TopicValidatorResult } from './index.ts'
-import { defaultDecodeRpcLimits } from './message/decodeRpc.js'
-import { RPC } from './message/rpc.js'
-import { MessageCache } from './message-cache.js'
+import { defaultDecodeRpcLimits } from './message/decodeRpc.ts'
+import { RPC } from './message/rpc.ts'
+import { MessageCache } from './message-cache.ts'
 import {
   ChurnReason,
   getMetrics,
+  IDontWantSkipPath,
   IHaveIgnoreReason,
   InclusionReason,
 
   ScorePenalty
 
-} from './metrics.js'
+} from './metrics.ts'
 import {
   PeerScore,
 
   createPeerScoreParams,
   createPeerScoreThresholds
 
-} from './score/index.js'
-import { computeAllPeersScoreWeights } from './score/scoreMetrics.js'
-import { InboundStream, OutboundStream } from './stream.js'
-import { IWantTracer } from './tracer.js'
+} from './score/index.ts'
+import { computeAllPeersScoreWeights } from './score/scoreMetrics.ts'
+import { InboundStream, OutboundStream } from './stream.ts'
+import { IWantTracer } from './tracer.ts'
 import {
 
   ValidateError,
@@ -43,21 +44,21 @@ import {
 
   rejectReasonFromAcceptance
 
-} from './types.js'
-import { buildRawMessage, validateToRawMessage } from './utils/buildRawMessage.js'
-import { createGossipRpc, ensureControl } from './utils/create-gossip-rpc.js'
-import { shuffle, messageIdToString } from './utils/index.js'
-import { msgIdFnStrictNoSign, msgIdFnStrictSign } from './utils/msgIdFn.js'
-import { multiaddrToIPStr } from './utils/multiaddr.js'
-import { getPublishConfigFromPeerId } from './utils/publishConfig.js'
-import { removeFirstNItemsFromSet, removeItemsFromSet } from './utils/set.js'
-import { SimpleTimeCache } from './utils/time-cache.js'
+} from './types.ts'
+import { buildRawMessage, validateToRawMessage } from './utils/buildRawMessage.ts'
+import { createGossipRpc, ensureControl } from './utils/create-gossip-rpc.ts'
+import { shuffle, messageIdToString } from './utils/index.ts'
+import { msgIdFnStrictNoSign, msgIdFnStrictSign } from './utils/msgIdFn.ts'
+import { multiaddrToIPStr } from './utils/multiaddr.ts'
+import { getPublishConfigFromPeerId } from './utils/publishConfig.ts'
+import { removeFirstNItemsFromSet, removeItemsFromSet } from './utils/set.ts'
+import { SimpleTimeCache } from './utils/time-cache.ts'
 import type { GossipSubComponents, GossipSubEvents, GossipsubMessage, GossipsubOpts, MeshPeer, Message, PublishResult, SubscriptionChangeData, TopicValidatorFn } from './index.ts'
-import type { DecodeRPCLimits } from './message/decodeRpc.js'
-import type { MessageCacheRecord } from './message-cache.js'
-import type { Metrics, ToSendGroupCount } from './metrics.js'
-import type { PeerScoreParams, PeerScoreThresholds, PeerScoreStatsDump } from './score/index.js'
-import type { MsgIdFn, PublishConfig, TopicStr, MsgIdStr, PeerIdStr, RejectReasonObj, FastMsgIdFn, DataTransform, MsgIdToStrFn, MessageId, PublishOpts } from './types.js'
+import type { DecodeRPCLimits } from './message/decodeRpc.ts'
+import type { MessageCacheRecord } from './message-cache.ts'
+import type { Metrics, ToSendGroupCount } from './metrics.ts'
+import type { PeerScoreParams, PeerScoreThresholds, PeerScoreStatsDump } from './score/index.ts'
+import type { MsgIdFn, PublishConfig, TopicStr, MsgIdStr, PeerIdStr, RejectReasonObj, FastMsgIdFn, DataTransform, MsgIdToStrFn, MessageId, PublishOpts } from './types.ts'
 import type {
   Connection, Stream, PeerId, Peer,
   Logger,
@@ -106,7 +107,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
    * The signature policy to follow by default
    */
   public readonly globalSignaturePolicy: typeof StrictSign | typeof StrictNoSign
-  public protocols: string[] = [constants.GossipsubIDv12, constants.GossipsubIDv11, constants.GossipsubIDv10]
+  public protocols: string[] = [...constants.GossipsubVersionLadder].reverse()
 
   private publishConfig: PublishConfig | undefined
 
@@ -183,6 +184,9 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
   /** Number of messages we have asked from peer in the last heartbeat */
   private readonly iasked = new Map<PeerIdStr, number>()
 
+  /** Number of IWANT messages we have received from peer in the last heartbeat */
+  private readonly iwantCounts = new Map<PeerIdStr, number>()
+
   /** Prune backoff map */
   private readonly backoff = new Map<TopicStr, Map<PeerIdStr, number>>()
 
@@ -247,7 +251,9 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
   private readonly idontwantCounts = new Map<PeerIdStr, number>()
 
   /**
-   * Tracks IDONTWANT messages received by peers and the heartbeat they were received in
+   * Tracks IDONTWANT messages received by peers and the heartbeat they were received in.
+   * Message sends in the forward (per the v1.2 spec) and IWANT response paths are
+   * skipped for peers with an entry here.
    *
    * idontwants are stored for `mcacheLength` heartbeats before being pruned,
    * so this map is bounded by peerCount * idontwantMaxMessages * mcacheLength
@@ -270,6 +276,9 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
   private readonly maxOutboundStreams?: number
   private readonly runOnLimitedConnection?: boolean
   private readonly allowedTopics: Set<TopicStr> | null
+  private readonly maxTopicBytesPerPeer: number
+  /** Running total of subscribed-topic bytes per peer, to bound the topics map */
+  private readonly peerTopicBytes = new Map<PeerIdStr, number>()
 
   private heartbeatTimer: {
     _intervalId: ReturnType<typeof setInterval> | undefined
@@ -407,9 +416,10 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     this.runOnLimitedConnection = options.runOnLimitedConnection
 
     this.allowedTopics = (opts.allowedTopics != null) ? new Set(opts.allowedTopics) : null
+    this.maxTopicBytesPerPeer = opts.maxTopicBytesPerPeer ?? constants.GossipsubMaxTopicBytesPerPeer
   }
 
-  readonly [Symbol.toStringTag] = '@chainsafe/libp2p-gossipsub'
+  readonly [Symbol.toStringTag] = '@libp2p/gossipsub'
 
   readonly [serviceCapabilities]: string[] = [
     '@libp2p/pubsub'
@@ -489,7 +499,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     //
     // ## Topology
     // - new instance of Topology (unlinked to libp2p) with handlers
-    // - registar.register(topology)
+    // - registrar.register(topology)
 
     // register protocol with topology
     // Topology callbacks called on connection manager changes
@@ -547,9 +557,13 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     const { registrarTopologyIds } = this.status
     this.status = { code: GossipStatusCode.stopped }
 
+    const closePromises = []
     if (this.opts.tagMeshPeers) {
       this.removeEventListener('gossipsub:graft', this.tagMeshPeer)
       this.removeEventListener('gossipsub:prune', this.untagMeshPeer)
+      for (const peerId of this.peers.values()) {
+        closePromises.push(this.removePeerFromMesh(peerId))
+      }
     }
 
     // unregister protocol and handlers
@@ -559,7 +573,6 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     this.outboundInflightQueue.end()
 
-    const closePromises = []
     for (const outboundStream of this.streamsOutbound.values()) {
       closePromises.push(outboundStream.close())
     }
@@ -574,6 +587,8 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     this.peers.clear()
     this.subscriptions.clear()
+    this.topics.clear()
+    this.peerTopicBytes.clear()
 
     // Gossipsub
 
@@ -591,6 +606,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     this.control.clear()
     this.peerhave.clear()
     this.iasked.clear()
+    this.iwantCounts.clear()
     this.backoff.clear()
     this.outbound.clear()
     this.gossipTracer.clear()
@@ -667,10 +683,11 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     }
 
     try {
+      const rawStream = await connection.newStream(this.protocols, {
+        runOnLimitedConnection: this.runOnLimitedConnection
+      })
       const stream = new OutboundStream(
-        await connection.newStream(this.protocols, {
-          runOnLimitedConnection: this.runOnLimitedConnection
-        }),
+        rawStream,
         (e) => { this.log.error('outbound pipe error', e) },
         { maxBufferSize: this.opts.maxOutboundBufferSize }
       )
@@ -684,6 +701,14 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
         this.floodsubPeers.add(id)
       }
       this.metrics?.peersPerProtocol.inc({ protocol }, 1)
+
+      rawStream.addEventListener('close', () => {
+        if (this.streamsOutbound.get(id) === stream) {
+          this.streamsOutbound.delete(id)
+          this.floodsubPeers.delete(id)
+          this.metrics?.peersPerProtocol.inc({ protocol }, -1)
+        }
+      }, { once: true })
 
       // Immediately send own subscriptions via the newly attached stream
       if (this.subscriptions.size > 0) {
@@ -721,7 +746,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     const inboundStream = new InboundStream(stream, { maxDataLength: this.opts.maxInboundDataLength })
     this.streamsInbound.set(id, inboundStream)
 
-    this.pipePeerReadStream(peerId, inboundStream.source).catch((err) => { this.log(err) })
+    this.pipePeerReadStream(peerId, inboundStream).catch((err) => { this.log(err) })
   }
 
   /**
@@ -779,16 +804,15 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     this.streamsInbound.delete(id)
 
     // remove peer from topics map
-    for (const peers of this.topics.values()) {
+    for (const [topic, peers] of this.topics) {
       peers.delete(id)
-    }
-
-    // Remove this peer from the mesh
-    for (const [topicStr, peers] of this.mesh) {
-      if (peers.delete(id)) {
-        this.metrics?.onRemoveFromMesh(topicStr, ChurnReason.Dc, 1)
+      if (peers.size === 0) {
+        this.topics.delete(topic)
       }
     }
+    this.peerTopicBytes.delete(id)
+
+    void this.removePeerFromMesh(peerId)
 
     // Remove this peer from the fanout
     for (const peers of this.fanout.values()) {
@@ -811,6 +835,27 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     this.score.removePeer(id)
 
     this.acceptFromWhitelist.delete(id)
+  }
+
+  private async removePeerFromMesh (peerId: PeerId): Promise<void> {
+    const id = peerId.toString()
+    const tags = new Map<string, undefined>()
+    for (const [topic, peers] of this.mesh) {
+      if (peers.delete(id)) {
+        this.metrics?.onRemoveFromMesh(topic, ChurnReason.Dc, 1)
+        if (this.opts.tagMeshPeers) {
+          tags.set(topic, undefined)
+        }
+      }
+    }
+
+    if (tags.size > 0) {
+      try {
+        await this.components.peerStore.merge(peerId, { tags })
+      } catch (err) {
+        this.log.error('Error untagging mesh peer %p', peerId, err)
+      }
+    }
   }
 
   // API METHODS
@@ -847,36 +892,41 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
   // MESSAGE METHODS
 
   /**
+   * Decode an inbound RPC, enforcing this.decodeRpcLimits.
+   */
+  private decodeRpc (rpcBytes: Uint8Array | Uint8ArrayList): RPC {
+    return RPC.decode(rpcBytes, {
+      limits: {
+        subscriptions: this.decodeRpcLimits.maxSubscriptions,
+        messages: this.decodeRpcLimits.maxMessages,
+        control: {
+          ihave: this.decodeRpcLimits.maxControlMessages,
+          ihave$: { messageIDs: this.decodeRpcLimits.maxIhaveMessageIDs },
+          iwant: this.decodeRpcLimits.maxControlMessages,
+          iwant$: { messageIDs: this.decodeRpcLimits.maxIwantMessageIDs },
+          graft: this.decodeRpcLimits.maxControlMessages,
+          prune: this.decodeRpcLimits.maxControlMessages,
+          prune$: { peers: this.decodeRpcLimits.maxPeerInfos },
+          idontwant: this.decodeRpcLimits.maxControlMessages,
+          idontwant$: { messageIDs: this.decodeRpcLimits.maxIdontwantMessageIDs }
+        }
+      }
+    })
+  }
+
+  /**
    * Responsible for processing each RPC message received by other peers.
    */
-  private async pipePeerReadStream (peerId: PeerId, stream: AsyncIterable<Uint8ArrayList>): Promise<void> {
+  private async pipePeerReadStream (peerId: PeerId, inboundStream: InboundStream): Promise<void> {
     try {
-      await pipe(stream, async (source) => {
+      await pipe(inboundStream.source, async (source) => {
         for await (const data of source) {
           try {
             // TODO: Check max gossip message size, before decodeRpc()
             const rpcBytes = data.subarray()
             // Note: This function may throw, it must be wrapped in a try {} catch {} to prevent closing the stream.
             // TODO: What should we do if the entire RPC is invalid?
-            const rpc = RPC.decode(rpcBytes, {
-              limits: {
-                subscriptions: this.decodeRpcLimits.maxSubscriptions,
-                messages: this.decodeRpcLimits.maxMessages,
-                control$: {
-                  ihave: this.decodeRpcLimits.maxIhaveMessageIDs,
-                  iwant: this.decodeRpcLimits.maxIwantMessageIDs,
-                  graft: this.decodeRpcLimits.maxControlMessages,
-                  prune: this.decodeRpcLimits.maxControlMessages,
-                  prune$: {
-                    peers: this.decodeRpcLimits.maxPeerInfos
-                  },
-                  idontwant: this.decodeRpcLimits.maxControlMessages,
-                  idontwant$: {
-                    messageIDs: this.decodeRpcLimits.maxIdontwantMessageIDs
-                  }
-                }
-              }
-            })
+            const rpc = this.decodeRpc(rpcBytes)
 
             this.metrics?.onRpcRecv(rpc, rpcBytes.length)
 
@@ -905,7 +955,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
       })
     } catch (err) {
       this.metrics?.onPeerReadStreamError()
-      this.handlePeerReadStreamError(err as Error, peerId)
+      this.handlePeerReadStreamError(err as Error, peerId, inboundStream)
     }
   }
 
@@ -913,8 +963,13 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
    * Handle error when read stream pipe throws, less of the functional use but more
    * to for testing purposes to spy on the error handling
    */
-  private handlePeerReadStreamError (err: Error, peerId: PeerId): void {
+  private handlePeerReadStreamError (err: Error, peerId: PeerId, inboundStream: InboundStream): void {
     this.log.error(err)
+    // an error on an inbound stream that is no longer the peer's entry ends
+    // that stream alone; the peer and its current inbound stream stay
+    if (this.streamsInbound.get(peerId.toString()) !== inboundStream) {
+      return
+    }
     this.onPeerDisconnected(peerId)
   }
 
@@ -950,6 +1005,8 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
       // update peer subscriptions
 
       const subscriptions: Array<{ topic: TopicStr, subscribe: boolean }> = []
+      const fromStr = from.toString()
+      const graftTopics: TopicStr[] = []
 
       rpc.subscriptions.forEach((subOpt) => {
         const topic = subOpt.topic
@@ -962,11 +1019,25 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
             return
           }
 
-          this.handleReceivedSubscription(from, topic, subscribe)
+          if (!this.handleReceivedSubscription(from, topic, subscribe)) {
+            // over the per-peer topic-byte budget, so ignore this subscription
+            return
+          }
+
+          // graft the peer into the mesh now rather than waiting for the next
+          // heartbeat, so a message published right after subscribing is not dropped
+          if (subscribe && this.graftOnSubscribe(fromStr, topic)) {
+            graftTopics.push(topic)
+          }
 
           subscriptions.push({ topic, subscribe })
         }
       })
+
+      // send one batched GRAFT covering every topic grafted while handling this RPC
+      if (graftTopics.length > 0) {
+        this.sendGraft(fromStr, graftTopics)
+      }
 
       this.safeDispatchEvent<SubscriptionChangeData>('subscription-change', {
         detail: { peerId: from, subscriptions }
@@ -1003,24 +1074,50 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
   /**
    * Handles a subscription change from a peer
    */
-  private handleReceivedSubscription (from: PeerId, topic: TopicStr, subscribe: boolean): void {
+  private handleReceivedSubscription (from: PeerId, topic: TopicStr, subscribe: boolean): boolean {
     this.log('subscription update from %p topic %s', from, topic)
 
+    const fromStr = from.toString()
     let topicSet = this.topics.get(topic)
-    if (topicSet == null) {
-      topicSet = new Set()
-      this.topics.set(topic, topicSet)
-    }
+
+    // charge each topic its string length plus a fixed per-entry overhead, so
+    // the budget bounds both topic bytes and topic count (a peer cannot occupy
+    // more than roughly budget / overhead entries regardless of topic length)
+    const cost = topic.length + constants.GossipsubTopicEntryOverhead
 
     if (subscribe) {
+      // a repeat SUBSCRIBE to a topic the peer already has is a no-op
+      if (topicSet?.has(fromStr) === true) {
+        return true
+      }
+
+      // bound the memory a single peer may occupy in the topics map
+      const used = this.peerTopicBytes.get(fromStr) ?? 0
+      if (used + cost > this.maxTopicBytesPerPeer) {
+        // over budget, so ignore this subscription; the peer keeps what it has
+        this.log('ignoring subscription from %p topic %s, over per-peer topic budget', from, topic)
+        return false
+      }
+      this.peerTopicBytes.set(fromStr, used + cost)
+
+      if (topicSet == null) {
+        topicSet = new Set()
+        this.topics.set(topic, topicSet)
+      }
+
       // subscribe peer to new topic
-      topicSet.add(from.toString())
-    } else {
-      // unsubscribe from existing topic
-      topicSet.delete(from.toString())
+      topicSet.add(fromStr)
+    } else if (topicSet?.has(fromStr) === true) {
+      // unsubscribe from existing topic and refund its cost
+      topicSet.delete(fromStr)
+      this.peerTopicBytes.set(fromStr, Math.max(0, (this.peerTopicBytes.get(fromStr) ?? 0) - cost))
+      if (topicSet.size === 0) {
+        this.topics.delete(topic)
+      }
     }
 
     // TODO: rust-libp2p has A LOT more logic here
+    return true
   }
 
   /**
@@ -1308,23 +1405,32 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     // string msgId => msgId
     const iwant = new Map<MsgIdStr, Uint8Array>()
 
-    ihave.forEach(({ topicID, messageIDs }) => {
+    // Cap the message ids we examine per call at GossipsubMaxIHaveLength
+    let processed = 0
+    // eslint-disable-next-line no-labels
+    out: for (const { topicID, messageIDs } of ihave) {
       if (topicID == null || (messageIDs == null) || !this.mesh.has(topicID)) {
-        return
+        continue
       }
 
       let idonthave = 0
 
-      messageIDs.forEach((msgId) => {
+      for (const msgId of messageIDs) {
+        if (processed >= constants.GossipsubMaxIHaveLength) {
+          // eslint-disable-next-line no-labels
+          break out
+        }
+        processed++
+
         const msgIdStr = this.msgIdToStrFn(msgId)
         if (!this.seenCache.has(msgIdStr)) {
           iwant.set(msgIdStr, msgId)
           idonthave++
         }
-      })
+      }
 
       this.metrics?.onIhaveRcv(topicID, messageIDs.length, idonthave)
-    })
+    }
 
     if (iwant.size === 0) {
       return []
@@ -1370,29 +1476,55 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
       return []
     }
 
+    // IWANT flood protection
+    const iwantCount = (this.iwantCounts.get(id) ?? 0) + 1
+    this.iwantCounts.set(id, iwantCount)
+    if (iwantCount > constants.GossipsubMaxIWantMessages) {
+      this.log('IWANT: peer %s has requested too many times within this heartbeat interval; ignoring', id)
+      return []
+    }
+
     const ihave = new Map<MsgIdStr, RPC.Message>()
     const iwantByTopic = new Map<TopicStr, number>()
     let iwantDonthave = 0
 
-    iwant.forEach(({ messageIDs }) => {
-      messageIDs?.forEach((msgId) => {
+    // Cap the message ids we examine per call at GossipsubMaxIHaveLength
+    let processed = 0
+    // eslint-disable-next-line no-labels
+    out: for (const { messageIDs } of iwant) {
+      if (messageIDs == null) {
+        continue
+      }
+      for (const msgId of messageIDs) {
+        if (processed >= constants.GossipsubMaxIHaveLength) {
+          // eslint-disable-next-line no-labels
+          break out
+        }
+        processed++
+
         const msgIdStr = this.msgIdToStrFn(msgId)
+
         const entry = this.mcache.getWithIWantCount(msgIdStr, id)
         if (entry == null) {
           iwantDonthave++
-          return
+          continue
+        }
+
+        if (this.idontwants.get(id)?.has(msgIdStr) === true) {
+          this.metrics?.onIdontwantSkippedSend(IDontWantSkipPath.iwant)
+          continue
         }
 
         iwantByTopic.set(entry.msg.topic, 1 + (iwantByTopic.get(entry.msg.topic) ?? 0))
 
         if (entry.count > constants.GossipsubGossipRetransmission) {
           this.log('IWANT: Peer %s has asked for message %s too many times: ignoring request', id, msgId)
-          return
+          continue
         }
 
         ihave.set(msgIdStr, entry.msg)
-      })
-    })
+      }
+    }
 
     this.metrics?.onIwantRcv(iwantByTopic, iwantDonthave)
 
@@ -1410,7 +1542,9 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
    * Handles Graft messages
    */
   private async handleGraft (id: PeerIdStr, graft: RPC.ControlGraft[]): Promise<RPC.ControlPrune[]> {
-    const prune: TopicStr[] = []
+    // a single RPC can hold many GRAFTs for the same topic, only respond with
+    // one PRUNE per topic
+    const prune = new Set<TopicStr>()
     const score = this.score.score(id)
     const now = Date.now()
     let doPX = this.opts.doPX
@@ -1441,8 +1575,8 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
       // we don't GRAFT to/from direct peers; complain loudly if this happens
       if (this.direct.has(id)) {
         this.log('GRAFT: ignoring request from direct peer %s', id)
-        // this is possibly a bug from a non-reciprical configuration; send a PRUNE
-        prune.push(topicID)
+        // this is possibly a bug from a non-reciprocal configuration; send a PRUNE
+        prune.add(topicID)
         // but don't px
         doPX = false
 
@@ -1461,14 +1595,14 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
         }
         // refresh the backoff
         this.addBackoff(id, topicID)
-        prune.push(topicID)
+        prune.add(topicID)
 
         // check the score
       } else if (score < 0) {
         // we don't GRAFT peers with negative score
         this.log('GRAFT: ignoring peer %s with negative score: score=%d, topic=%s', id, score, topicID)
         // we do send them PRUNE however, because it's a matter of protocol correctness
-        prune.push(topicID)
+        prune.add(topicID)
         // but we won't PX to them
         doPX = false
         // add/refresh backoff so that we don't reGRAFT too early even if the score decays
@@ -1478,27 +1612,27 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
         // from peers with outbound connections; this is a defensive check to restrict potential
         // mesh takeover attacks combined with love bombing
       } else if (peersInMesh.size >= this.opts.Dhi && !(this.outbound.get(id) ?? false)) {
-        prune.push(topicID)
+        prune.add(topicID)
         this.addBackoff(id, topicID)
 
         // valid graft
       } else {
         this.log('GRAFT: Add mesh link from %s in %s', id, topicID)
-        this.score.graft(id, topicID)
-        peersInMesh.add(id)
+        this.addToMesh(id, topicID, InclusionReason.Subscribed)
 
-        this.metrics?.onAddToMesh(topicID, InclusionReason.Subscribed, 1)
+        // only notify when the peer was actually added to the mesh - rejected
+        // GRAFTs do not change the mesh and listeners (e.g. peer tagging) can
+        // be expensive
+        this.safeDispatchEvent<MeshPeer>('gossipsub:graft', { detail: { peerId: id, topic: topicID, direction: 'inbound' } })
       }
-
-      this.safeDispatchEvent<MeshPeer>('gossipsub:graft', { detail: { peerId: id, topic: topicID, direction: 'inbound' } })
     })
 
-    if (prune.length === 0) {
+    if (prune.size === 0) {
       return []
     }
 
     const onUnsubscribe = false
-    return Promise.all(prune.map(async (topic) => this.makePrune(id, topic, doPX, onUnsubscribe)))
+    return Promise.all(Array.from(prune, async (topic) => this.makePrune(id, topic, doPX, onUnsubscribe)))
   }
 
   /**
@@ -1506,27 +1640,35 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
    */
   private async handlePrune (id: PeerIdStr, prune: RPC.ControlPrune[]): Promise<void> {
     const score = this.score.score(id)
+    // a single RPC can hold many PRUNEs for the same topic, only the first one
+    // is processed so the work done is bounded by the number of topics
+    const seenTopics = new Set<TopicStr>()
 
     for (const { topicID, backoff, peers } of prune) {
       if (topicID == null) {
         continue
       }
 
+      if (seenTopics.has(topicID)) {
+        continue
+      }
+      seenTopics.add(topicID)
+
       const peersInMesh = this.mesh.get(topicID)
       if (peersInMesh == null) {
-        return
+        continue
       }
 
       this.log('PRUNE: Remove mesh link to %s in %s', id, topicID)
       this.score.prune(id, topicID)
-      if (peersInMesh.has(id)) {
-        peersInMesh.delete(id)
+      const wasInMesh = peersInMesh.delete(id)
+      if (wasInMesh) {
         this.metrics?.onRemoveFromMesh(topicID, ChurnReason.Prune, 1)
       }
 
       // is there a backoff specified by the peer? if so obey it
       if (typeof backoff === 'number' && backoff > 0) {
-        this.doAddBackoff(id, topicID, backoff * 1000)
+        this.doAddBackoff(id, topicID, Math.min(backoff * 1000, constants.GossipsubMaxPruneBackoff))
       } else {
         this.addBackoff(id, topicID)
       }
@@ -1546,7 +1688,11 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
         }
       }
 
-      this.safeDispatchEvent<MeshPeer>('gossipsub:prune', { detail: { peerId: id, topic: topicID, direction: 'inbound' } })
+      // only notify when the peer was actually removed from the mesh -
+      // listeners (e.g. peer untagging) can be expensive
+      if (wasInMesh) {
+        this.safeDispatchEvent<MeshPeer>('gossipsub:prune', { detail: { peerId: id, topic: topicID, direction: 'inbound' } })
+      }
     }
   }
 
@@ -1822,7 +1968,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     toAdd.forEach((id) => {
       this.log('JOIN: Add mesh link to %s in %s', id, topic)
-      this.sendGraft(id, topic)
+      this.sendGraft(id, [topic])
 
       // rust-libp2p
       // - peer_score.graft()
@@ -1897,7 +2043,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     return tosend
   }
 
-  private selectPeersToPublish (topic: TopicStr): {
+  private selectPeersToPublish (topic: TopicStr, floodPublish?: boolean): {
     tosend: Set<PeerIdStr>
     tosendCount: ToSendGroupCount
   } {
@@ -1913,7 +2059,8 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     if (peersInTopic != null) {
       // flood-publish behavior
       // send to direct peers and _all_ peers meeting the publishThreshold
-      if (this.opts.floodPublish) {
+      // per-publish opt takes precedence over the global opt, while preserving a false value
+      if (floodPublish ?? this.opts.floodPublish) {
         peersInTopic.forEach((id) => {
           if (this.direct.has(id)) {
             tosend.add(id)
@@ -2025,6 +2172,13 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     // forward the message to peers
     tosend.forEach((id) => {
+      // skip peers that told us they already have the message
+      if (this.idontwants.get(id)?.has(msgIdStr) === true) {
+        tosend.delete(id)
+        this.metrics?.onIdontwantSkippedSend(IDontWantSkipPath.forward)
+        return
+      }
+
       // sendRpc may mutate RPC message on piggyback, create a new message for each peer
       this.sendRpc(id, createGossipRpc([rawMsg]))
     })
@@ -2066,7 +2220,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
       throw Error('PublishError.Duplicate')
     }
 
-    const { tosend, tosendCount } = this.selectPeersToPublish(topic)
+    const { tosend, tosendCount } = this.selectPeersToPublish(topic, opts?.floodPublish)
     const willSendToSelf = this.opts.emitSelf && this.subscriptions.has(topic)
 
     // Current publish opt takes precedence global opts, while preserving false value
@@ -2221,14 +2375,53 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
   /**
    * Sends a GRAFT message to a peer
    */
-  private sendGraft (id: PeerIdStr, topic: string): void {
-    const graft = [
-      {
-        topicID: topic
-      }
-    ]
+  private sendGraft (id: PeerIdStr, topics: string[]): void {
+    const graft = topics.map((topicID) => ({ topicID }))
     const out = createGossipRpc([], { graft })
     this.sendRpc(id, out)
+  }
+
+  /**
+   * Add a peer to a topic mesh, updating peer score, mesh membership and metrics.
+   * Sending the GRAFT is left to the caller: the heartbeat and graft-on-subscribe
+   * send one, which dispatches the outbound gossipsub:graft event via sendRpc,
+   * while the inbound GRAFT handler sends none and dispatches its own event.
+   */
+  private addToMesh (id: PeerIdStr, topic: TopicStr, reason: InclusionReason): void {
+    this.score.graft(id, topic)
+    this.mesh.get(topic)?.add(id)
+    this.metrics?.onAddToMesh(topic, reason, 1)
+  }
+
+  /**
+   * When a peer subscribes to a topic we are meshed on, graft it into the mesh
+   * immediately if there is room, instead of waiting for the next heartbeat.
+   * Without this, a message published before the mesh has formed is forwarded to
+   * nobody and silently dropped. Returns true if the peer was grafted, so the
+   * caller can send one batched GRAFT for every topic grafted from an RPC.
+   */
+  private graftOnSubscribe (id: PeerIdStr, topic: TopicStr): boolean {
+    const mesh = this.mesh.get(topic)
+
+    // only fill a mesh we belong to, and only while it is below the low-water mark
+    if (mesh == null || mesh.has(id) || mesh.size >= this.opts.Dlo) {
+      return false
+    }
+
+    // require an outbound stream on one of our protocols, the same check the
+    // heartbeat applies when selecting mesh peers
+    const peerStreams = this.streamsOutbound.get(id)
+    if (peerStreams == null || !this.protocols.includes(peerStreams.protocol)) {
+      return false
+    }
+
+    // do not graft direct peers, negatively scored peers or backed off peers
+    if (this.direct.has(id) || this.score.score(id) < 0 || (this.backoff.get(topic)?.has(id) ?? false)) {
+      return false
+    }
+
+    this.addToMesh(id, topic, InclusionReason.Subscribed)
+    return true
   }
 
   /**
@@ -2250,11 +2443,11 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     // don't send IDONTWANT to:
     // - the source
-    // - peers that don't support v1.2
+    // - peers whose negotiated protocol doesn't support IDONTWANT
     const tosend = new Set(ids)
     tosend.delete(source)
     for (const id of tosend) {
-      if (this.streamsOutbound.get(id)?.protocol !== constants.GossipsubIDv12) {
+      if (!constants.protocolSupportsFeature(this.streamsOutbound.get(id)?.protocol, constants.GossipsubFeature.IDontWant)) {
         tosend.delete(id)
       }
     }
@@ -2438,7 +2631,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
       let peerMessageIDs = messageIDs
       if (messageIDs.length > constants.GossipsubMaxIHaveLength) {
         // shuffle and slice message IDs per peer so that we emit a different set for each peer
-        // we have enough reduncancy in the system that this will significantly increase the message
+        // we have enough redundancy in the system that this will significantly increase the message
         // coverage when we do truncate
         peerMessageIDs = shuffle(peerMessageIDs.slice()).slice(0, constants.GossipsubMaxIHaveLength)
       }
@@ -2485,7 +2678,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     onUnsubscribe: boolean
   ): Promise<RPC.ControlPrune> {
     this.score.prune(id, topic)
-    if (this.streamsOutbound.get(id)?.protocol === constants.GossipsubIDv10) {
+    if (!constants.protocolSupportsFeature(this.streamsOutbound.get(id)?.protocol, constants.GossipsubFeature.Backoff)) {
       // Gossipsub v1.0 -- no backoff, the peer won't be able to parse it anyway
       return {
         topicID: topic,
@@ -2558,7 +2751,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
           // Clear previous timeout before overwriting `status.heartbeatTimeout`, it should be completed tho.
           clearTimeout(this.status.heartbeatTimeout)
 
-          // NodeJS setInterval function is innexact, calls drift by a few miliseconds on each call.
+          // NodeJS setInterval function is inexact, calls drift by a few milliseconds on each call.
           // To run the heartbeat precisely setTimeout() must be used recomputing the delay on every loop.
           let msToNextHeartbeat =
             this.opts.heartbeatInterval - ((Date.now() - this.status.hearbeatStartMs) % this.opts.heartbeatInterval)
@@ -2582,7 +2775,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     this.heartbeatTicks++
 
-    // cache scores throught the heartbeat
+    // cache scores through the heartbeat
     const scores = new Map<string, number>()
     const getScore = (id: string): number => {
       let s = scores.get(id)
@@ -2607,6 +2800,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     this.peerhave.clear()
     this.metrics?.cacheSize.set({ cache: 'iasked' }, this.iasked.size)
     this.iasked.clear()
+    this.iwantCounts.clear()
 
     // apply IWANT request penalties
     this.applyIwantPenalties()
@@ -2639,7 +2833,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
      * Instead of calling getRandomGossipPeers multiple times to:
      * + get more mesh peers
      * + more outbound peers
-     * + oppportunistic grafting
+     * + opportunistic grafting
      * + emitGossip
      *
      * We want to loop through the topic peers only a single time and prepare gossip peers for all topics to improve the performance
@@ -2696,13 +2890,9 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
       const graftPeer = (id: PeerIdStr, reason: InclusionReason): void => {
         this.log('HEARTBEAT: Add mesh link to %s in %s', id, topic)
-        // update peer score
-        this.score.graft(id, topic)
-        // add peer to mesh
-        peers.add(id)
+        this.addToMesh(id, topic, reason)
         // when we add a new mesh peer, we don't want to gossip messages to it
         peersToGossip.delete(id)
-        this.metrics?.onAddToMesh(topic, reason, 1)
         // add to tograft
         const topics = tograft.get(id)
         if (topics == null) {
@@ -2842,8 +3032,8 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     // expire fanout for topics we haven't published to in a while
     const now = Date.now()
-    this.fanoutLastpub.forEach((lastpb, topic) => {
-      if (lastpb + fanoutTTL < now) {
+    this.fanoutLastpub.forEach((lastPub, topic) => {
+      if (lastPub + fanoutTTL < now) {
         this.fanout.delete(topic)
         this.fanoutLastpub.delete(topic)
       }

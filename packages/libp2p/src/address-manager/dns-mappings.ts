@@ -1,6 +1,6 @@
 import { getNetConfig, isNetworkAddress, isPrivateIp, trackedMap } from '@libp2p/utils'
 import { CODE_SNI, CODE_TLS, multiaddr } from '@multiformats/multiaddr'
-import type { AddressManagerComponents, AddressManagerInit } from './index.js'
+import type { AddressManagerComponents, AddressManagerInit } from './index.ts'
 import type { Logger } from '@libp2p/interface'
 import type { NodeAddress } from '@libp2p/interface-internal'
 import type { Multiaddr } from '@multiformats/multiaddr'
@@ -31,6 +31,10 @@ export class DNSMappings {
   }
 
   has (ma: Multiaddr): boolean {
+    if (!isNetworkAddress(ma)) {
+      return false
+    }
+
     const config = getNetConfig(ma)
     let host = config.host
 
@@ -64,6 +68,10 @@ export class DNSMappings {
   }
 
   remove (ma: Multiaddr): boolean {
+    if (!isNetworkAddress(ma)) {
+      return false
+    }
+
     const config = getNetConfig(ma)
 
     if (config.type !== 'ip4' && config.type !== 'ip6') {
@@ -140,6 +148,10 @@ export class DNSMappings {
   }
 
   confirm (ma: Multiaddr, ttl: number): boolean {
+    if (!isNetworkAddress(ma)) {
+      return false
+    }
+
     const config = getNetConfig(ma)
     let host = config.host
 
@@ -163,6 +175,10 @@ export class DNSMappings {
   }
 
   unconfirm (ma: Multiaddr, ttl: number): boolean {
+    if (!isNetworkAddress(ma)) {
+      return false
+    }
+
     const config = getNetConfig(ma)
 
     if (config.type !== 'ip4' && config.type !== 'ip6') {

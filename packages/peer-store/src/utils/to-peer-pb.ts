@@ -1,15 +1,17 @@
 /* eslint-disable complexity */
 import { publicKeyToProtobuf } from '@libp2p/crypto/keys'
 import { InvalidParametersError } from '@libp2p/interface'
-import { equals as uint8ArrayEquals } from 'uint8arrays/equals'
-import { dedupeFilterAndSortAddresses } from './dedupe-addresses.js'
-import type { AddressFilter } from '../index.js'
-import type { Tag, Peer as PeerPB } from '../pb/peer.js'
-import type { ExistingPeer } from '../store.js'
-import type { PeerId, Address, PeerData, TagOptions, AbortOptions } from '@libp2p/interface'
+import { toString as uint8ArrayToString } from 'uint8arrays/to-string'
+import { dedupeFilterAndSortAddresses } from './dedupe-addresses.ts'
+import type { AddressFilter } from '../index.ts'
+import type { Tag, Peer as PeerPB } from '../pb/peer.ts'
+import type { ExistingPeer } from '../store.ts'
+import type { PeerId, Address, PeerData, TagOptions, AbortOptions, Logger } from '@libp2p/interface'
 
 export interface ToPBPeerOptions extends AbortOptions {
   addressFilter?: AddressFilter
+  maxAddresses?: number
+  log?: Logger
   existingPeer?: ExistingPeer
 }
 
@@ -18,8 +20,8 @@ export async function toPeerPB (peerId: PeerId, data: Partial<PeerData>, strateg
     throw new InvalidParametersError('Invalid PeerData')
   }
 
-  if (data.publicKey != null && peerId.publicKey != null && !data.publicKey.equals(peerId.publicKey)) {
-    throw new InvalidParametersError('publicKey bytes do not match peer id publicKey bytes')
+  if (data.publicKey != null && !peerId.equals(data.publicKey.toMultihash().bytes)) {
+    throw new InvalidParametersError('publicKey does not match peer id')
   }
 
   const existingPeer = options.existingPeer?.peer
@@ -30,7 +32,7 @@ export async function toPeerPB (peerId: PeerId, data: Partial<PeerData>, strateg
 
   let addresses: Address[] = existingPeer?.addresses ?? []
   let protocols = new Set<string>(existingPeer?.protocols ?? [])
-  let metadata: Map<string, Uint8Array> = existingPeer?.metadata ?? new Map()
+  let metadata: Map<string, Uint8Array> = new Map(existingPeer?.metadata)
   let tags: Map<string, Tag> = existingPeer?.tags ?? new Map()
   let peerRecordEnvelope: Uint8Array | undefined = existingPeer?.peerRecordEnvelope
 
@@ -161,8 +163,21 @@ export async function toPeerPB (peerId: PeerId, data: Partial<PeerData>, strateg
   }
 
   // add observed addresses to multiaddrs
+  const observed = new Map<string, number>()
+
+  for (const existingAddr of options.existingPeer?.peerPB.addresses ?? []) {
+    const key = uint8ArrayToString(existingAddr.multiaddr, 'base64')
+
+    // keep the first value for each address
+    if (existingAddr.observed != null && !observed.has(key)) {
+      observed.set(key, existingAddr.observed)
+    }
+  }
+
+  const now = Date.now()
+
   output.addresses.forEach(addr => {
-    addr.observed = options.existingPeer?.peerPB.addresses?.find(addr => uint8ArrayEquals(addr.multiaddr, addr.multiaddr))?.observed ?? Date.now()
+    addr.observed = observed.get(uint8ArrayToString(addr.multiaddr, 'base64')) ?? now
   })
 
   // Ed25519 and secp256k1 have their public key embedded in them so no need to duplicate it

@@ -1,3 +1,4 @@
+import 'reflect-metadata'
 import { generateKeyPair, privateKeyToCryptoKeyPair } from '@libp2p/crypto/keys'
 import { InvalidParametersError, NotFoundError, NotStartedError } from '@libp2p/interface'
 import { WebRTCDirect } from '@multiformats/multiaddr-matcher'
@@ -8,11 +9,12 @@ import { base64url } from 'multiformats/bases/base64'
 import { sha256 } from 'multiformats/hashes/sha2'
 import { equals as uint8ArrayEquals } from 'uint8arrays/equals'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
-import { DEFAULT_CERTIFICATE_DATASTORE_KEY, DEFAULT_CERTIFICATE_LIFESPAN, DEFAULT_CERTIFICATE_PRIVATE_KEY_NAME, DEFAULT_CERTIFICATE_RENEWAL_THRESHOLD } from '../constants.js'
-import { WebRTCDirectListener } from './listener.js'
-import { WebRTCDirectTransport as WebRTCDirectBrowserTransport } from './transport.browser.js'
-import { formatAsPem } from './utils/pem.js'
-import type { TransportCertificate } from '../index.js'
+import { withArrayBuffer } from 'uint8arrays/with-array-buffer'
+import { DEFAULT_CERTIFICATE_DATASTORE_KEY, DEFAULT_CERTIFICATE_LIFESPAN, DEFAULT_CERTIFICATE_PRIVATE_KEY_NAME, DEFAULT_CERTIFICATE_RENEWAL_THRESHOLD } from '../constants.ts'
+import { WebRTCDirectListener } from './listener.ts'
+import { WebRTCDirectTransport as WebRTCDirectBrowserTransport } from './transport.browser.ts'
+import { formatAsPem } from './utils/pem.ts'
+import type { TransportCertificate } from '../index.ts'
 import type { WebRTCTransportDirectInit as WebRTCTransportDirectBrowserInit, WebRTCMetrics, WebRTCDirectTransportComponents } from './transport.browser.ts'
 import type { CreateListenerOptions, Transport, Listener, PrivateKey, Startable } from '@libp2p/interface'
 import type { Keychain } from '@libp2p/keychain'
@@ -74,6 +76,10 @@ interface CertInit {
   certificateLifespan?: number
   certificateRenewalThreshold?: number
 }
+
+// re-read the clock this often while waiting to renew, so time lost to a
+// suspend delays renewal by at most this much
+const RECHECK_INTERVAL = 60 * 60 * 1000
 
 export class WebRTCDirectTransport extends WebRTCDirectBrowserTransport implements Transport, Startable {
   private certificate?: TransportCertificate
@@ -212,16 +218,11 @@ export class WebRTCDirectTransport extends WebRTCDirectBrowserTransport implemen
       cert = await this.createCertificate(dsKey, keyPair)
     }
 
-    // set timeout to renew certificate
-    let renewTime = (cert.notAfter.getTime() - (this.certInit.certificateRenewalThreshold ?? DEFAULT_CERTIFICATE_RENEWAL_THRESHOLD)) - Date.now()
+    const renewAt = cert.notAfter.getTime() - (this.certInit.certificateRenewalThreshold ?? DEFAULT_CERTIFICATE_RENEWAL_THRESHOLD)
 
-    if (renewTime < 0) {
-      renewTime = 100
-    }
+    this.log('will renew TLS certificate after %d ms', Math.max(renewAt - Date.now(), 100))
 
-    this.log('will renew TLS certificate after %d ms', renewTime)
-
-    this.renewCertificateTask = setTimeout(() => {
+    const renew = (): void => {
       this.log('renewing TLS certificate')
       this.getCertificate(true)
         .then(cert => {
@@ -233,7 +234,19 @@ export class WebRTCDirectTransport extends WebRTCDirectBrowserTransport implemen
         .catch(err => {
           this.log.error('could not renew certificate - %e', err)
         })
-    }, renewTime)
+    }
+
+    const schedule = (): void => {
+      const ms = renewAt - Date.now()
+
+      if (ms > RECHECK_INTERVAL) {
+        this.renewCertificateTask = setTimeout(schedule, RECHECK_INTERVAL)
+      } else {
+        this.renewCertificateTask = setTimeout(renew, Math.max(ms, 100))
+      }
+    }
+
+    schedule()
 
     return {
       pem: cert.toString('pem'),
@@ -243,7 +256,7 @@ export class WebRTCDirectTransport extends WebRTCDirectBrowserTransport implemen
 
   async loadCertificate (dsKey: Key, keyPair: CryptoKeyPair): Promise<X509Certificate> {
     const buf = await this.components.datastore.get(dsKey)
-    const cert = new X509Certificate(buf)
+    const cert = new X509Certificate(withArrayBuffer(buf))
 
     // check expiry date
     const expiryTime = cert.notAfter.getTime() - (this.certInit.certificateRenewalThreshold ?? DEFAULT_CERTIFICATE_RENEWAL_THRESHOLD)

@@ -1,11 +1,24 @@
 /**
  * @packageDocumentation
  *
- * A [libp2p transport](https://docs.libp2p.io/concepts/transports/overview/) based on [WebRTC data channels](https://webrtc.org/).
+ * A [libp2p transport](https://libp2p.io/docs/transports-overview/) based on [WebRTC data channels](https://webrtc.org/).
  *
- * [WebRTC](https://www.w3.org/TR/webrtc/) is a specification that allows real-time communication between nodes - it's commonly used in browser video conferencing applications but it also provides a reliable data transport mechanism called [data channels](https://www.w3.org/TR/webrtc/#peer-to-peer-data-api) which libp2p uses to facilitate [protocol streams](https://docs.libp2p.io/concepts/multiplex/overview/) between peers.
+ * [WebRTC](https://www.w3.org/TR/webrtc/) is a specification that allows real-time communication between nodes - it's commonly used in browser video conferencing applications but it also provides a reliable data transport mechanism called [data channels](https://www.w3.org/TR/webrtc/#peer-to-peer-data-api) which libp2p uses to facilitate [protocol streams](https://libp2p.io/docs/multiplexing-overview/) between peers.
  *
  * There are two transports exposed by this module, [webRTC](https://github.com/libp2p/specs/blob/master/webrtc/webrtc.md) and [webRTCDirect](https://github.com/libp2p/specs/blob/master/webrtc/webrtc-direct.md).
+ *
+ * ## React Native installation
+ *
+ * React Native applications must install the optional `react-native-webrtc`
+ * peer dependency explicitly:
+ *
+ * ```sh
+ * npm install @libp2p/webrtc react-native-webrtc@^124.0.6
+ * ```
+ *
+ * Follow the [react-native-webrtc installation instructions](https://github.com/react-native-webrtc/react-native-webrtc#getting-started)
+ * to configure the native module. Node.js and browser applications do not
+ * need this dependency.
  *
  * ## WebRTC vs WebRTC Direct
  *
@@ -13,9 +26,9 @@
  *
  * A third party is usually necessary to carry out this handshake, forwarding messages between the two peers until they can make a direct connection between themselves.
  *
- * The WebRTC transport uses libp2p [Circuit Relay](https://docs.libp2p.io/concepts/nat/circuit-relay/)s to forward SDP messages. Once a direct connection is formed the relay plays no further part in the exchange.
+ * The WebRTC transport uses libp2p [Circuit Relay](https://libp2p.io/docs/circuit-relay/)s to forward SDP messages. Once a direct connection is formed the relay plays no further part in the exchange.
  *
- * WebRTC Direct uses a technique known as [SDP munging](https://webrtchacks.com/not-a-guide-to-sdp-munging/) to skip the handshake step, instead encoding enough information in the connection request that the responder can derive what would have been in the handshake messages and so requires no third parties to establish a connection.
+ * WebRTC Direct skips the handshake step, instead encoding enough information in the connection request that the responder can derive what would have been in the handshake messages and so requires no third parties to establish a connection. Version 1 of the protocol does this with a technique known as [SDP munging](https://webrtchacks.com/not-a-guide-to-sdp-munging/); version 2 avoids munging, which browsers are removing support for. See WebRTC Direct versions below.
  *
  * A WebRTC Direct multiaddr also includes a certhash of the target peer - this is used to allow opening a connection to the remote, which would otherwise be denied due to use of a self-signed certificate.
  *
@@ -26,8 +39,8 @@
  * WebRTC requires use of a relay to connect two nodes. The listener first discovers a relay server and makes a reservation, then the dialer can connect via the relayed address.
  *
  * ```TypeScript
- * import { noise } from '@chainsafe/libp2p-noise'
- * import { yamux } from '@chainsafe/libp2p-yamux'
+ * import { noise } from '@libp2p/noise'
+ * import { yamux } from '@libp2p/yamux'
  * import { echo } from '@libp2p/echo'
  * import { circuitRelayTransport, circuitRelayServer } from '@libp2p/circuit-relay-v2'
  * import { identify } from '@libp2p/identify'
@@ -197,6 +210,27 @@
  * })
  * ```
  *
+ * ## WebRTC Direct versions
+ *
+ * There are two versions of the WebRTC Direct connection flow. Both use the
+ * same `/webrtc-direct` multiaddr and certificate hash; they differ in how the
+ * client's ICE credentials reach the server.
+ *
+ * Version 1 munges the client's SDP offer so that the server can predict the
+ * client's ICE credentials. Browsers are removing the ability to do this, so
+ * v1 will stop working for browser clients.
+ *
+ * Version 2 leaves the local SDP offer untouched and instead carries the
+ * client's ICE password in the ICE username fragment of the synthetic server
+ * answer, where the server reads it back from the incoming STUN request.
+ *
+ * No configuration is needed for either version. Listeners accept both on the
+ * same port and select the version from the incoming username fragment prefix.
+ * The first dial tries v1 and, if the runtime does not apply the munged ICE
+ * credentials, continues as v2; later dials then start at v2. The
+ * `dialerVersion` option skips this and forces one version, for example `2`
+ * for a server known to support it (go-libp2p does from v0.49.0).
+ *
  * ## WebRTC Direct certificate hashes
  *
  * WebRTC Direct listeners publish the hash of their TLS certificate as part of
@@ -252,10 +286,10 @@
  * ```
  */
 
-import { WebRTCTransport } from './private-to-private/transport.js'
-import { WebRTCDirectTransport } from './private-to-public/transport.js'
-import type { WebRTCTransportComponents, WebRTCTransportInit } from './private-to-private/transport.js'
-import type { WebRTCTransportDirectInit, WebRTCDirectTransportComponents } from './private-to-public/transport.js'
+import { WebRTCTransport } from './private-to-private/transport.ts'
+import { WebRTCDirectTransport } from './private-to-public/transport.ts'
+import type { WebRTCTransportComponents, WebRTCTransportInit } from './private-to-private/transport.ts'
+import type { WebRTCTransportDirectInit, WebRTCDirectTransportComponents } from './private-to-public/transport.ts'
 import type { Transport } from '@libp2p/interface'
 
 export interface DataChannelOptions {
@@ -267,47 +301,12 @@ export interface DataChannelOptions {
   maxMessageSize?: number
 
   /**
-   * If the channel's `bufferedAmount` grows over this amount in bytes, wait
-   * for it to drain before sending more data
+   * When the channel's `bufferedAmount` reaches this many bytes, pause sending
+   * until it has fully drained
    *
-   * @default 16_777_216
+   * @default 2_097_152
    */
   maxBufferedAmount?: number
-
-  /**
-   * When `bufferedAmount` is above `maxBufferedAmount`, we pause sending until
-   * the `bufferedAmountLow` event fires - this controls how long we wait for
-   * that event in ms
-   *
-   * @default 30_000
-   */
-  bufferedAmountLowEventTimeout?: number
-
-  /**
-   * When closing a stream, we wait for `bufferedAmount` to become 0 before
-   * closing the underlying RTCDataChannel - this controls how long we wait
-   * in ms
-   *
-   * @default 30_000
-   */
-  drainTimeout?: number
-
-  /**
-   * When closing a stream we first send a FIN flag to the remote and wait
-   * for a FIN_ACK reply before closing the underlying RTCDataChannel - this
-   * controls how long we wait for the acknowledgement in ms
-   *
-   * @default 5_000
-   */
-  closeTimeout?: number
-
-  /**
-   * When sending the first data message, if the channel is not in the "open"
-   * state, wait this long for the "open" event to fire.
-   *
-   * @default 5_000
-   */
-  openTimeout?: number
 
   /**
    * Due to bugs in WebRTC implementations it's necessary for the remote end of

@@ -1,6 +1,6 @@
-import { RejectReason } from './types.js'
-import type { Metrics } from './metrics.js'
-import type { MsgIdStr, MsgIdToStrFn, PeerIdStr } from './types.js'
+import { RejectReason } from './types.ts'
+import type { Metrics } from './metrics.ts'
+import type { MsgIdStr, MsgIdToStrFn, PeerIdStr } from './types.ts'
 
 /**
  * IWantTracer is an internal tracer that tracks IWANT requests in order to penalize
@@ -131,7 +131,7 @@ export class IWantTracer {
     this.trackMessage(msgIdStr)
 
     // A message got rejected, so we can stop tracking promises and let the score penalty apply.
-    // With the expection of obvious invalid messages
+    // With the exception of obvious invalid messages
     switch (reason) {
       case RejectReason.Error:
         return

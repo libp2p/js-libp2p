@@ -4,7 +4,7 @@ import { TypedEventEmitter, setMaxListeners } from 'main-event'
 import { toString as uint8ArrayToString } from 'uint8arrays/to-string'
 import {
   RELAY_V2_HOP_CODEC
-} from '../constants.js'
+} from '../constants.ts'
 import type { RelayDiscoveryComponents, RelayDiscoveryEvents, RelayDiscoveryInit } from '../index.ts'
 import type { Logger, Peer, PeerId, PeerInfo, Startable, TopologyFilter } from '@libp2p/interface'
 
@@ -152,7 +152,9 @@ export class RelayDiscovery extends TypedEventEmitter<RelayDiscoveryEvents> impl
             continue
           }
 
-          if (!(await this.components.connectionManager.isDialable(peer.multiaddrs))) {
+          if (!(await this.components.connectionManager.isDialable(peer.multiaddrs, {
+            signal: this.discoveryController.signal
+          }))) {
             this.log.trace('random peer %p was not dialable', peer.id, peer.multiaddrs.map(ma => ma.toString()))
 
             // skip peers we can't dial
@@ -233,7 +235,9 @@ export class RelayDiscovery extends TypedEventEmitter<RelayDiscoveryEvents> impl
       return
     }
 
-    if (!(await this.components.connectionManager.isDialable(multiaddrs))) {
+    if (!(await this.components.connectionManager.isDialable(multiaddrs, {
+      signal: this.discoveryController.signal
+    }))) {
       this.log.trace('random peer %p was not dialable', peerId)
 
       // skip peers we can't dial

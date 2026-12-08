@@ -3,8 +3,10 @@ import { defaultLogger } from '@libp2p/logger'
 import { echoStream } from '@libp2p/utils'
 import { expect } from 'aegir/chai'
 import delay from 'delay'
+import pWaitFor from 'p-wait-for'
+import Sinon from 'sinon'
 import { stubInterface } from 'sinon-ts'
-import { ConnectionMonitor } from '../../src/connection-monitor.js'
+import { ConnectionMonitor } from '../../src/connection-monitor.ts'
 import type { ComponentLogger, Stream, Connection } from '@libp2p/interface'
 import type { ConnectionManager } from '@libp2p/interface-internal'
 import type { StubbedInstance } from 'sinon-ts'
@@ -42,7 +44,7 @@ describe('connection monitor', () => {
 
     components.connectionManager.getConnections.returns([connection])
 
-    await delay(100)
+    await pWaitFor(() => typeof connection.rtt === 'number')
 
     expect(connection.rtt).to.be.gte(0)
   })
@@ -61,9 +63,29 @@ describe('connection monitor', () => {
 
     components.connectionManager.getConnections.returns([connection])
 
-    await delay(100)
+    await pWaitFor(() => typeof connection.rtt === 'number')
 
     expect(connection.rtt).to.be.gte(0)
+  })
+
+  it('should clean up timeout signal listeners after each heartbeat', async () => {
+    monitor = new ConnectionMonitor(components, {
+      pingInterval: 10
+    })
+
+    await start(monitor)
+
+    const cleanUpSpy = Sinon.spy((monitor as any).timeout, 'cleanUp')
+
+    const connection = stubInterface<Connection>()
+    const stream = await echoStream()
+    connection.newStream.withArgs('/ipfs/ping/1.0.0').resolves(stream)
+
+    components.connectionManager.getConnections.returns([connection])
+
+    await pWaitFor(() => cleanUpSpy.callCount >= 1)
+
+    expect(cleanUpSpy.callCount).to.be.gte(1)
   })
 
   it('should monitor the liveness of a connection that does not support ping', async () => {
@@ -81,7 +103,7 @@ describe('connection monitor', () => {
 
     components.connectionManager.getConnections.returns([connection])
 
-    await delay(100)
+    await pWaitFor(() => typeof connection.rtt === 'number')
 
     expect(connection.rtt).to.be.gte(0)
   })
@@ -127,6 +149,25 @@ describe('connection monitor', () => {
     await delay(500)
 
     expect(connection.abort).to.have.property('called', true)
+  })
+
+  it('should abort the probe stream when the ping exchange fails', async () => {
+    monitor = new ConnectionMonitor(components, {
+      pingInterval: 10
+    })
+
+    const stream = stubInterface<Stream>()
+    stream.send.throws(new Error('write failed'))
+
+    const connection = stubInterface<Connection>()
+    connection.newStream.withArgs('/ipfs/ping/1.0.0').resolves(stream)
+    components.connectionManager.getConnections.returns([connection])
+
+    await start(monitor)
+
+    await pWaitFor(() => stream.abort.called)
+
+    expect(stream.abort.firstCall.args[0]).to.have.property('message', 'write failed')
   })
 
   it('should not abort a connection that fails when abortConnectionOnPingFailure is false', async () => {

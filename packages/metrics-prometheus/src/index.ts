@@ -70,14 +70,14 @@ import { statfs } from 'node:fs/promises'
 import { totalmem } from 'node:os'
 import { serviceCapabilities } from '@libp2p/interface'
 import { collectDefaultMetrics, register } from 'prom-client'
-import { PrometheusCounterGroup } from './counter-group.js'
-import { PrometheusCounter } from './counter.js'
-import { PrometheusHistogramGroup } from './histogram-group.js'
-import { PrometheusHistogram } from './histogram.js'
-import { PrometheusMetricGroup } from './metric-group.js'
-import { PrometheusMetric } from './metric.js'
-import { PrometheusSummaryGroup } from './summary-group.js'
-import { PrometheusSummary } from './summary.js'
+import { PrometheusCounterGroup } from './counter-group.ts'
+import { PrometheusCounter } from './counter.ts'
+import { PrometheusHistogramGroup } from './histogram-group.ts'
+import { PrometheusHistogram } from './histogram.ts'
+import { PrometheusMetricGroup } from './metric-group.ts'
+import { PrometheusMetric } from './metric.ts'
+import { PrometheusSummaryGroup } from './summary-group.ts'
+import { PrometheusSummary } from './summary.ts'
 import type { ComponentLogger, Logger, MultiaddrConnection, Stream, CalculatedMetricOptions, Counter, CounterGroup, Metric, MetricGroup, MetricOptions, Metrics, CalculatedHistogramOptions, CalculatedSummaryOptions, HistogramOptions, Histogram, HistogramGroup, SummaryOptions, Summary, SummaryGroup, MessageStream } from '@libp2p/interface'
 import type { DefaultMetricsCollectorConfiguration, Registry, RegistryContentType } from 'prom-client'
 
@@ -236,9 +236,23 @@ class PrometheusMetrics implements Metrics {
    * in and out
    */
   _track (stream: MessageStream, name: string): void {
-    stream.addEventListener('message', (evt) => {
-      this._incrementValue(`${name} received`, evt.data.byteLength)
-    })
+    // Do not attach a `message` listener here.
+    //
+    // AbstractMessageStream dispatches buffered inbound data only when there is
+    // at least one `message` listener. Adding a metrics listener too early can
+    // cause the read buffer to be consumed before protocol handlers attach their
+    // own readers (e.g. identify), leading to lost first frames.
+    //
+    // Instead, wrap dispatchEvent to observe already-dispatched message events
+    // without increasing listenerCount('message').
+    const dispatchEvent = stream.dispatchEvent.bind(stream)
+    stream.dispatchEvent = (evt: Event): boolean => {
+      if (evt.type === 'message') {
+        this._incrementValue(`${name} received`, (evt as MessageEvent<{ byteLength: number }>).data.byteLength)
+      }
+
+      return dispatchEvent(evt)
+    }
 
     const send = stream.send.bind(stream)
     stream.send = (buf) => {

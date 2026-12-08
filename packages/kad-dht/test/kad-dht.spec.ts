@@ -2,6 +2,7 @@
 /* eslint max-nested-callbacks: ["error", 8] */
 
 import { Libp2pRecord } from '@libp2p/record'
+import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
 import all from 'it-all'
 import drain from 'it-drain'
@@ -10,14 +11,15 @@ import last from 'it-last'
 import sinon from 'sinon'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
 import { toString as uint8ArrayToString } from 'uint8arrays/to-string'
-import { MessageType } from '../src/index.js'
-import { peerResponseEvent } from '../src/query/events.js'
-import * as kadUtils from '../src/utils.js'
-import { createPeerIdsWithPrivateKey } from './utils/create-peer-id.js'
-import { sortDHTs } from './utils/sort-closest-peers.js'
-import { TestDHT } from './utils/test-dht.js'
-import type { PeerAndKey } from './utils/create-peer-id.js'
-import type { FinalPeerEvent, QueryEvent, ValueEvent } from '../src/index.js'
+import { MessageType } from '../src/index.ts'
+import { peerResponseEvent } from '../src/query/events.ts'
+import * as kadUtils from '../src/utils.ts'
+import { createPeerIdsWithPrivateKey } from './utils/create-peer-id.ts'
+import { sortDHTs } from './utils/sort-closest-peers.ts'
+import { TestDHT } from './utils/test-dht.ts'
+import type { PeerAndKey } from './utils/create-peer-id.ts'
+import type { FinalPeerEvent, QueryEvent, ValueEvent } from '../src/index.ts'
+import type { AbortOptions, PeerId } from '@libp2p/interface'
 
 async function findEvent (events: AsyncIterable<QueryEvent>, name: 'FINAL_PEER'): Promise<FinalPeerEvent>
 async function findEvent (events: AsyncIterable<QueryEvent>, name: 'VALUE'): Promise<ValueEvent>
@@ -112,6 +114,73 @@ describe('KadDHT', () => {
 
       await dht.dht.stop()
     })
+
+    it('should enqueue peer connect routing updates via routing table', async () => {
+      const dht = await testDHT.spawn(undefined, false)
+
+      const queueRoutingTableUpdateSpy = sinon.spy((dht.dht as any).routingTable, 'queueRoutingTableUpdate')
+
+      await dht.dht.onPeerConnect({
+        id: peerIds[0].peerId,
+        multiaddrs: [multiaddr('/ip4/127.0.0.1/tcp/1234')]
+      })
+
+      expect(queueRoutingTableUpdateSpy).to.have.property('calledOnce', true)
+      expect(queueRoutingTableUpdateSpy.firstCall.args[0].toString()).to.equal(peerIds[0].peerId.toString())
+    })
+
+    it('should not count queue wait time towards onPeerConnectTimeout', async function () {
+      this.timeout(5_000)
+
+      const dht = await testDHT.spawn({
+        onPeerConnectTimeout: 10,
+        routingTableUpdateQueueConcurrency: 1
+      }, false)
+
+      const routingTable = (dht.dht as any).routingTable
+      const originalAdd = routingTable.add.bind(routingTable)
+
+      let releaseFirstAdd: () => void = () => {}
+      let firstAddStarted: () => void = () => {}
+      const firstAddStartedPromise = new Promise<void>((resolve) => {
+        firstAddStarted = resolve
+      })
+
+      const addStub = sinon.stub(routingTable, 'add').callsFake(async (...args: unknown[]) => {
+        const [peerId, options] = args as [PeerId, AbortOptions | undefined]
+
+        if (peerId.equals(peerIds[0].peerId)) {
+          firstAddStarted()
+          await new Promise<void>((resolve) => {
+            releaseFirstAdd = resolve
+          })
+        }
+
+        return originalAdd(peerId, options)
+      })
+
+      try {
+        await dht.dht.onPeerConnect({
+          id: peerIds[0].peerId,
+          multiaddrs: [multiaddr('/ip4/127.0.0.1/tcp/1234')]
+        })
+
+        await firstAddStartedPromise
+
+        await dht.dht.onPeerConnect({
+          id: peerIds[1].peerId,
+          multiaddrs: [multiaddr('/ip4/127.0.0.1/tcp/1235')]
+        })
+
+        await new Promise(resolve => setTimeout(resolve, 25))
+        releaseFirstAdd()
+
+        await routingTable.routingTableUpdateQueue.onIdle()
+        expect(await dht.dht.routingTable.find(peerIds[1].peerId)).to.equal(peerIds[1].peerId)
+      } finally {
+        addStub.restore()
+      }
+    })
   })
 
   describe('content fetching', () => {
@@ -128,6 +197,83 @@ describe('KadDHT', () => {
 
       const res = await last(dht.dht.get(key))
       expect(res).to.have.property('value').that.equalBytes(value)
+    })
+
+    it('put - stores and sends a valid record', async function () {
+      this.timeout(10 * 1000)
+
+      const key = uint8ArrayFromString('/v/hello')
+      const value = uint8ArrayFromString('world')
+
+      const [dhtA, dhtB] = await Promise.all([
+        testDHT.spawn(),
+        testDHT.spawn()
+      ])
+
+      await testDHT.connect(dhtA, dhtB)
+
+      const sendRequestSpy = sinon.spy(dhtA.dht.network, 'sendRequest')
+
+      await drain(dhtA.dht.put(key, value))
+
+      expect(await dhtA.components.datastore.has(kadUtils.bufferToRecordKey('/dht/record', key))).to.be.true()
+      expect(sendRequestSpy.getCalls().some(call => call.args[0].equals(dhtB.components.peerId) && call.args[1].type === MessageType.PUT_VALUE))
+        .to.be.true('did not send PUT_VALUE to dhtB')
+    })
+
+    it('put - rejects a record with no validator before storing or sending it', async function () {
+      this.timeout(10 * 1000)
+
+      const key = uint8ArrayFromString('/unknown/hello')
+      const value = uint8ArrayFromString('world')
+
+      const [dhtA, dhtB] = await Promise.all([
+        testDHT.spawn(),
+        testDHT.spawn()
+      ])
+
+      await testDHT.connect(dhtA, dhtB)
+
+      const getClosestPeersSpy = sinon.spy(dhtA.dht.peerRouting, 'getClosestPeers')
+      const sendRequestSpy = sinon.spy(dhtA.dht.network, 'sendRequest')
+
+      await expect(drain(dhtA.dht.put(key, value))).to.eventually.be.rejected
+        .with.property('name', 'InvalidParametersError')
+
+      expect(await dhtA.components.datastore.has(kadUtils.bufferToRecordKey('/dht/record', key))).to.be.false()
+      expect(getClosestPeersSpy).to.have.property('called', false)
+      expect(sendRequestSpy).to.have.property('called', false)
+    })
+
+    it('put - rejects an invalid record before storing or sending it', async function () {
+      this.timeout(10 * 1000)
+
+      const error = new Error('invalid record')
+      const key = uint8ArrayFromString('/v/hello')
+      const value = uint8ArrayFromString('world')
+      const validator = sinon.stub().rejects(error)
+
+      const [dhtA, dhtB] = await Promise.all([
+        testDHT.spawn({
+          validators: {
+            v: validator
+          }
+        }),
+        testDHT.spawn()
+      ])
+
+      await testDHT.connect(dhtA, dhtB)
+
+      const getClosestPeersSpy = sinon.spy(dhtA.dht.peerRouting, 'getClosestPeers')
+      const sendRequestSpy = sinon.spy(dhtA.dht.network, 'sendRequest')
+
+      await expect(drain(dhtA.dht.put(key, value))).to.eventually.be.rejectedWith(error)
+      expect(validator.firstCall.args[0]).to.equalBytes(key)
+      expect(validator.firstCall.args[1]).to.equalBytes(value)
+
+      expect(await dhtA.components.datastore.has(kadUtils.bufferToRecordKey('/dht/record', key))).to.be.false()
+      expect(getClosestPeersSpy).to.have.property('called', false)
+      expect(sendRequestSpy).to.have.property('called', false)
     })
 
     it('put - get', async function () {
@@ -207,26 +353,6 @@ describe('KadDHT', () => {
         testDHT.connect(dhtA, dhtC),
         testDHT.connect(dhtA, dhtD)
       ])
-
-      // DHT operations
-      await drain(dhtA.dht.put(key, value))
-
-      const res = await last(dhtB.dht.get(key))
-      expect(res).to.have.property('value').that.equalBytes(value)
-    })
-
-    it('put - get using key with no prefix (no selector available)', async function () {
-      this.timeout(10 * 1000)
-
-      const key = uint8ArrayFromString('hello')
-      const value = uint8ArrayFromString('world')
-
-      const [dhtA, dhtB] = await Promise.all([
-        testDHT.spawn(),
-        testDHT.spawn()
-      ])
-
-      await testDHT.connect(dhtA, dhtB)
 
       // DHT operations
       await drain(dhtA.dht.put(key, value))
@@ -363,7 +489,7 @@ describe('KadDHT', () => {
     it('put - same node should allow overwrites when selector is unavailable', async function () {
       this.timeout(10 * 1000)
 
-      const key = uint8ArrayFromString('hello')
+      const key = uint8ArrayFromString('/v2/hello')
       const firstValue = uint8ArrayFromString('world1')
       const secondValue = uint8ArrayFromString('world2')
       const dht = await testDHT.spawn()
@@ -371,8 +497,8 @@ describe('KadDHT', () => {
       await drain(dht.dht.put(key, firstValue))
       await drain(dht.dht.put(key, secondValue))
 
-      const res = await last(dht.dht.get(key))
-      expect(res).to.have.property('value').that.equalBytes(secondValue)
+      const res = await dht.dht['contentFetching'].getLocal(key)
+      expect(res.value).to.equalBytes(secondValue)
     })
 
     it('put - get with update', async function () {

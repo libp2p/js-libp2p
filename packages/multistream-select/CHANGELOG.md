@@ -19,6 +19,248 @@
   * devDependencies
     * @libp2p/logger bumped from ^4.0.1 to ^4.0.2
 
+## [7.0.34](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.33...multistream-select-v7.0.34) (2026-11-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+
+## [7.0.33](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.32...multistream-select-v7.0.33) (2026-11-20)
+
+
+### Dependencies
+
+* bump p-timeout from 7.0.2 to 8.0.0 ([#3678](https://github.com/libp2p/js-libp2p/issues/3678)) ([93f9eba](https://github.com/libp2p/js-libp2p/commit/93f9eba3d4e239c82c9a2ba1a222a8f2d156e2b0))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+
+## [7.0.32](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.31...multistream-select-v7.0.32) (2026-10-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.4 to ^7.4.5
+
+## [7.0.31](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.30...multistream-select-v7.0.31) (2026-10-17)
+
+
+### Dependencies
+
+* bump p-event from 7.1.1 to 8.0.1 ([#3662](https://github.com/libp2p/js-libp2p/issues/3662)) ([57c4b44](https://github.com/libp2p/js-libp2p/commit/57c4b445656964fc55dffb28ebfb99d52e150a0a))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.3 to ^7.4.4
+
+## [7.0.30](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.29...multistream-select-v7.0.30) (2026-10-16)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.3.1 to ^3.4.0
+    * @libp2p/utils bumped from ^7.4.2 to ^7.4.3
+
+## [7.0.29](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.28...multistream-select-v7.0.29) (2026-10-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/utils bumped from ^7.4.1 to ^7.4.2
+
+## [7.0.28](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.27...multistream-select-v7.0.28) (2026-08-31)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.0 to ^7.4.1
+
+## [7.0.27](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.26...multistream-select-v7.0.27) (2026-08-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.2.5 to ^3.3.0
+    * @libp2p/utils bumped from ^7.3.2 to ^7.4.0
+
+## [7.0.26](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.25...multistream-select-v7.0.26) (2026-07-30)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.3.1 to ^7.3.2
+
+## [7.0.25](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.24...multistream-select-v7.0.25) (2026-07-26)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.3.0 to ^7.3.1
+
+## [7.0.24](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.23...multistream-select-v7.0.24) (2026-07-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.2.4 to ^7.3.0
+
+## [7.0.23](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.22...multistream-select-v7.0.23) (2026-07-07)
+
+
+### Dependencies
+
+* upgrade aegir to 48.1.1 ([#3549](https://github.com/libp2p/js-libp2p/issues/3549)) ([08898d7](https://github.com/libp2p/js-libp2p/commit/08898d7df679f45b543f188232883decd4535691))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.2.4 to ^3.2.5
+    * @libp2p/utils bumped from ^7.2.3 to ^7.2.4
+
+## [7.0.22](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.21...multistream-select-v7.0.22) (2026-06-13)
+
+
+### Bug Fixes
+
+* use getRandomValues from WebCrypto ([#3540](https://github.com/libp2p/js-libp2p/issues/3540)) ([404c782](https://github.com/libp2p/js-libp2p/commit/404c7824a85e83082297fd968de32e00234c12ba))
+
+
+### Dependencies
+
+* update uint8array related deps ([#3542](https://github.com/libp2p/js-libp2p/issues/3542)) ([54ec417](https://github.com/libp2p/js-libp2p/commit/54ec417ec40d62cacd75a4789384344bdb4777d9))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.2.3 to ^3.2.4
+    * @libp2p/utils bumped from ^7.2.2 to ^7.2.3
+
+## [7.0.21](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.20...multistream-select-v7.0.21) (2026-05-30)
+
+
+### Dependencies
+
+* upgrade to aegir v48 ([#3495](https://github.com/libp2p/js-libp2p/issues/3495)) ([29797a5](https://github.com/libp2p/js-libp2p/commit/29797a5bbbfc5b93d91fcdc244d7f65e2ce5e76c))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.2.2 to ^3.2.3
+    * @libp2p/utils bumped from ^7.2.1 to ^7.2.2
+
+## [7.0.20](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.19...multistream-select-v7.0.20) (2026-05-16)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.2.0 to ^7.2.1
+
+## [7.0.19](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.18...multistream-select-v7.0.19) (2026-05-09)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.1.0 to ^7.2.0
+
+## [7.0.18](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.17...multistream-select-v7.0.18) (2026-04-25)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.0.17 to ^7.1.0
+
+## [7.0.17](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.16...multistream-select-v7.0.17) (2026-04-16)
+
+
+### Bug Fixes
+
+* support Node.js type stripping by importing from .ts files ([#3448](https://github.com/libp2p/js-libp2p/issues/3448)) ([8623584](https://github.com/libp2p/js-libp2p/commit/86235842b7aaae7fe1a5fb33f19e1fe5e9c34e3b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.2.1 to ^3.2.2
+    * @libp2p/utils bumped from ^7.0.16 to ^7.0.17
+
+## [7.0.16](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.15...multistream-select-v7.0.16) (2026-04-14)
+
+
+### Bug Fixes
+
+* support require ([#3449](https://github.com/libp2p/js-libp2p/issues/3449)) ([f21efd1](https://github.com/libp2p/js-libp2p/commit/f21efd121a9d3755f28049541c1b0758e3498683))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.2.0 to ^3.2.1
+    * @libp2p/utils bumped from ^7.0.15 to ^7.0.16
+
+## [7.0.15](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.14...multistream-select-v7.0.15) (2026-04-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.1.1 to ^3.2.0
+    * @libp2p/utils bumped from ^7.0.14 to ^7.0.15
+
+## [7.0.14](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.13...multistream-select-v7.0.14) (2026-03-27)
+
+
+### Documentation
+
+* repair broken links ([#3411](https://github.com/libp2p/js-libp2p/issues/3411)) ([dd251c5](https://github.com/libp2p/js-libp2p/commit/dd251c5e7986e920919ddcdad8fb6f75b4a9d889))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.1.0 to ^3.1.1
+    * @libp2p/utils bumped from ^7.0.13 to ^7.0.14
+
+## [7.0.13](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.12...multistream-select-v7.0.13) (2026-03-12)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.0.12 to ^7.0.13
+
+## [7.0.12](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.11...multistream-select-v7.0.12) (2026-03-03)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.0.11 to ^7.0.12
+
 ## [7.0.11](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.10...multistream-select-v7.0.11) (2026-02-25)
 
 

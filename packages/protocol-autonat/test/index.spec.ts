@@ -17,10 +17,10 @@ import pRetry from 'p-retry'
 import sinon from 'sinon'
 import { stubInterface } from 'sinon-ts'
 import { Uint8ArrayList } from 'uint8arraylist'
-import { AutoNATService } from '../src/autonat.js'
-import { PROTOCOL_NAME, PROTOCOL_PREFIX, PROTOCOL_VERSION } from '../src/constants.js'
-import { Message } from '../src/pb/index.js'
-import type { AutoNATComponents, AutoNATServiceInit } from '../src/index.js'
+import { AutoNATService } from '../src/autonat.ts'
+import { PROTOCOL_NAME, PROTOCOL_PREFIX, PROTOCOL_VERSION } from '../src/constants.ts'
+import { Message } from '../src/pb/index.ts'
+import type { AutoNATComponents, AutoNATServiceInit } from '../src/index.ts'
 import type { Connection, PeerId, Transport, Libp2pEvents, PeerStore, Peer } from '@libp2p/interface'
 import type { AddressManager, ConnectionManager, RandomWalk, Registrar, TransportManager } from '@libp2p/interface-internal'
 import type { Multiaddr } from '@multiformats/multiaddr'
@@ -653,6 +653,36 @@ describe('autonat', () => {
       expect(message).to.have.property('type', Message.MessageType.DIAL_RESPONSE)
       expect(message).to.have.nested.property('dialResponse.status', Message.ResponseStatus.E_DIAL_ERROR)
       expect(message).to.have.nested.property('dialResponse.statusText', 'Could not dial')
+    })
+  })
+
+  describe('find random peers', () => {
+    it('should pass the caller signal when checking if a random peer is dialable', async () => {
+      addressManager.getAddressesWithMetadata.returns([{
+        multiaddr: multiaddr('/ip4/123.123.123.123/tcp/28319'),
+        verified: false,
+        type: 'observed',
+        expires: 0
+      }])
+
+      const peerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      randomWalk.walk.callsFake(async function * () {
+        yield { id: peerId, multiaddrs: [multiaddr('/ip4/124.124.124.124/tcp/28319')] }
+      })
+
+      const controller = new AbortController()
+      let abortedSignalSeen = false
+
+      connectionManager.isDialable.callsFake(async (multiaddrs, options) => {
+        controller.abort()
+        abortedSignalSeen = options?.signal?.aborted === true
+        return false
+      })
+
+      await service.findRandomPeers({ signal: controller.signal })
+
+      expect(connectionManager.isDialable.called).to.be.true()
+      expect(abortedSignalSeen).to.be.true('isDialable did not receive a signal that follows the caller signal')
     })
   })
 })

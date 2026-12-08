@@ -36,15 +36,15 @@
 import { InvalidParametersError, serviceCapabilities } from '@libp2p/interface'
 import { isAsyncGenerator, isGenerator, isPromise } from '@libp2p/utils'
 import { trace, metrics, context, SpanStatusCode } from '@opentelemetry/api'
-import { OpenTelemetryCounterGroup } from './counter-group.js'
-import { OpenTelemetryCounter } from './counter.js'
-import { OpenTelemetryHistogramGroup } from './histogram-group.js'
-import { OpenTelemetryHistogram } from './histogram.js'
-import { OpenTelemetryMetricGroup } from './metric-group.js'
-import { OpenTelemetryMetric } from './metric.js'
-import { OpenTelemetrySummaryGroup } from './summary-group.js'
-import { OpenTelemetrySummary } from './summary.js'
-import { collectSystemMetrics } from './system-metrics.js'
+import { OpenTelemetryCounterGroup } from './counter-group.ts'
+import { OpenTelemetryCounter } from './counter.ts'
+import { OpenTelemetryHistogramGroup } from './histogram-group.ts'
+import { OpenTelemetryHistogram } from './histogram.ts'
+import { OpenTelemetryMetricGroup } from './metric-group.ts'
+import { OpenTelemetryMetric } from './metric.ts'
+import { OpenTelemetrySummaryGroup } from './summary-group.ts'
+import { OpenTelemetrySummary } from './summary.ts'
+import { collectSystemMetrics } from './system-metrics.ts'
 import type { MultiaddrConnection, Stream, Metric, MetricGroup, Metrics, CalculatedMetricOptions, MetricOptions, Counter, CounterGroup, Histogram, HistogramOptions, HistogramGroup, Summary, SummaryOptions, SummaryGroup, CalculatedHistogramOptions, CalculatedSummaryOptions, NodeInfo, TraceFunctionOptions, TraceGeneratorFunctionOptions, TraceAttributes, ComponentLogger, Logger, MessageStream } from '@libp2p/interface'
 import type { Span, Attributes, Meter, Observable } from '@opentelemetry/api'
 
@@ -152,9 +152,21 @@ class OpenTelemetryMetrics implements Metrics {
    * in and out
    */
   _track (stream: MessageStream, name: string): void {
-    stream.addEventListener('message', (evt) => {
-      this._incrementValue(`${name} received`, evt.data.byteLength)
-    })
+    // AbstractMessageStream dispatches buffered inbound data only when there is
+    // at least one `message` listener. Adding a metrics listener too early can
+    // consume the read buffer before protocol handlers attach their own readers
+    // (e.g. identify), causing lost first frames.
+    //
+    // Instead, wrap dispatchEvent to observe already-dispatched message events
+    // without increasing listenerCount('message').
+    const dispatchEvent = stream.dispatchEvent.bind(stream)
+    stream.dispatchEvent = (evt: Event): boolean => {
+      if (evt.type === 'message') {
+        this._incrementValue(`${name} received`, (evt as MessageEvent<{ byteLength: number }>).data.byteLength)
+      }
+
+      return dispatchEvent(evt)
+    }
 
     const send = stream.send.bind(stream)
     stream.send = (buf) => {
@@ -585,6 +597,9 @@ function wrapGenerator (gen: Generator, span: Span, attributes: TraceAttributes,
     },
     [Symbol.iterator]: () => {
       return wrapped
+    },
+    [Symbol.dispose]: () => {
+      iter[Symbol.dispose]?.()
     }
   }
 
@@ -625,6 +640,9 @@ function wrapAsyncGenerator (gen: AsyncGenerator, span: Span, attributes: TraceA
     },
     [Symbol.asyncIterator]: () => {
       return wrapped
+    },
+    [Symbol.asyncDispose]: async () => {
+      await iter[Symbol.asyncDispose]?.()
     }
   }
 

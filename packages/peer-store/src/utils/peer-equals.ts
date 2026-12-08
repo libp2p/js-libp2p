@@ -1,5 +1,5 @@
 import { equals as uint8ArrayEquals } from 'uint8arrays/equals'
-import type { Peer, Address, Tag } from '../pb/peer.js'
+import type { Peer, Address, Tag } from '../pb/peer.ts'
 
 export function peerEquals (peerA: Peer, peerB: Peer): boolean {
   return addressesEqual(peerA.addresses, peerB.addresses) &&
@@ -22,6 +22,14 @@ function addressesEqual (addressesA: Address[], addressesB: Address[]): boolean 
 
     return true
   })
+}
+
+/**
+ * Compares address `observed` times (ignored by `peerEquals`). Assumes the
+ * addresses already match pairwise
+ */
+export function addressesObservedEqual (addressesA: Address[], addressesB: Address[]): boolean {
+  return compareArrays(addressesA, addressesB, (a, b) => a.observed === b.observed)
 }
 
 function protocolsEqual (protocolsA: string[], protocolsB: string[]): boolean {

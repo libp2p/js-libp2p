@@ -1,6 +1,6 @@
 import { InvalidParametersError } from '@libp2p/interface'
 import { trackedMap } from '@libp2p/utils'
-import { DuplicateProtocolHandlerError, UnhandledProtocolError } from './errors.js'
+import { DuplicateProtocolHandlerError, UnhandledProtocolError } from './errors.ts'
 import type { IdentifyResult, Libp2pEvents, Logger, PeerUpdate, PeerId, PeerStore, Topology, StreamHandler, StreamHandlerRecord, StreamHandlerOptions, AbortOptions, Metrics, StreamMiddleware } from '@libp2p/interface'
 import type { Registrar as RegistrarInterface } from '@libp2p/interface-internal'
 import type { ComponentLogger } from '@libp2p/logger'
@@ -26,6 +26,7 @@ export class Registrar implements RegistrarInterface {
   private readonly handlers: Map<string, StreamHandlerRecord>
   private readonly components: RegistrarComponents
   private readonly middleware: Map<string, StreamMiddleware[]>
+  private globalMiddleware: StreamMiddleware[] = []
 
   constructor (components: RegistrarComponents) {
     this.components = components
@@ -165,16 +166,33 @@ export class Registrar implements RegistrarInterface {
     }
   }
 
-  use (protocol: string, middleware: StreamMiddleware[]): void {
+  use (middleware: StreamMiddleware): void
+  use (protocol: string, middleware: StreamMiddleware[]): void
+  use (protocol: string | StreamMiddleware, middleware?: StreamMiddleware[]): void {
+    if (typeof protocol === 'function') {
+      this.globalMiddleware.push(protocol)
+      return
+    }
+
+    if (middleware == null) {
+      throw new InvalidParametersError('Protocol middleware is required')
+    }
+
     this.middleware.set(protocol, middleware)
   }
 
-  unuse (protocol: string): void {
-    this.middleware.delete(protocol)
+  unuse (middleware: StreamMiddleware): void
+  unuse (protocol: string): void
+  unuse (protocol: string | StreamMiddleware): void {
+    if (typeof protocol === 'function') {
+      this.globalMiddleware = this.globalMiddleware.filter(item => item !== protocol)
+    } else {
+      this.middleware.delete(protocol)
+    }
   }
 
   getMiddleware (protocol: string): StreamMiddleware[] {
-    return this.middleware.get(protocol) ?? []
+    return [...this.globalMiddleware, ...(this.middleware.get(protocol) ?? [])]
   }
 
   /**
@@ -199,7 +217,11 @@ export class Registrar implements RegistrarInterface {
 
         await Promise.all(
           [...topologies.values()].map(async topology => {
-            if (topology.filter?.has(remotePeer) === false) {
+            // If the topology has a filter, only call onDisconnect if the peer
+            // was previously added to the filter (which happens on onConnect).
+            // This ensures limited connections that were never notified via
+            // onConnect don't trigger onDisconnect.
+            if (topology.filter != null && topology.filter.has(remotePeer) !== true) {
               return
             }
 
@@ -237,7 +259,11 @@ export class Registrar implements RegistrarInterface {
 
         await Promise.all(
           [...topologies.values()].map(async topology => {
-            if (topology.filter?.has(peer.id) === false) {
+            // If the topology has a filter, only call onDisconnect if the peer
+            // was previously added to the filter (which happens on onConnect).
+            // This ensures limited connections that were never notified via
+            // onConnect don't trigger onDisconnect.
+            if (topology.filter != null && topology.filter.has(peer.id) !== true) {
               return
             }
 

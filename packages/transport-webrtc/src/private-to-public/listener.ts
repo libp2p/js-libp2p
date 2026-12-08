@@ -3,16 +3,15 @@ import { InvalidParametersError } from '@libp2p/interface'
 import { getNetConfig, getThinWaistAddresses } from '@libp2p/utils'
 import { CODE_CERTHASH, CODE_WEBRTC_DIRECT, multiaddr } from '@multiformats/multiaddr'
 import { WebRTCDirect } from '@multiformats/multiaddr-matcher'
-import getPort from 'get-port'
 import { TypedEventEmitter, setMaxListeners } from 'main-event'
 import pWaitFor from 'p-wait-for'
-import { connect } from './utils/connect.js'
-import { createDialerRTCPeerConnection } from './utils/get-rtcpeerconnection.js'
-import { stunListener } from './utils/stun-listener.js'
-import type { DataChannelOptions, TransportCertificate } from '../index.js'
-import type { WebRTCDirectTransportCertificateEvents } from './transport.js'
-import type { DirectRTCPeerConnection } from './utils/get-rtcpeerconnection.js'
-import type { StunServer } from './utils/stun-listener.js'
+import { connect } from './utils/connect.ts'
+import { createDialerRTCPeerConnection } from './utils/get-rtcpeerconnection.ts'
+import { stunListener } from './utils/stun-listener.ts'
+import type { DataChannelOptions, TransportCertificate } from '../index.ts'
+import type { WebRTCDirectTransportCertificateEvents } from './transport.ts'
+import type { DirectRTCPeerConnection } from './utils/get-rtcpeerconnection.ts'
+import type { StunServer } from './utils/stun-listener.ts'
 import type { PeerId, ListenerEvents, Listener, Upgrader, ComponentLogger, Logger, CounterGroup, Metrics, PrivateKey } from '@libp2p/interface'
 import type { Keychain } from '@libp2p/keychain'
 import type { Multiaddr } from '@multiformats/multiaddr'
@@ -34,6 +33,7 @@ export interface WebRTCDirectListenerInit {
   upgrader: Upgrader
   certificate: TransportCertificate
   maxInboundStreams?: number
+  maxEarlyStreams?: number
   dataChannel?: DataChannelOptions
   rtcConfiguration?: RTCConfiguration | (() => RTCConfiguration | Promise<RTCConfiguration>)
   emitter: TypedEventTarget<WebRTCDirectTransportCertificateEvents>
@@ -139,7 +139,7 @@ export class WebRTCDirectListener extends TypedEventEmitter<ListenerEvents> impl
   }
 
   private startUDPMuxServer (host: string, port: number, family: 4 | 6): UDPMuxServer {
-    return {
+    const listener: UDPMuxServer = {
       peerId: this.components.peerId,
       owner: this,
       port,
@@ -147,18 +147,10 @@ export class WebRTCDirectListener extends TypedEventEmitter<ListenerEvents> impl
       isIPv6: family === 6,
       server: Promise.resolve()
         .then(async (): Promise<StunServer> => {
-          if (port === 0) {
-            // libjuice doesn't map 0 to a random free port so we have to do it
-            // ourselves
-            this.log.trace('searching for free port')
-            port = await getPort()
-            this.log.trace('listening on free port %d', port)
-          }
-
-          return stunListener(host, port, this.log, (ufrag, remoteHost, remotePort) => {
+          return stunListener(host, port, this.log, (serverUfrag, clientUfrag, clientPwd, remoteHost, remotePort) => {
             const signal = this.components.upgrader.createInboundAbortSignal(this.shutdownController.signal)
 
-            this.incomingConnection(ufrag, remoteHost, remotePort, signal)
+            this.incomingConnection(listener.port, serverUfrag, clientUfrag, clientPwd, remoteHost, remotePort, signal)
               .catch(err => {
                 this.log.error('error processing incoming STUN request - %e', err)
               })
@@ -167,11 +159,20 @@ export class WebRTCDirectListener extends TypedEventEmitter<ListenerEvents> impl
               })
           })
         })
+        .then(server => {
+          listener.port = server.address().port
+          return server
+        }, err => {
+          UDP_MUX_LISTENERS = UDP_MUX_LISTENERS.filter(server => server !== listener)
+          throw err
+        })
     }
+
+    return listener
   }
 
-  private async incomingConnection (ufrag: string, remoteHost: string, remotePort: number, signal: AbortSignal): Promise<void> {
-    const key = `${remoteHost}:${remotePort}:${ufrag}`
+  private async incomingConnection (muxPort: number, serverUfrag: string, clientUfrag: string, clientPwd: string | undefined, remoteHost: string, remotePort: number, signal: AbortSignal): Promise<void> {
+    const key = `${remoteHost}:${remotePort}:${serverUfrag}:${clientUfrag}`
     let peerConnection = this.connections.get(key)
 
     if (peerConnection != null) {
@@ -184,12 +185,15 @@ export class WebRTCDirectListener extends TypedEventEmitter<ListenerEvents> impl
     // do not create RTCPeerConnection objects if the signal has aborted already
     signal.throwIfAborted()
 
-    // https://github.com/libp2p/specs/blob/master/webrtc/webrtc-direct.md#browser-to-public-server
-    const results = await createDialerRTCPeerConnection('server', ufrag, {
+    // https://github.com/libp2p/specs/blob/master/webrtc/webrtc-direct.md
+    const results = await createDialerRTCPeerConnection('server', serverUfrag, {
       rtcConfiguration: this.init.rtcConfiguration,
       certificate: this.certificate,
       events: this.metrics?.listenerEvents,
-      dataChannel: this.init.dataChannel
+      log: this.log,
+      dataChannel: this.init.dataChannel,
+      maxEarlyStreams: this.init.maxEarlyStreams,
+      muxPort
     })
     peerConnection = results.peerConnection
 
@@ -208,12 +212,17 @@ export class WebRTCDirectListener extends TypedEventEmitter<ListenerEvents> impl
     })
 
     try {
-      await connect(peerConnection, results.muxerFactory, ufrag, {
+      // if the listener is closing, the agent would bind the released mux port
+      signal.throwIfAborted()
+
+      await connect(peerConnection, results.muxerFactory, serverUfrag, {
         role: 'server',
         log: this.log,
         logger: this.components.logger,
         events: this.metrics?.listenerEvents,
         signal,
+        remoteUfrag: clientUfrag,
+        remotePwd: clientPwd,
         remoteAddr: multiaddr(`/ip${isIPv4(remoteHost) ? 4 : 6}/${remoteHost}/udp/${remotePort}/webrtc-direct`),
         dataChannel: this.init.dataChannel,
         upgrader: this.init.upgrader,
@@ -271,14 +280,16 @@ export class WebRTCDirectListener extends TypedEventEmitter<ListenerEvents> impl
   }
 
   async close (): Promise<void> {
+    // Stop in-progress incoming dials before waiting for listener startup.
+    this.shutdownController.abort()
+
     // stop our UDP mux listeners
     await Promise.all(
       UDP_MUX_LISTENERS
         .filter(listener => listener.owner === this)
-        .map(async listener => {
-          const server = await listener.server
-          await server.close()
-        })
+        .map(listener => listener.server.then(server => server.close(), () => {
+          // listen() reports startup errors; there is no native server to close.
+        }))
     )
 
     // remove our stopped UDP mux listeners
@@ -288,9 +299,6 @@ export class WebRTCDirectListener extends TypedEventEmitter<ListenerEvents> impl
     for (const connection of this.connections.values()) {
       connection.close()
     }
-
-    // stop any in-progress incoming dials
-    this.shutdownController.abort()
 
     // RTCPeerConnections will be removed from the connections map when their
     // connection state changes to 'closed'/'disconnected'/'failed

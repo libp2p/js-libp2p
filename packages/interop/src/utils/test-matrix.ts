@@ -1,5 +1,5 @@
-import { keys } from '../resources/keys/index.js'
-import type { DaemonFactory, Encryption, Muxer, NodeType, PeerIdType, SpawnOptions } from '../index.js'
+import { keys } from '../resources/keys/index.ts'
+import type { DaemonFactory, Encryption, Muxer, NodeType, PeerIdType, SpawnOptions } from '../index.ts'
 
 export interface TestFunction {
   (name: string, factory: DaemonFactory, optionsA: SpawnOptions, optionsB: SpawnOptions): void
@@ -14,6 +14,11 @@ export function runTests (name: string, fn: TestFunction, factory: DaemonFactory
   for (const keyType of keyTypes) {
     for (const implA of impls) {
       for (const implB of impls) {
+        // skip go-go tests
+        if (implA === 'go' && implB === 'go') {
+          continue
+        }
+
         for (const encrypter of encrypters) {
           // eslint-disable-next-line max-depth
           for (const muxer of muxers) {

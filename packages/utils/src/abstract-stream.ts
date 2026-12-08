@@ -1,6 +1,6 @@
 import { pEvent } from 'p-event'
-import { AbstractMessageStream } from './abstract-message-stream.js'
-import type { MessageStreamInit } from './abstract-message-stream.js'
+import { AbstractMessageStream } from './abstract-message-stream.ts'
+import type { MessageStreamInit } from './abstract-message-stream.ts'
 import type { AbortOptions, Stream } from '@libp2p/interface'
 
 export interface AbstractStreamInit extends MessageStreamInit {
@@ -81,9 +81,20 @@ export abstract class AbstractStream extends AbstractMessageStream implements St
 
     this.readStatus = 'closing'
 
-    await this.sendCloseRead(options)
+    // no more data can be read, so end iterators and emit 'end' without waiting
+    // for the remote to be told
+    this.maybeDispatchEnd()
 
-    this.readStatus = 'closed'
+    try {
+      await this.sendCloseRead(options)
+    } catch (err) {
+      this.log.error('failed to close readable end - %e', err)
+      throw err
+    } finally {
+      // unread data has been discarded so the readable end is closed even if
+      // the remote could not be told
+      this.readStatus = 'closed'
+    }
 
     this.log('closed readable end gracefully')
   }

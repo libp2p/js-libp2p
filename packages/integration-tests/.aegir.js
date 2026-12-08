@@ -9,8 +9,8 @@ export default {
   test: {
     before: async () => {
       // use dynamic import because we only want to reference these files during the test run, e.g. after building
-      const { noise } = await import('@chainsafe/libp2p-noise')
-      const { yamux } = await import('@chainsafe/libp2p-yamux')
+      const { noise } = await import('@libp2p/noise')
+      const { yamux } = await import('@libp2p/yamux')
       const { WebSockets, WebRTCDirect } = await import('@multiformats/multiaddr-matcher')
       const { webSockets } = await import('@libp2p/websockets')
       const { mplex } = await import('@libp2p/mplex')
@@ -169,11 +169,11 @@ async function createGoLibp2pRelay () {
   const { defaultLogger } = await import('@libp2p/logger')
 
   const log = defaultLogger().forComponent('go-libp2p')
-  const controlPort = Math.floor(Math.random() * (50000 - 10000 + 1)) + 10000
-  const apiAddr = multiaddr(`/ip4/127.0.0.1/tcp/${controlPort}`)
+  const controlAddrUndefinedPort = multiaddr('/ip4/127.0.0.1/tcp/0')
   const deferred = pDefer()
+
   const proc = execa(p2pd(), [
-    `-listen=${apiAddr.toString()}`,
+    `-listen=${controlAddrUndefinedPort.toString()}`,
     // listen on TCP, WebSockets and WebTransport
     '-hostAddrs=/ip4/127.0.0.1/tcp/0,/ip4/127.0.0.1/tcp/0/ws,/ip4/127.0.0.1/udp/0/quic-v1/webtransport',
     '-noise=true',
@@ -185,15 +185,25 @@ async function createGoLibp2pRelay () {
       GOLOG_LOG_LEVEL: 'debug'
     }
   })
-  proc.catch(() => {
-    // go-libp2p daemon throws when killed
+
+  // the daemon should keep running and print its control socket, so any exit
+  // before that, clean or killed, is a startup failure. execa 10 removed the
+  // child-process 'exit' event, so the settled promise is the signal. once
+  // startup has resolved the deferred, a teardown kill's rejection is a no-op
+  void proc.then(result => {
+    deferred.reject(new Error(`go-libp2p daemon exited before startup (code: ${result.exitCode ?? 'unknown'})`))
+  }, err => {
+    deferred.reject(new Error(`go-libp2p daemon exited before startup (code: ${err?.exitCode ?? 'unknown'})`))
   })
+
+  let controlMultiaddr
 
   proc.stdout?.on('data', (buf) => {
     const str = buf.toString()
 
-    // daemon has started
-    if (str.includes('Control socket:')) {
+    const match = str.match(/Control socket:\s*(.+)/)
+    if (match != null) {
+      controlMultiaddr = multiaddr(match[1].trim())
       deferred.resolve()
     }
   })
@@ -202,13 +212,18 @@ async function createGoLibp2pRelay () {
 
     log(str)
   })
+
   await deferred.promise
 
-  const daemonClient = createClient(apiAddr)
+  if (controlMultiaddr == null) {
+    throw new Error('go-libp2p daemon did not report a control socket')
+  }
+
+  const daemonClient = createClient(controlMultiaddr)
   const id = await daemonClient.identify()
 
   return {
-    apiAddr,
+    apiAddr: controlMultiaddr,
     peerId: id.peerId.toString(),
     multiaddrs: id.addrs.map(ma => ma.toString()).join(','),
     proc

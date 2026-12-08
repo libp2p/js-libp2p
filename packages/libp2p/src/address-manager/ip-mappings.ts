@@ -1,7 +1,7 @@
 import { isIPv4 } from '@chainsafe/is-ip'
 import { getNetConfig, isNetworkAddress, trackedMap } from '@libp2p/utils'
 import { CODE_IP4, CODE_IP6, multiaddr } from '@multiformats/multiaddr'
-import type { AddressManagerComponents, AddressManagerInit } from './index.js'
+import type { AddressManagerComponents, AddressManagerInit } from './index.ts'
 import type { Logger } from '@libp2p/interface'
 import type { NodeAddress } from '@libp2p/interface-internal'
 import type { Multiaddr } from '@multiformats/multiaddr'
@@ -35,6 +35,10 @@ export class IPMappings {
   }
 
   has (ma: Multiaddr): boolean {
+    if (!isNetworkAddress(ma)) {
+      return false
+    }
+
     const config = getNetConfig(ma)
 
     if (config.type !== 'ip4' && config.type !== 'ip6') {
@@ -71,6 +75,10 @@ export class IPMappings {
   }
 
   remove (ma: Multiaddr): boolean {
+    if (!isNetworkAddress(ma)) {
+      return false
+    }
+
     const config = getNetConfig(ma)
 
     if (config.type !== 'ip4' && config.type !== 'ip6') {

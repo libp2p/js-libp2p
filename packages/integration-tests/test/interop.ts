@@ -1,6 +1,4 @@
 import fs from 'fs'
-import { noise } from '@chainsafe/libp2p-noise'
-import { yamux } from '@chainsafe/libp2p-yamux'
 import { circuitRelayServer, circuitRelayTransport } from '@libp2p/circuit-relay-v2'
 import { privateKeyFromProtobuf } from '@libp2p/crypto/keys'
 import { createClient } from '@libp2p/daemon-client'
@@ -12,11 +10,13 @@ import { UnsupportedError, interopTests } from '@libp2p/interop'
 import { kadDHT, passthroughMapper } from '@libp2p/kad-dht'
 import { logger } from '@libp2p/logger'
 import { mplex } from '@libp2p/mplex'
+import { noise } from '@libp2p/noise'
 import { ping } from '@libp2p/ping'
 import { plaintext } from '@libp2p/plaintext'
 import { tcp } from '@libp2p/tcp'
 import { tls } from '@libp2p/tls'
 import { webRTCDirect } from '@libp2p/webrtc'
+import { yamux } from '@libp2p/yamux'
 import { multiaddr } from '@multiformats/multiaddr'
 import { execa } from 'execa'
 import { path as p2pd } from 'go-libp2p'
@@ -26,6 +26,7 @@ import type { Identify } from '@libp2p/identify'
 import type { ServiceMap, PrivateKey } from '@libp2p/interface'
 import type { SpawnOptions, Daemon, DaemonFactory } from '@libp2p/interop'
 import type { Ping } from '@libp2p/ping'
+import type { Multiaddr } from '@multiformats/multiaddr'
 import type { Libp2pOptions, ServiceFactoryMap } from 'libp2p'
 
 /**
@@ -39,13 +40,12 @@ import type { Libp2pOptions, ServiceFactoryMap } from 'libp2p'
  */
 
 async function createGoPeer (options: SpawnOptions): Promise<Daemon> {
-  const controlPort = Math.floor(Math.random() * (50000 - 10000 + 1)) + 10000
-  const apiAddr = multiaddr(`/ip4/127.0.0.1/tcp/${controlPort}`)
+  const controlAddrUndefinedPort = multiaddr('/ip4/127.0.0.1/tcp/0')
 
-  const log = logger(`go-libp2p:${controlPort}`)
+  const log = logger('go-libp2p')
 
   const opts = [
-    `-listen=${apiAddr.toString()}`
+    `-listen=${controlAddrUndefinedPort.toString()}`
   ]
 
   if (options.noListen === true) {
@@ -92,19 +92,36 @@ async function createGoPeer (options: SpawnOptions): Promise<Daemon> {
     opts.push('-muxer=yamux')
   }
 
-  const deferred = pDefer()
+  const deferred = pDefer<void>()
   const proc = execa(p2pd(), opts, {
     env: {
-      GOLOG_LOG_LEVEL: 'debug'
+      GOLOG_LOG_LEVEL: 'debug',
+      // daemons that dial each other at the same time from their listen ports
+      // share one TCP connection via simultaneous open and fail the handshake
+      // https://github.com/libp2p/go-libp2p/issues/2925
+      LIBP2P_TCP_REUSEPORT: 'false'
     }
   })
+
+  // the daemon should keep running and print its control socket, so any exit
+  // before that, clean or killed, is a startup failure. execa 10 removed the
+  // child-process 'exit' event, so the settled promise is the signal. once
+  // startup has resolved the deferred, a teardown kill's rejection is a no-op
+  void proc.then(result => {
+    deferred.reject(new Error(`go-libp2p daemon exited before startup (code: ${result.exitCode ?? 'unknown'})`))
+  }, err => {
+    deferred.reject(new Error(`go-libp2p daemon exited before startup (code: ${err?.exitCode ?? 'unknown'})`))
+  })
+
+  let controlMultiaddr: Multiaddr | undefined
 
   proc.stdout?.on('data', (buf: Buffer) => {
     const str = buf.toString()
     log(str)
 
-    // daemon has started
-    if (str.includes('Control socket:')) {
+    const match = str.match(/Control socket:\s*(.+)/)
+    if (match != null) {
+      controlMultiaddr = multiaddr(match[1].trim())
       deferred.resolve()
     }
   })
@@ -115,10 +132,18 @@ async function createGoPeer (options: SpawnOptions): Promise<Daemon> {
 
   await deferred.promise
 
+  if (controlMultiaddr == null) {
+    throw new Error('go-libp2p daemon did not report a control socket')
+  }
+
   return {
-    client: createClient(apiAddr),
+    client: createClient(controlMultiaddr),
     stop: async () => {
       proc.kill()
+
+      // wait for the daemon to exit so it releases its ports before the next
+      // test starts new daemons
+      await proc.catch(() => {})
     }
   }
 }

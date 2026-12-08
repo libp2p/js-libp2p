@@ -1,7 +1,7 @@
 import { InvalidParametersError } from '@libp2p/interface'
 import { toString as uint8ArrayToString } from 'uint8arrays/to-string'
-import { MissingSelectorError } from '../errors.js'
-import type { SelectFn, Selectors } from '../index.js'
+import { MissingSelectorError } from '../errors.ts'
+import type { SelectFn, Selectors } from '../index.ts'
 
 export function getRecordSelector (selectors: Selectors, key: Uint8Array): SelectFn | undefined {
   const parts = uint8ArrayToString(key).split('/')
@@ -16,7 +16,7 @@ export function getRecordSelector (selectors: Selectors, key: Uint8Array): Selec
 /**
  * Select the best record out of the given records
  */
-export function bestRecord (selectors: Selectors, k: Uint8Array, records: Uint8Array[]): number {
+export async function bestRecord (selectors: Selectors, k: Uint8Array, records: Uint8Array[]): Promise<number> {
   if (records.length === 0) {
     throw new InvalidParametersError('No records given')
   }

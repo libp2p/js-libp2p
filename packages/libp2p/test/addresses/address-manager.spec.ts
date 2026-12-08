@@ -5,10 +5,11 @@ import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
 import delay from 'delay'
 import { TypedEventEmitter } from 'main-event'
+import pWaitFor from 'p-wait-for'
 import Sinon from 'sinon'
 import { stubInterface } from 'sinon-ts'
-import { AddressManager } from '../../src/address-manager/index.js'
-import type { AddressFilter } from '../../src/address-manager/index.js'
+import { AddressManager } from '../../src/address-manager/index.ts'
+import type { AddressFilter } from '../../src/address-manager/index.ts'
 import type { Libp2pEvents, PeerId, PeerStore, Peer, Listener } from '@libp2p/interface'
 import type { NodeAddress, TransportManager } from '@libp2p/interface-internal'
 import type { TypedEventTarget } from 'main-event'
@@ -224,6 +225,101 @@ describe('Address Manager', () => {
     await delay(1500)
 
     expect(peerStore.patch).to.have.property('callCount', 1)
+  })
+
+  it('should update the peer store when a verified observed address is removed', async () => {
+    const ma = '/ip4/123.123.123.123/tcp/39201'
+    const am = new AddressManager({
+      peerId,
+      transportManager: stubInterface<TransportManager>({
+        getAddrs: Sinon.stub().returns([]),
+        getListeners: Sinon.stub().returns([])
+      }),
+      peerStore,
+      events,
+      logger: defaultLogger()
+    })
+
+    am.addObservedAddr(multiaddr(ma))
+    am.confirmObservedAddr(multiaddr(ma))
+
+    await pWaitFor(() => peerStore.patch.callCount === 1, { timeout: 2000 })
+
+    am.removeObservedAddr(multiaddr(ma))
+
+    await pWaitFor(() => peerStore.patch.callCount === 2, { timeout: 2000 })
+  })
+
+  it('should not throw when confirming or removing an address without a network host', () => {
+    // e.g. what the circuit relay listener removes when a relay reservation ends
+    const ma = multiaddr('/webrtc/p2p/12D3KooWCqc3ea12m1Nrhj7uToW6PiNJcCL1FDn89rptNgAZPrF1/p2p-circuit')
+    const am = new AddressManager({
+      peerId,
+      transportManager: stubInterface<TransportManager>({
+        getAddrs: Sinon.stub().returns([]),
+        getListeners: Sinon.stub().returns([])
+      }),
+      peerStore,
+      events,
+      logger: defaultLogger()
+    })
+
+    expect(() => { am.confirmObservedAddr(ma) }).to.not.throw()
+    expect(() => { am.removeObservedAddr(ma) }).to.not.throw()
+  })
+
+  it('should ignore an added observed address without a network host', () => {
+    // identify passes on whatever observed address the remote peer sends
+    const ma = multiaddr('/webrtc/p2p/12D3KooWCqc3ea12m1Nrhj7uToW6PiNJcCL1FDn89rptNgAZPrF1/p2p-circuit')
+    const am = new AddressManager({
+      peerId,
+      transportManager: stubInterface<TransportManager>({
+        getAddrs: Sinon.stub().returns([]),
+        getListeners: Sinon.stub().returns([])
+      }),
+      peerStore,
+      events,
+      logger: defaultLogger()
+    })
+
+    expect(() => { am.addObservedAddr(ma) }).to.not.throw()
+    expect(am.getObservedAddrs()).to.be.empty()
+  })
+
+  it('should upgrade an observed address to an IP mapping when another listener has an address without a network host', () => {
+    const am = new AddressManager({
+      peerId,
+      transportManager: stubInterface<TransportManager>({
+        getAddrs: Sinon.stub().returns([
+          multiaddr('/ip4/192.168.1.123/tcp/1234')
+        ]),
+        getListeners: Sinon.stub().returns([
+          stubInterface<Listener>({
+            getAddrs: Sinon.stub().returns([
+              multiaddr('/p2p/12D3KooWCqc3ea12m1Nrhj7uToW6PiNJcCL1FDn89rptNgAZPrF1/p2p-circuit')
+            ])
+          }),
+          stubInterface<Listener>({
+            getAddrs: Sinon.stub().returns([
+              multiaddr('/ip4/192.168.1.123/tcp/1234')
+            ])
+          })
+        ])
+      }),
+      peerStore,
+      events,
+      logger: defaultLogger()
+    })
+
+    const ma = multiaddr('/ip4/123.123.123.123/tcp/39201')
+    am.addObservedAddr(ma)
+    am.confirmObservedAddr(ma)
+
+    expect(am.getAddressesWithMetadata().map(mapAddress)).to.include.deep.members([{
+      multiaddr: ma,
+      verified: true,
+      type: 'ip-mapping'
+    }])
   })
 
   it('should strip our peer address from added observed addresses', () => {

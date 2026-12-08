@@ -2,11 +2,12 @@ import { connectionSymbol, LimitedConnectionError, ConnectionClosedError, TooMan
 import * as mss from '@libp2p/multistream-select'
 import { CODE_P2P } from '@multiformats/multiaddr'
 import { setMaxListeners, TypedEventEmitter } from 'main-event'
+import { CustomProgressEvent } from 'progress-events'
 import { CONNECTION_CLOSE_TIMEOUT, PROTOCOL_NEGOTIATION_TIMEOUT } from './connection-manager/constants.defaults.ts'
 import { isDirect } from './connection-manager/utils.ts'
 import { MuxerUnavailableError } from './errors.ts'
 import { DEFAULT_MAX_INBOUND_STREAMS, DEFAULT_MAX_OUTBOUND_STREAMS } from './registrar.ts'
-import type { AbortOptions, Logger, MessageStreamDirection, Connection as ConnectionInterface, Stream, NewStreamOptions, PeerId, ConnectionLimits, StreamMuxer, Metrics, PeerStore, MultiaddrConnection, MessageStreamEvents, MultiaddrConnectionTimeline, ConnectionStatus, MessageStream, StreamMiddleware } from '@libp2p/interface'
+import type { AbortOptions, Logger, MessageStreamDirection, Connection as ConnectionInterface, Stream, NewStreamOptions, PeerId, ConnectionLimits, StreamMuxer, Metrics, PeerStore, MultiaddrConnection, MessageStreamEvents, MultiaddrConnectionTimeline, ConnectionStatus, MessageStream, StreamMiddleware, OpenStreamEvent, OpenedStreamEvent } from '@libp2p/interface'
 import type { Registrar } from '@libp2p/interface-internal'
 import type { Multiaddr } from '@multiformats/multiaddr'
 
@@ -53,6 +54,15 @@ export class Connection extends TypedEventEmitter<MessageStreamEvents> implement
   private readonly inboundStreamProtocolNegotiationTimeout: number
   private readonly closeTimeout: number
 
+  /**
+   * Protocols already recorded against the remote peer in the peer store by a
+   * stream on this connection. Streams merge a protocol until one merge for it
+   * succeeds rather than every time, since the peer store treats an open
+   * connection as proof the peer is live. A protocol that identify later
+   * removes from the record is not re-added until the next connection
+   */
+  private readonly recordedProtocols: Set<string>
+
   constructor (components: ConnectionComponents, init: ConnectionInit) {
     super()
 
@@ -71,6 +81,7 @@ export class Connection extends TypedEventEmitter<MessageStreamEvents> implement
     this.inboundStreamProtocolNegotiationTimeout = init.inboundStreamProtocolNegotiationTimeout ?? PROTOCOL_NEGOTIATION_TIMEOUT
     this.closeTimeout = init.closeTimeout ?? CONNECTION_CLOSE_TIMEOUT
     this.direct = isDirect(init.maConn.remoteAddr)
+    this.recordedProtocols = new Set()
 
     this.onIncomingStream = this.onIncomingStream.bind(this)
 
@@ -125,6 +136,11 @@ export class Connection extends TypedEventEmitter<MessageStreamEvents> implement
       protocols = [protocols]
     }
 
+    options.onProgress?.(new CustomProgressEvent<OpenStreamEvent>('connection:open-stream', {
+      connection: this,
+      protocols
+    }))
+
     this.log.trace('starting new stream for protocols %s', protocols)
     const muxedStream = await this.muxer.createStream({
       ...options,
@@ -171,15 +187,20 @@ export class Connection extends TypedEventEmitter<MessageStreamEvents> implement
 
       // If a protocol stream has been successfully negotiated and is to be passed to the application,
       // the peer store should ensure that the peer is registered with that protocol
-      await this.components.peerStore.merge(this.remotePeer, {
-        protocols: [muxedStream.protocol]
-      })
+      await this.recordProtocol(muxedStream.protocol)
 
       this.components.metrics?.trackProtocolStream(muxedStream)
 
       const middleware = this.components.registrar.getMiddleware(muxedStream.protocol)
 
-      return await this.runMiddlewareChain(muxedStream, this, middleware)
+      const stream = await this.runMiddlewareChain(muxedStream, this, middleware)
+
+      options.onProgress?.(new CustomProgressEvent<OpenedStreamEvent>('connection:opened-stream', {
+        connection: this,
+        stream
+      }))
+
+      return stream
     } catch (err: any) {
       if (muxedStream.status === 'open') {
         muxedStream.abort(err)
@@ -189,6 +210,22 @@ export class Connection extends TypedEventEmitter<MessageStreamEvents> implement
 
       throw err
     }
+  }
+
+  /**
+   * Ensure the remote peer is recorded as supporting `protocol`. Streams on this
+   * connection merge it until one merge succeeds, after which it is skipped
+   */
+  private async recordProtocol (protocol: string, options?: AbortOptions): Promise<void> {
+    if (this.recordedProtocols.has(protocol)) {
+      return
+    }
+
+    await this.components.peerStore.merge(this.remotePeer, {
+      protocols: [protocol]
+    }, options)
+
+    this.recordedProtocols.add(protocol)
   }
 
   private async onIncomingStream (evt: CustomEvent<Stream>): Promise<void> {
@@ -223,9 +260,7 @@ export class Connection extends TypedEventEmitter<MessageStreamEvents> implement
 
       // If a protocol stream has been successfully negotiated and is to be passed to the application,
       // the peer store should ensure that the peer is registered with that protocol
-      await this.components.peerStore.merge(this.remotePeer, {
-        protocols: [muxedStream.protocol]
-      }, {
+      await this.recordProtocol(muxedStream.protocol, {
         signal
       })
 

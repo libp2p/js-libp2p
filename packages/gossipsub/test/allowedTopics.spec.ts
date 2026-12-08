@@ -1,8 +1,8 @@
 import { stop } from '@libp2p/interface'
 import { expect } from 'aegir/chai'
 import { pEvent } from 'p-event'
-import { connectAllPubSubNodes, createComponentsArray } from './utils/create-pubsub.js'
-import type { GossipSubAndComponents } from './utils/create-pubsub.js'
+import { connectAllPubSubNodes, createComponentsArray } from './utils/create-pubsub.ts'
+import type { GossipSubAndComponents } from './utils/create-pubsub.ts'
 
 describe('gossip / allowedTopics', () => {
   let nodes: GossipSubAndComponents[]
@@ -44,7 +44,7 @@ describe('gossip / allowedTopics', () => {
     ])
 
     const nodeASubscriptions = Array.from((nodeA.pubsub)['subscriptions'].keys())
-    expect(nodeASubscriptions).deep.equals(allTopics, 'nodeA.subscriptions should be subcribed to all')
+    expect(nodeASubscriptions).deep.equals(allTopics, 'nodeA.subscriptions should be subscribed to all')
 
     const nodeBTopics = Array.from((nodeB.pubsub)['topics'].keys())
     expect(nodeBTopics).deep.equals(allowedTopics, 'nodeB.topics should only contain allowedTopics')

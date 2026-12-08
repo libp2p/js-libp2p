@@ -11,7 +11,7 @@ import map from 'it-map'
 import take from 'it-take'
 import pDefer from 'p-defer'
 import { stubInterface } from 'sinon-ts'
-import { RandomWalk as RandomWalkClass } from '../../src/random-walk.js'
+import { RandomWalk as RandomWalkClass } from '../../src/random-walk.ts'
 import type { PeerRouting, PeerInfo, AbortOptions } from '@libp2p/interface'
 import type { RandomWalk } from '@libp2p/interface-internal'
 import type { StubbedInstance } from 'sinon-ts'
@@ -221,6 +221,32 @@ describe('random-walk', () => {
     // both should hav got peers
     expect(slowPeers).to.have.lengthOf(2)
     expect(fastPeers).to.have.lengthOf(5)
+  })
+
+  it('should stop walking when stopped while a consumer is busy', async () => {
+    let calls = 0
+
+    peerRouting.getClosestPeers.callsFake(async function * (key, options?: AbortOptions) {
+      calls++
+
+      // yield to the event loop once the walk is clearly spinning so a regression
+      // fails the call count assertion instead of hanging the test
+      if (calls > 100) {
+        await delay(10)
+      }
+
+      options?.signal?.throwIfAborted()
+      yield await createRandomPeerInfo()
+    })
+
+    await expect(drain(map(randomWalk.walk(), async () => {
+      // stop the node while the consumer is doing async work (e.g. dialing)
+      await stop(randomWalk)
+      await delay(100)
+    }))).to.eventually.be.rejected
+      .with.property('name', 'AbortError')
+
+    expect(calls).to.be.lessThan(10)
   })
 
   it('should abort a slow query', async () => {

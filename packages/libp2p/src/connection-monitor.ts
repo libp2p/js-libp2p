@@ -1,8 +1,7 @@
-import { randomBytes } from '@libp2p/crypto'
 import { serviceCapabilities } from '@libp2p/interface'
 import { AdaptiveTimeout, byteStream } from '@libp2p/utils'
 import { setMaxListeners } from 'main-event'
-import type { ComponentLogger, Logger, Metrics, Startable } from '@libp2p/interface'
+import type { ComponentLogger, Logger, Metrics, Startable, Stream } from '@libp2p/interface'
 import type { ConnectionManager } from '@libp2p/interface-internal'
 import type { AdaptiveTimeoutInit } from '@libp2p/utils'
 
@@ -96,11 +95,13 @@ export class ConnectionMonitor implements Startable {
       this.components.connectionManager.getConnections().forEach(conn => {
         Promise.resolve().then(async () => {
           let start = Date.now()
+          const signal = this.timeout.getTimeoutSignal({
+            signal: this.abortController?.signal
+          })
+          let stream: Stream | undefined
+
           try {
-            const signal = this.timeout.getTimeoutSignal({
-              signal: this.abortController?.signal
-            })
-            const stream = await conn.newStream(this.protocol, {
+            stream = await conn.newStream(this.protocol, {
               signal,
               runOnLimitedConnection: true
             })
@@ -108,7 +109,7 @@ export class ConnectionMonitor implements Startable {
             start = Date.now()
 
             await Promise.all([
-              bs.write(randomBytes(PING_LENGTH), {
+              bs.write(crypto.getRandomValues(new Uint8Array(PING_LENGTH)), {
                 signal
               }),
               bs.read({
@@ -123,6 +124,8 @@ export class ConnectionMonitor implements Startable {
               signal
             })
           } catch (err: any) {
+            stream?.abort(err)
+
             if (err.name !== 'UnsupportedProtocolError') {
               throw err
             }
@@ -132,6 +135,8 @@ export class ConnectionMonitor implements Startable {
             // round trips (e.g. 1x for the mss header, then another for the
             // protocol) so divide the time it took by two
             conn.rtt = (Date.now() - start) / 2
+          } finally {
+            this.timeout.cleanUp(signal)
           }
         })
           .catch(err => {

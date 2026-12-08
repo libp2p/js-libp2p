@@ -1,6 +1,6 @@
 import { publicKeyFromProtobuf, publicKeyToProtobuf } from '@libp2p/crypto/keys'
 import { InvalidMessageError, serviceCapabilities } from '@libp2p/interface'
-import { peerIdFromCID } from '@libp2p/peer-id'
+import { peerIdFromPublicKey } from '@libp2p/peer-id'
 import { RecordEnvelope, PeerRecord } from '@libp2p/peer-record'
 import { isGlobalUnicast, isPrivate, pbStream } from '@libp2p/utils'
 import { CODE_IP6, CODE_IP6ZONE, CODE_P2P } from '@multiformats/multiaddr'
@@ -9,11 +9,11 @@ import { setMaxListeners } from 'main-event'
 import {
   MULTICODEC_IDENTIFY_PROTOCOL_NAME,
   MULTICODEC_IDENTIFY_PROTOCOL_VERSION
-} from './consts.js'
-import { Identify as IdentifyMessage } from './pb/message.js'
-import { AbstractIdentify, consumeIdentifyMessage, defaultValues, getCleanMultiaddr } from './utils.js'
-import type { Identify as IdentifyInterface, IdentifyComponents, IdentifyInit } from './index.js'
-import type { IdentifyResult, AbortOptions, Connection, Stream, Startable, Logger } from '@libp2p/interface'
+} from './consts.ts'
+import { Identify as IdentifyMessage } from './pb/message.ts'
+import { AbstractIdentify, consumeIdentifyMessage, defaultValues, getCleanMultiaddr, mergeIdentifyMessages, readIdentifyMessages } from './utils.ts'
+import type { Identify as IdentifyInterface, IdentifyComponents, IdentifyInit } from './index.ts'
+import type { IdentifyResult, AbortOptions, Connection, Stream, Startable, Logger, NewStreamOptions } from '@libp2p/interface'
 
 export class Identify extends AbstractIdentify implements Startable, IdentifyInterface {
   constructor (components: IdentifyComponents, init: IdentifyInit = {}) {
@@ -60,14 +60,9 @@ export class Identify extends AbstractIdentify implements Startable, IdentifyInt
       })
       log = stream.log.newScope('identify')
 
-      const pb = pbStream(stream, {
-        maxDataLength: this.maxMessageSize
-      }).pb(IdentifyMessage)
+      const messages = await readIdentifyMessages(stream, this.maxMessageSize, options, log)
 
-      const message = await pb.read(options)
-      await pb.unwrap().unwrap().close(options)
-
-      return message
+      return mergeIdentifyMessages(messages)
     } catch (err: any) {
       log?.error('identify failed - %e', err)
       stream?.abort(err)
@@ -75,7 +70,7 @@ export class Identify extends AbstractIdentify implements Startable, IdentifyInt
     }
   }
 
-  async identify (connection: Connection, options: AbortOptions = {}): Promise<IdentifyResult> {
+  async identify (connection: Connection, options: NewStreamOptions = {}): Promise<IdentifyResult> {
     const message = await this._identify(connection, options)
     const {
       publicKey,
@@ -88,7 +83,7 @@ export class Identify extends AbstractIdentify implements Startable, IdentifyInt
     }
 
     const key = publicKeyFromProtobuf(publicKey)
-    const id = peerIdFromCID(key.toCID())
+    const id = peerIdFromPublicKey(key)
 
     if (!connection.remotePeer.equals(id)) {
       throw new InvalidMessageError('Identified peer does not match the expected peer')
@@ -104,7 +99,7 @@ export class Identify extends AbstractIdentify implements Startable, IdentifyInt
 
     this.log('completed for peer %p and protocols %o', id, protocols)
 
-    return consumeIdentifyMessage(this.components.peerStore, this.components.events, this.log, connection, message)
+    return consumeIdentifyMessage(this.components.peerStore, this.components.events, this.log, connection, message, this.maxListenAddresses)
   }
 
   private maybeAddObservedAddress (observedAddr: Uint8Array | undefined): void {

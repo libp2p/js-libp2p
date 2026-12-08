@@ -16,13 +16,13 @@
 
 import { generateKeyPair } from '@libp2p/crypto/keys'
 import { peerIdFromPrivateKey } from '@libp2p/peer-id'
-import { validateConfig } from './config.js'
-import { Libp2p as Libp2pClass } from './libp2p.js'
-import type { AddressManagerInit, AddressFilter } from './address-manager/index.js'
-import type { Components } from './components.js'
-import type { ConnectionManagerInit } from './connection-manager/index.js'
-import type { ConnectionMonitorInit } from './connection-monitor.js'
-import type { TransportManagerInit } from './transport-manager.js'
+import { validateConfig } from './config.ts'
+import { Libp2p as Libp2pClass } from './libp2p.ts'
+import type { AddressManagerInit, AddressFilter } from './address-manager/index.ts'
+import type { Components } from './components.ts'
+import type { ConnectionManagerInit } from './connection-manager/index.ts'
+import type { ConnectionMonitorInit } from './connection-monitor.ts'
+import type { TransportManagerInit } from './transport-manager.ts'
 import type { Libp2p, ServiceMap, ComponentLogger, NodeInfo, ConnectionProtector, ConnectionEncrypter, ConnectionGater, ContentRouting, Metrics, PeerDiscovery, PeerRouting, StreamMuxerFactory, Transport, PrivateKey } from '@libp2p/interface'
 import type { PersistentPeerStoreInit } from '@libp2p/peer-store'
 import type { DNS } from '@multiformats/dns'
@@ -184,8 +184,8 @@ export type Libp2pOptions<T extends ServiceMap = ServiceMap> = Libp2pInit<T> & {
  * import { createLibp2p } from 'libp2p'
  * import { tcp } from '@libp2p/tcp'
  * import { mplex } from '@libp2p/mplex'
- * import { noise } from '@chainsafe/libp2p-noise'
- * import { yamux } from '@chainsafe/libp2p-yamux'
+ * import { noise } from '@libp2p/noise'
+ * import { yamux } from '@libp2p/yamux'
  *
  * // specify options
  * const options = {

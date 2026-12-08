@@ -130,7 +130,7 @@ class SimpleHistogram implements Histogram {
   private sumValue: number = 0
   private readonly calculate?: CalculateMetric
 
-  constructor (opts?: CalculatedHistogramOptions) {
+  constructor (opts?: Partial<CalculatedHistogramOptions>) {
     const buckets = [
       ...(opts?.buckets ?? [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]),
       Infinity
@@ -149,7 +149,7 @@ class SimpleHistogram implements Histogram {
     return {
       count: this.countValue,
       sum: this.sumValue,
-      buckets: { ...this.bucketValues }
+      buckets: Object.fromEntries(this.bucketValues)
     }
   }
 
@@ -183,14 +183,22 @@ class SimpleHistogram implements Histogram {
 
 class SimpleHistogramGroup implements HistogramGroup {
   public histograms: Record<string, SimpleHistogram> = {}
-  private readonly calculate?: CalculateMetric
+  private readonly opts: HistogramOptions
+  private readonly calculate?: CalculateMetric<Record<string, number>>
 
-  constructor (opts?: CalculatedHistogramOptions) {
+  constructor (opts?: Partial<CalculatedHistogramOptions<Record<string, number>>>) {
     this.histograms = {}
+    this.opts = {
+      buckets: opts?.buckets
+    }
     this.calculate = opts?.calculate
   }
 
   public async collect (): Promise<Record<string, { count: number, sum: number, buckets: Record<number, number> }>> {
+    if (this.calculate != null) {
+      this.observe(await this.calculate())
+    }
+
     const output: Record<string, { count: number, sum: number, buckets: Record<number, number> }> = {}
 
     for (const [key, histogram] of Object.entries(this.histograms)) {
@@ -203,7 +211,7 @@ class SimpleHistogramGroup implements HistogramGroup {
   observe (values: Partial<Record<string, number>>): void {
     for (const [key, value] of Object.entries(values) as Array<[string, number]>) {
       if (this.histograms[key] === undefined) {
-        this.histograms[key] = new SimpleHistogram()
+        this.histograms[key] = new SimpleHistogram(this.opts)
       }
 
       this.histograms[key].observe(value)
@@ -233,7 +241,7 @@ class SimpleSummary implements Summary {
   private readonly compressCount: number
   private readonly calculate?: CalculateMetric
 
-  constructor (opts?: CalculatedSummaryOptions) {
+  constructor (opts?: Partial<CalculatedSummaryOptions>) {
     this.percentiles = opts?.percentiles ?? [0.01, 0.05, 0.5, 0.9, 0.95, 0.99, 0.999]
     this.compressCount = opts?.compressCount ?? 1000
     this.calculate = opts?.calculate
@@ -279,14 +287,23 @@ class SimpleSummary implements Summary {
 
 class SimpleSummaryGroup implements SummaryGroup {
   public summaries: Record<string, SimpleSummary> = {}
-  private readonly opts?: CalculatedSummaryOptions
+  private readonly opts: SummaryOptions
+  private readonly calculate?: CalculateMetric<Record<string, number>>
 
-  constructor (opts?: CalculatedSummaryOptions) {
+  constructor (opts?: Partial<CalculatedSummaryOptions<Record<string, number>>>) {
     this.summaries = {}
-    this.opts = opts
+    this.opts = {
+      percentiles: opts?.percentiles,
+      compressCount: opts?.compressCount
+    }
+    this.calculate = opts?.calculate
   }
 
   public async collect (): Promise<Record<string, { count: number, sum: number, percentiles: Record<string, number> }>> {
+    if (this.calculate != null) {
+      this.observe(await this.calculate())
+    }
+
     return {
       ...Object.fromEntries(Object.entries(this.summaries).map(([key, summary]) => {
         return [key, {
@@ -416,9 +433,21 @@ class SimpleMetrics implements Metrics, Startable {
    * in and out
    */
   _track (stream: MessageStream, name: string): void {
-    stream.addEventListener('message', (evt) => {
-      this._incrementValue(`${name} received`, evt.data.byteLength)
-    })
+    // AbstractMessageStream dispatches buffered inbound data only when there is
+    // at least one `message` listener. Adding a metrics listener too early can
+    // consume the read buffer before protocol handlers attach their own readers
+    // (e.g. identify), causing lost first frames.
+    //
+    // Instead, wrap dispatchEvent to observe already-dispatched message events
+    // without increasing listenerCount('message').
+    const dispatchEvent = stream.dispatchEvent.bind(stream)
+    stream.dispatchEvent = (evt: Event): boolean => {
+      if (evt.type === 'message') {
+        this._incrementValue(`${name} received`, (evt as MessageEvent<{ byteLength: number }>).data.byteLength)
+      }
+
+      return dispatchEvent(evt)
+    }
 
     const send = stream.send.bind(stream)
     stream.send = (buf) => {

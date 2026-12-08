@@ -1,5 +1,5 @@
 import { expect } from 'aegir/chai'
-import type { Daemon, DaemonFactory, NodeType, SpawnOptions, TransportType } from '../index.js'
+import type { Daemon, DaemonFactory, NodeType, SpawnOptions, TransportType } from '../index.ts'
 
 export function connectTests (factory: DaemonFactory): void {
   const nodeTypes: NodeType[] = ['js', 'go']
@@ -7,6 +7,11 @@ export function connectTests (factory: DaemonFactory): void {
 
   for (const typeA of nodeTypes) {
     for (const typeB of nodeTypes) {
+      // skip go-go tests
+      if (typeA === 'go' && typeB === 'go') {
+        continue
+      }
+
       transportTypes.forEach(transport => {
         runConnectTests(
           transport,

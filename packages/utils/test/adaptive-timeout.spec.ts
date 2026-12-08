@@ -1,6 +1,6 @@
 import { expect } from 'aegir/chai'
 import Sinon from 'sinon'
-import { AdaptiveTimeout, DEFAULT_MIN_TIMEOUT, DEFAULT_TIMEOUT_MULTIPLIER } from '../src/adaptive-timeout.js'
+import { AdaptiveTimeout, DEFAULT_MIN_TIMEOUT, DEFAULT_TIMEOUT_MULTIPLIER } from '../src/adaptive-timeout.ts'
 import type { SinonFakeTimers } from 'sinon'
 
 describe('adaptive-timeout', () => {
@@ -89,6 +89,16 @@ describe('adaptive-timeout', () => {
       timeoutFactor: 1
     })
     expect(signal3).to.have.property('timeout', 8835)
+  })
+
+  it('should clear timeout signal listeners on cleanUp', () => {
+    const adaptiveTimeout = new AdaptiveTimeout()
+    const signal = adaptiveTimeout.getTimeoutSignal()
+    const clearSpy = Sinon.spy(signal, 'clear')
+
+    adaptiveTimeout.cleanUp(signal)
+
+    expect(clearSpy).to.have.property('called', true)
   })
 
   it('should wrap an existing signal', () => {

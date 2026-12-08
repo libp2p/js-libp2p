@@ -1,5 +1,6 @@
-import type { AbortOptions, Logger, TypedEventTarget, Stream, MessageStreamEvents, PeerId, MultiaddrConnectionTimeline, MessageStreamStatus, MessageStreamDirection } from './index.js'
+import type { AbortOptions, Logger, TypedEventTarget, Stream, MessageStreamEvents, PeerId, MultiaddrConnectionTimeline, MessageStreamStatus, MessageStreamDirection } from './index.ts'
 import type { Multiaddr } from '@multiformats/multiaddr'
+import type { ProgressEvent, ProgressOptions } from 'progress-events'
 
 export type ConnectionStatus = MessageStreamStatus
 
@@ -26,7 +27,21 @@ export interface ConnectionLimits {
   seconds?: number
 }
 
-export interface NewStreamOptions extends AbortOptions {
+export interface OpenStreamEvent {
+  connection: Connection
+  protocols: string[]
+}
+
+export interface OpenedStreamEvent {
+  connection: Connection
+  stream: Stream
+}
+
+export type NewStreamProgressEvents =
+  ProgressEvent<'connection:open-stream', OpenStreamEvent>
+  | ProgressEvent<'connection:opened-stream', OpenedStreamEvent>
+
+export interface NewStreamOptions extends AbortOptions, ProgressOptions<NewStreamProgressEvents> {
   /**
    * If specified, and no handler has been registered with the registrar for the
    * successfully negotiated protocol, use this as the max outbound stream limit
@@ -81,7 +96,7 @@ export interface NewStreamOptions extends AbortOptions {
  * multiplexed, depending on the configuration of the nodes
  * between which the connection is made.
  */
-export interface Connection extends TypedEventTarget<Omit<MessageStreamEvents, 'drain' | 'message'>> {
+export interface Connection extends TypedEventTarget<Omit<MessageStreamEvents, 'drain' | 'message' | 'end'>> {
   /**
    * The unique identifier for this connection
    */

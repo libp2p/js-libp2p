@@ -1,4 +1,4 @@
-import { InvalidMultiaddrError, InvalidPeerIdError } from '@libp2p/interface'
+import { InvalidMultiaddrError, InvalidPeerIdError, UnexpectedPeerError } from '@libp2p/interface'
 import * as mss from '@libp2p/multistream-select'
 import { peerIdFromString } from '@libp2p/peer-id'
 import { trackedMap } from '@libp2p/utils'
@@ -7,9 +7,9 @@ import { anySignal } from 'any-signal'
 import { setMaxListeners } from 'main-event'
 import { CustomProgressEvent } from 'progress-events'
 import { raceSignal } from 'race-signal'
-import { PROTOCOL_NEGOTIATION_TIMEOUT, INBOUND_UPGRADE_TIMEOUT, CONNECTION_CLOSE_TIMEOUT } from './connection-manager/constants.js'
-import { createConnection } from './connection.js'
-import { ConnectionDeniedError, ConnectionInterceptedError, EncryptionFailedError, MuxerUnavailableError } from './errors.js'
+import { PROTOCOL_NEGOTIATION_TIMEOUT, INBOUND_UPGRADE_TIMEOUT, CONNECTION_CLOSE_TIMEOUT } from './connection-manager/constants.ts'
+import { createConnection } from './connection.ts'
+import { ConnectionDeniedError, ConnectionInterceptedError, EncryptionFailedError, MuxerUnavailableError } from './errors.ts'
 import type { Libp2pEvents, AbortOptions, ComponentLogger, MultiaddrConnection, Connection, ConnectionProtector, ConnectionEncrypter, ConnectionGater, Metrics, PeerId, PeerStore, StreamMuxerFactory, Upgrader as UpgraderInterface, UpgraderOptions, ConnectionLimits, CounterGroup, ClearableSignal, MessageStream, SecuredConnection, StreamMuxer, UpgraderWithoutEncryptionOptions, SecureConnectionOptions } from '@libp2p/interface'
 import type { ConnectionManager, Registrar } from '@libp2p/interface-internal'
 import type { TypedEventTarget } from 'main-event'
@@ -309,6 +309,13 @@ export class Upgrader implements UpgraderInterface {
             remotePeer: remotePeerFromMultiaddr
           })
         ))
+
+        // do not rely on the encrypter to have verified the expected peer
+        if (remotePeerFromMultiaddr != null && !remotePeerFromMultiaddr.equals(remotePeer)) {
+          const err = new UnexpectedPeerError(`Expected remote peer ${remotePeerFromMultiaddr} but connected to ${remotePeer}`)
+          maConn.abort(err)
+          throw err
+        }
       }
 
       // this can happen if we dial a multiaddr without a peer id, we only find

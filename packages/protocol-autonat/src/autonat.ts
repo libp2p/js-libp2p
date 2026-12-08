@@ -6,9 +6,9 @@ import { CODE_P2P, multiaddr } from '@multiformats/multiaddr'
 import { anySignal } from 'any-signal'
 import { setMaxListeners } from 'main-event'
 import * as Digest from 'multiformats/hashes/digest'
-import { DEFAULT_CONNECTION_THRESHOLD, MAX_INBOUND_STREAMS, MAX_MESSAGE_SIZE, MAX_OUTBOUND_STREAMS, PROTOCOL_NAME, PROTOCOL_PREFIX, PROTOCOL_VERSION, TIMEOUT } from './constants.js'
-import { Message } from './pb/index.js'
-import type { AutoNATComponents, AutoNATServiceInit } from './index.js'
+import { DEFAULT_CONNECTION_THRESHOLD, MAX_INBOUND_STREAMS, MAX_MESSAGE_SIZE, MAX_OUTBOUND_STREAMS, PROTOCOL_NAME, PROTOCOL_PREFIX, PROTOCOL_VERSION, TIMEOUT } from './constants.ts'
+import { Message } from './pb/index.ts'
+import type { AutoNATComponents, AutoNATServiceInit } from './index.ts'
 import type { Logger, Connection, PeerId, Startable, AbortOptions, Stream } from '@libp2p/interface'
 import type { AddressType } from '@libp2p/interface-internal'
 import type { PeerSet } from '@libp2p/peer-collections'
@@ -192,7 +192,9 @@ export class AutoNATService implements Startable {
       this.log('starting random walk to find peers to run AutoNAT')
 
       for await (const peer of this.components.randomWalk.walk({ signal })) {
-        if (!(await this.components.connectionManager.isDialable(peer.multiaddrs))) {
+        if (!(await this.components.connectionManager.isDialable(peer.multiaddrs, {
+          signal
+        }))) {
           this.log.trace('random peer %p was not dialable %s', peer.id, peer.multiaddrs.map(ma => ma.toString()).join(', '))
 
           // skip peers we can't dial
