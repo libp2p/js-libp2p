@@ -79,6 +79,14 @@ describe('validator', () => {
         .to.eventually.rejected.with.property('name', 'InvalidParametersError')
     })
 
+    it('does not use Object.prototype members as validators', async () => {
+      for (const namespace of ['constructor', 'toString']) {
+        const rec = new Libp2pRecord(uint8ArrayFromString(`/${namespace}/key`), uint8ArrayFromString('value'), new Date())
+        await expect(validator.verifyRecord({}, rec), `namespace ${namespace} should be rejected`)
+          .to.eventually.be.rejected.with.property('name', 'InvalidParametersError')
+      }
+    })
+
     it('rejects records whose key has no namespace', async () => {
       const shortKeys = [
         new Uint8Array([0x01, 0x02, 0x03]),
