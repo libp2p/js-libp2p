@@ -68,6 +68,21 @@
   * dependencies
     * @libp2p/peer-record bumped from ^7.0.8 to ^7.0.9
 
+## [12.0.36](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.35...peer-store-v12.0.36) (2026-12-08)
+
+
+### Bug Fixes
+
+* **peer-store:** dedupe addresses with a trailing peer id ([#3720](https://github.com/libp2p/js-libp2p/issues/3720)) ([063ed55](https://github.com/libp2p/js-libp2p/commit/063ed55b9e54ef44517009ae2fed8ae4d5ec8d01))
+* **peer-store:** preserve certified status when deduplicating addresses ([#3713](https://github.com/libp2p/js-libp2p/issues/3713)) ([f73e89f](https://github.com/libp2p/js-libp2p/commit/f73e89f418cfa9a2119d3005b49ad71eeca2058b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/peer-collections bumped from ^7.0.34 to ^7.0.35
+
 ## [12.0.35](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.34...peer-store-v12.0.35) (2026-12-04)
 
 

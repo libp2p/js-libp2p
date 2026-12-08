@@ -83,6 +83,17 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [12.0.40](https://github.com/libp2p/js-libp2p/compare/bootstrap-v12.0.39...bootstrap-v12.0.40) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.39 to ^7.0.40
+
 ## [12.0.39](https://github.com/libp2p/js-libp2p/compare/bootstrap-v12.0.38...bootstrap-v12.0.39) (2026-12-04)
 
 

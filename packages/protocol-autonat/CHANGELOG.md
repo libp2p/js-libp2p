@@ -55,6 +55,16 @@
   * dependencies
     * @libp2p/utils bumped from ^5.2.4 to ^5.2.5
 
+## [3.0.35](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.34...autonat-v3.0.35) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+    * @libp2p/peer-collections bumped from ^7.0.34 to ^7.0.35
+
 ## [3.0.34](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.33...autonat-v3.0.34) (2026-11-29)
 
 

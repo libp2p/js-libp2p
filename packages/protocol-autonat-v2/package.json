@@ -1,6 +1,6 @@
 {
   "name": "@libp2p/autonat-v2",
-  "version": "2.1.10",
+  "version": "2.1.11",
   "description": "Implementation of the AutoNAT Protocol v2",
   "license": "Apache-2.0 OR MIT",
   "homepage": "https://github.com/libp2p/js-libp2p/tree/main/packages/protocol-autonat-v2#readme",
@@ -47,8 +47,8 @@
   },
   "dependencies": {
     "@libp2p/interface": "^3.4.0",
-    "@libp2p/interface-internal": "^3.2.4",
-    "@libp2p/peer-collections": "^7.0.34",
+    "@libp2p/interface-internal": "^3.2.5",
+    "@libp2p/peer-collections": "^7.0.35",
     "@libp2p/utils": "^7.4.7",
     "@multiformats/multiaddr": "^13.0.3",
     "any-signal": "^4.1.1",

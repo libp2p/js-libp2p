@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.1.21](https://github.com/libp2p/js-libp2p/compare/echo-v3.1.20...echo-v3.1.21) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+
 ## [3.1.20](https://github.com/libp2p/js-libp2p/compare/echo-v3.1.19...echo-v3.1.20) (2026-11-29)
 
 
