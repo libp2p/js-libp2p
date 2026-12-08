@@ -6,14 +6,18 @@ export enum KeyType {
   RSA = 'RSA',
   Ed25519 = 'Ed25519',
   secp256k1 = 'secp256k1',
-  ECDSA = 'ECDSA'
+  ECDSA = 'ECDSA',
+  PKIX = 'PKIX',
+  PKCS8 = 'PKCS8'
 }
 
 enum __KeyTypeValues {
   RSA = 0,
   Ed25519 = 1,
   secp256k1 = 2,
-  ECDSA = 3
+  ECDSA = 3,
+  PKIX = 64,
+  PKCS8 = 65
 }
 
 export namespace KeyType {
