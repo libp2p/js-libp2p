@@ -102,7 +102,7 @@ export class PeerList {
   }
 
   includes (peerId: PeerId): boolean {
-    return this.includes(peerId)
+    return this.indexOf(peerId) !== -1
   }
 
   indexOf (peerId: PeerId): number {
