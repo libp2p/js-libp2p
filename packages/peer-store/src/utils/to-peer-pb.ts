@@ -180,8 +180,9 @@ export async function toPeerPB (peerId: PeerId, data: Partial<PeerData>, strateg
     addr.observed = observed.get(uint8ArrayToString(addr.multiaddr, 'base64')) ?? now
   })
 
-  // Ed25519 and secp256k1 have their public key embedded in them so no need to duplicate it
-  if (peerId.type !== 'RSA') {
+  // Ed25519 and secp256k1 have their public key embedded in them so no need to
+  // duplicate it. RSA and ML-DSA ids are a hash of the key, so it is stored.
+  if (peerId.type !== 'RSA' && peerId.type !== 'MLDSA') {
     delete output.publicKey
   }
 
