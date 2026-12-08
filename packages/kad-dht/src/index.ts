@@ -332,7 +332,8 @@ export interface KadDHT {
   readonly validators: Record<string, ValidateFn>
 
   /**
-   * When multiple records for a DHT key are found, selectors choose one record
+   * When multiple records for a DHT key are found, selectors choose one record,
+   * see {@link SelectFn}
    */
   readonly selectors: Record<string, SelectFn>
 
@@ -368,8 +369,14 @@ export interface KadDHT {
   cancelReprovide(key: CID, options?: AbortOptions): Promise<void>
 
   /**
-   * Store the passed value under the passed key on the DHT. Throws if the key
-   * has no matching validator or the validator rejects the value
+   * Store the passed value under the passed key on the DHT.
+   *
+   * Throws without contacting the network if the key has no matching
+   * validator, the validator rejects the value, or the record already stored
+   * locally for the key is preferred by its selector (an error named
+   * `StaleRecordError`). Peers that enforce the same check and hold a preferred
+   * record refuse the put by resetting the stream, which is reported as a
+   * `QUERY_ERROR` event for that peer.
    */
   put(key: Uint8Array, value: Uint8Array, options?: RoutingOptions): AsyncIterable<QueryEvent>
 
@@ -396,7 +403,15 @@ export interface SingleKadDHT extends KadDHT {
 
 /**
  * A selector function takes a DHT key and a list of records and returns the
- * index of the best record in the list
+ * index of the best record in the list.
+ *
+ * Before a record received from a peer, passed to `put` or chosen by `get` to
+ * correct the local copy replaces a valid stored record, the selector for its
+ * namespace is called with the incoming value first and the stored value
+ * second. Any result other than `0` keeps the
+ * stored record and refuses the incoming one. A value identical to the stored
+ * one is stored again without consulting the selector, so republishing
+ * refreshes it.
  */
 export interface SelectFn {
   (key: Uint8Array, records: Uint8Array[]): number | Promise<number>
@@ -574,7 +589,7 @@ export interface KadDHTInit {
   clientMode?: boolean
 
   /**
-   * Record selectors
+   * Record selectors, keyed by namespace, see {@link SelectFn}
    */
   selectors?: Selectors
 

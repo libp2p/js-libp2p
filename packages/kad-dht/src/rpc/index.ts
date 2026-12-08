@@ -10,15 +10,16 @@ import { PutValueHandler } from './handlers/put-value.ts'
 import type { PeerInfoMapper, Selectors, Validators } from '../index.ts'
 import type { PeerRouting } from '../peer-routing/index.ts'
 import type { Providers } from '../providers.ts'
+import type { RecordLocks } from '../record/locks.ts'
 import type { FindNodeHandlerComponents } from './handlers/find-node.ts'
 import type { GetProvidersHandlerComponents } from './handlers/get-providers.ts'
 import type { GetValueHandlerComponents } from './handlers/get-value.ts'
 import type { PutValueHandlerComponents } from './handlers/put-value.ts'
 import type { RoutingTable } from '../routing-table/index.ts'
-import type { CounterGroup, Logger, Metrics, PeerId, MetricGroup, Connection, Stream } from '@libp2p/interface'
+import type { AbortOptions, CounterGroup, Logger, Metrics, PeerId, MetricGroup, Connection, Stream } from '@libp2p/interface'
 
 export interface DHTMessageHandler {
-  handle(peerId: PeerId, msg: Message): Promise<Message | undefined>
+  handle(peerId: PeerId, msg: Message, options?: AbortOptions): Promise<Message | undefined>
 }
 
 export interface RPCInit {
@@ -27,6 +28,7 @@ export interface RPCInit {
   peerRouting: PeerRouting
   validators: Validators
   selectors: Selectors
+  recordLocks: RecordLocks
   logPrefix: string
   metricsPrefix: string
   datastorePrefix: string
@@ -71,7 +73,7 @@ export class RPC {
   /**
    * Process incoming DHT messages
    */
-  async handleMessage (peerId: PeerId, msg: Message): Promise<Message | undefined> {
+  async handleMessage (peerId: PeerId, msg: Message, options?: AbortOptions): Promise<Message | undefined> {
     // get handler & execute it
     const handler = this.handlers[msg.type]
 
@@ -84,7 +86,7 @@ export class RPC {
         [msg.type]: true
       })
 
-      return await handler.handle(peerId, msg)
+      return await handler.handle(peerId, msg, options)
     } catch (err) {
       this.metrics.errors?.increment({
         [msg.type]: true
@@ -128,7 +130,9 @@ export class RPC {
       try {
         // handle the message
         this.log('incoming %s from %p', message.type, connection.remotePeer)
-        const res = await this.handleMessage(connection.remotePeer, message)
+        const res = await this.handleMessage(connection.remotePeer, message, {
+          signal
+        })
 
         // Not all handlers will return a response
         if (res != null) {
@@ -140,7 +144,13 @@ export class RPC {
         errored = true
         stopErrorTimer?.()
 
-        this.log.error('error handling incoming message - %e', err)
+        // peers republishing an older record is routine, not a fault
+        if (err?.name === 'StaleRecordError') {
+          this.log('refused stale record from %p', connection.remotePeer)
+        } else {
+          this.log.error('error handling incoming message - %e', err)
+        }
+
         stream.abort(err)
 
         return
