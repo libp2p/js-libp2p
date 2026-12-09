@@ -76,10 +76,7 @@ class WebSocketMultiaddrConnection extends AbstractMultiaddrConnection {
   }
 
   sendReset (): void {
-    // the `close` listener stops the poll too, but the browser API only fires
-    // `close` once the closing handshake finishes, which can take a long time
-    // with an unresponsive peer. Stop now so the aborted connection is not
-    // polled (and does not emit `drain`) in the meantime
+    // browsers only fire `close` after the closing handshake, so stop polling now
     this.checkBufferedAmountTask.stop()
 
     // 1006 (abnormal closure) may not be sent in a close frame, so `close(1006)`
