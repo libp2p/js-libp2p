@@ -84,7 +84,7 @@ describe('WebSocket abort cleanup', () => {
     controller.abort()
     await rejected
 
-    // A rejected dial must not leave an orphan socket once the peer responds.
+    // a rejected dial must not leave the socket open if the server completes the handshake
     if (!socket.destroyed) {
       wss.handleUpgrade(request, socket, head, () => {})
     }
