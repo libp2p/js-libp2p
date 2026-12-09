@@ -1,10 +1,12 @@
 /* eslint-env mocha */
 /* eslint max-nested-callbacks: ["error", 6] */
 
+import { once } from 'node:events'
 import fs from 'node:fs'
 import http from 'node:http'
 import net from 'node:net'
 import { connect as connectTls } from 'node:tls'
+import { ConnectionFailedError } from '@libp2p/interface'
 import { defaultLogger } from '@libp2p/logger'
 import { getNetConfig } from '@libp2p/utils'
 import { multiaddr } from '@multiformats/multiaddr'
@@ -17,12 +19,13 @@ import pWaitFor from 'p-wait-for'
 import Sinon from 'sinon'
 import { stubInterface } from 'sinon-ts'
 import { setGlobalDispatcher, Agent } from 'undici'
-import { WebSocket } from 'ws'
+import { WebSocket, WebSocketServer } from 'ws'
 import { webSockets } from '../src/index.ts'
+import { webSocketToMaConn } from '../src/websocket-to-conn.ts'
 import type { WebSocketsInit } from '../src/index.ts'
 import type { Connection, Libp2pEvents, Listener, MetricGroup, Metrics, Transport, Upgrader, TLSCertificate } from '@libp2p/interface'
+import type { Socket } from 'node:net'
 import type { StubbedInstance } from 'sinon-ts'
-import type { WebSocketServer } from 'ws'
 
 // allow connecting to self-signed certificates
 setGlobalDispatcher(new Agent({
@@ -30,6 +33,95 @@ setGlobalDispatcher(new Agent({
     rejectUnauthorized: false
   }
 }))
+
+describe('WebSocket abort cleanup', () => {
+  let server: http.Server
+  let sockets: Set<Socket>
+  let wss: WebSocketServer
+  let ma: ReturnType<typeof multiaddr>
+
+  beforeEach(async () => {
+    sockets = new Set()
+    server = http.createServer()
+    wss = new WebSocketServer({ noServer: true })
+    server.on('connection', socket => {
+      sockets.add(socket)
+      socket.on('error', () => {})
+      socket.once('close', () => sockets.delete(socket))
+    })
+    const listening = once(server, 'listening')
+    server.listen(0, '127.0.0.1')
+    await listening
+    const address = server.address()
+    if (address == null || typeof address === 'string') {
+      throw new Error('Expected a TCP listen address')
+    }
+    ma = multiaddr(`/ip4/127.0.0.1/tcp/${address.port}/ws`)
+  })
+
+  afterEach(async () => {
+    // a failed run can leave sockets open, which would stop the server closing
+    for (const client of wss.clients) {
+      client.terminate()
+    }
+    for (const socket of sockets) {
+      socket.destroy()
+    }
+    await Promise.all([
+      new Promise<void>((resolve, reject) => wss.close(error => error != null ? reject(error) : resolve())),
+      new Promise<void>((resolve, reject) => server.close(error => error != null ? reject(error) : resolve()))
+    ])
+  })
+
+  it('closes an aborted opening dial with a delayed handshake', async () => {
+    const ws = webSockets()({ events: new TypedEventEmitter(), logger: defaultLogger() })
+    const upgrader = stubInterface<Upgrader>()
+    const controller = new AbortController()
+    const upgrade = pEvent<'upgrade', [http.IncomingMessage, Socket, Buffer]>(server, 'upgrade', { timeout: 2000, multiArgs: true })
+    const dialing = ws.dial(ma, { upgrader, signal: controller.signal })
+    const rejected = expect(dialing).to.eventually.be.rejectedWith(ConnectionFailedError, 'Could not connect')
+    const [request, socket, head] = await upgrade
+    const socketClosed = pEvent(socket, 'close', { rejectionEvents: [], timeout: 2000 })
+    expect(socket.destroyed).to.equal(false)
+    controller.abort()
+    await rejected
+
+    // a rejected dial must not leave the socket open if the server completes the handshake
+    if (!socket.destroyed) {
+      wss.handleUpgrade(request, socket, head, () => {})
+    }
+    await socketClosed
+    expect(socket.destroyed).to.equal(true)
+    expect(upgrader.upgradeOutbound).to.have.property('callCount', 0)
+  })
+
+  it('stops polling the buffered amount when aborted', () => {
+    const clock = Sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+    try {
+      const websocket = Object.assign(new EventTarget(), {
+        bufferedAmount: 2,
+        send: Sinon.stub(),
+        close: Sinon.stub()
+      })
+      const maConn = webSocketToMaConn({
+        websocket: websocket as unknown as globalThis.WebSocket,
+        remoteAddr: multiaddr('/ip4/127.0.0.1/tcp/1234/ws'),
+        direction: 'outbound',
+        log: defaultLogger().forComponent('libp2p:websockets:test'),
+        maxBufferedAmount: 1
+      })
+
+      maConn.send(Uint8Array.from([0]))
+      expect(clock.countTimers()).to.equal(1)
+
+      maConn.abort(new Error('aborted'))
+      expect(clock.countTimers()).to.equal(0)
+    } finally {
+      clock.restore()
+    }
+  })
+})
 
 describe('instantiate the transport', () => {
   it('create', () => {
