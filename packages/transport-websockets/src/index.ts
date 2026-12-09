@@ -148,9 +148,7 @@ class WebSockets implements Transport<WebSocketsDialEvents> {
     } catch (err: any) {
       try {
         websocket.close()
-      } catch {
-        // Preserve the connection failure if cleanup throws.
-      }
+      } catch {}
 
       if (options.signal?.aborted) {
         this.metrics?.dialerEvents.increment({ abort: true })
