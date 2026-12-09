@@ -50,6 +50,92 @@
   * devDependencies
     * @libp2p/peer-id-factory bumped from ^4.0.3 to ^4.0.4
 
+## [3.1.20](https://github.com/libp2p/js-libp2p/compare/ping-v3.1.19...ping-v3.1.20) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+
+## [3.1.19](https://github.com/libp2p/js-libp2p/compare/ping-v3.1.18...ping-v3.1.19) (2026-11-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.3 to ^3.2.4
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.2.0 to ^5.2.1
+    * @libp2p/peer-id bumped from ^6.0.18 to ^6.0.19
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+
+## [3.1.18](https://github.com/libp2p/js-libp2p/compare/ping-v3.1.17...ping-v3.1.18) (2026-11-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.2 to ^3.2.3
+  * devDependencies
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+
+## [3.1.17](https://github.com/libp2p/js-libp2p/compare/ping-v3.1.16...ping-v3.1.17) (2026-10-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.1 to ^3.2.2
+  * devDependencies
+    * @libp2p/utils bumped from ^7.4.4 to ^7.4.5
+
+## [3.1.16](https://github.com/libp2p/js-libp2p/compare/ping-v3.1.15...ping-v3.1.16) (2026-10-17)
+
+
+### Dependencies
+
+* bump p-event from 7.1.1 to 8.0.1 ([#3662](https://github.com/libp2p/js-libp2p/issues/3662)) ([57c4b44](https://github.com/libp2p/js-libp2p/commit/57c4b445656964fc55dffb28ebfb99d52e150a0a))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.0 to ^3.2.1
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.1.25 to ^5.2.0
+    * @libp2p/peer-id bumped from ^6.0.17 to ^6.0.18
+    * @libp2p/utils bumped from ^7.4.3 to ^7.4.4
+
+## [3.1.15](https://github.com/libp2p/js-libp2p/compare/ping-v3.1.14...ping-v3.1.15) (2026-10-16)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.3.1 to ^3.4.0
+    * @libp2p/interface-internal bumped from ^3.1.14 to ^3.2.0
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.1.24 to ^5.1.25
+    * @libp2p/peer-id bumped from ^6.0.16 to ^6.0.17
+    * @libp2p/utils bumped from ^7.4.2 to ^7.4.3
+
+## [3.1.14](https://github.com/libp2p/js-libp2p/compare/ping-v3.1.13...ping-v3.1.14) (2026-10-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/interface-internal bumped from ^3.1.13 to ^3.1.14
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.1.23 to ^5.1.24
+    * @libp2p/peer-id bumped from ^6.0.15 to ^6.0.16
+    * @libp2p/utils bumped from ^7.4.1 to ^7.4.2
+
 ## [3.1.13](https://github.com/libp2p/js-libp2p/compare/ping-v3.1.12...ping-v3.1.13) (2026-08-31)
 
 

@@ -55,6 +55,107 @@
   * dependencies
     * @libp2p/utils bumped from ^5.2.4 to ^5.2.5
 
+## [3.0.35](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.34...autonat-v3.0.35) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+    * @libp2p/peer-collections bumped from ^7.0.34 to ^7.0.35
+
+## [3.0.34](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.33...autonat-v3.0.34) (2026-11-29)
+
+
+### Bug Fixes
+
+* pass abort signals when checking if random peers are dialable ([#3744](https://github.com/libp2p/js-libp2p/issues/3744)) ([1f777ae](https://github.com/libp2p/js-libp2p/commit/1f777aef3c9b2b6a899ca311b4b8f450acd974e5))
+
+
+### Dependencies
+
+* bump major versions from dependabot ([#3737](https://github.com/libp2p/js-libp2p/issues/3737)) ([848e264](https://github.com/libp2p/js-libp2p/commit/848e2648868514e54d7477b6b6a9d4cdcb5b44e8))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.3 to ^3.2.4
+    * @libp2p/peer-collections bumped from ^7.0.33 to ^7.0.34
+    * @libp2p/peer-id bumped from ^6.0.18 to ^6.0.19
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.2.0 to ^5.2.1
+    * @libp2p/logger bumped from ^6.2.16 to ^6.2.17
+
+## [3.0.33](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.32...autonat-v3.0.33) (2026-11-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.2 to ^3.2.3
+    * @libp2p/peer-collections bumped from ^7.0.32 to ^7.0.33
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+
+## [3.0.32](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.31...autonat-v3.0.32) (2026-10-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.1 to ^3.2.2
+    * @libp2p/peer-collections bumped from ^7.0.31 to ^7.0.32
+    * @libp2p/utils bumped from ^7.4.4 to ^7.4.5
+
+## [3.0.31](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.30...autonat-v3.0.31) (2026-10-17)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.0 to ^3.2.1
+    * @libp2p/peer-collections bumped from ^7.0.30 to ^7.0.31
+    * @libp2p/peer-id bumped from ^6.0.17 to ^6.0.18
+    * @libp2p/utils bumped from ^7.4.3 to ^7.4.4
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.1.25 to ^5.2.0
+    * @libp2p/logger bumped from ^6.2.15 to ^6.2.16
+
+## [3.0.30](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.29...autonat-v3.0.30) (2026-10-16)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.3.1 to ^3.4.0
+    * @libp2p/interface-internal bumped from ^3.1.14 to ^3.2.0
+    * @libp2p/peer-collections bumped from ^7.0.29 to ^7.0.30
+    * @libp2p/peer-id bumped from ^6.0.16 to ^6.0.17
+    * @libp2p/utils bumped from ^7.4.2 to ^7.4.3
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.1.24 to ^5.1.25
+    * @libp2p/logger bumped from ^6.2.14 to ^6.2.15
+
+## [3.0.29](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.28...autonat-v3.0.29) (2026-10-10)
+
+
+### Dependencies
+
+* require main-event ^1.0.5 ([#3641](https://github.com/libp2p/js-libp2p/issues/3641)) ([e7359e5](https://github.com/libp2p/js-libp2p/commit/e7359e5f6291c56e2704d812ab1975c33c91ff3d))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/interface-internal bumped from ^3.1.13 to ^3.1.14
+    * @libp2p/peer-collections bumped from ^7.0.28 to ^7.0.29
+    * @libp2p/peer-id bumped from ^6.0.15 to ^6.0.16
+    * @libp2p/utils bumped from ^7.4.1 to ^7.4.2
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.1.23 to ^5.1.24
+    * @libp2p/logger bumped from ^6.2.13 to ^6.2.14
+
 ## [3.0.28](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.27...autonat-v3.0.28) (2026-08-31)
 
 

@@ -4,6 +4,112 @@
 
 * make sendReset synchronous to avoid unhandled rejections ([#113](https://github.com/ChainSafe/js-libp2p-yamux/issues/113)) ([232fb1b](https://github.com/ChainSafe/js-libp2p-yamux/commit/232fb1b6aec679d61a31f4b97deeed135ef6f5c4))
 
+## [8.0.11](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.10...yamux-v8.0.11) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.39 to ^7.0.40
+    * @libp2p/mplex bumped from ^12.0.39 to ^12.0.40
+
+## [8.0.10](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.9...yamux-v8.0.10) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.38 to ^7.0.39
+    * @libp2p/mplex bumped from ^12.0.38 to ^12.0.39
+
+## [8.0.9](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.8...yamux-v8.0.9) (2026-11-29)
+
+
+### Bug Fixes
+
+* **yamux:** limit data frame length to the largest stream window ([6773280](https://github.com/libp2p/js-libp2p/commit/67732803fa33845a4179b57bd15c6e51b549812f))
+* **yamux:** validate data frame length against stream window config ([#3723](https://github.com/libp2p/js-libp2p/issues/3723)) ([6773280](https://github.com/libp2p/js-libp2p/commit/67732803fa33845a4179b57bd15c6e51b549812f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.37 to ^7.0.38
+    * @libp2p/mplex bumped from ^12.0.37 to ^12.0.38
+
+## [8.0.8](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.7...yamux-v8.0.8) (2026-11-20)
+
+
+### Bug Fixes
+
+* **yamux:** send internal error go away for non-protocol errors ([#3718](https://github.com/libp2p/js-libp2p/issues/3718)) ([ff95dc5](https://github.com/libp2p/js-libp2p/commit/ff95dc546e705a23b92ddbbe15d2d6e4cef735e2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.36 to ^7.0.37
+    * @libp2p/mplex bumped from ^12.0.36 to ^12.0.37
+
+## [8.0.7](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.6...yamux-v8.0.7) (2026-10-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.4 to ^7.4.5
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.35 to ^7.0.36
+    * @libp2p/mplex bumped from ^12.0.35 to ^12.0.36
+
+## [8.0.6](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.5...yamux-v8.0.6) (2026-10-17)
+
+
+### Dependencies
+
+* bump p-event from 7.1.1 to 8.0.1 ([#3662](https://github.com/libp2p/js-libp2p/issues/3662)) ([57c4b44](https://github.com/libp2p/js-libp2p/commit/57c4b445656964fc55dffb28ebfb99d52e150a0a))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.3 to ^7.4.4
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.34 to ^7.0.35
+    * @libp2p/mplex bumped from ^12.0.34 to ^12.0.35
+
+## [8.0.5](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.4...yamux-v8.0.5) (2026-10-16)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.3.1 to ^3.4.0
+    * @libp2p/utils bumped from ^7.4.2 to ^7.4.3
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.33 to ^7.0.34
+    * @libp2p/mplex bumped from ^12.0.33 to ^12.0.34
+
+## [8.0.4](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.3...yamux-v8.0.4) (2026-10-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/utils bumped from ^7.4.1 to ^7.4.2
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.32 to ^7.0.33
+    * @libp2p/mplex bumped from ^12.0.32 to ^12.0.33
+
 ## [8.0.3](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.2...yamux-v8.0.3) (2026-09-02)
 
 

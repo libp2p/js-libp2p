@@ -653,6 +653,36 @@ describe('gossip', () => {
     expect(peerInfoB?.tags.get(topic)?.value).to.equal(100)
   })
 
+  const teardownActions = ['disconnect', 'stop']
+  teardownActions.forEach(action => {
+    it(`should remove mesh tags on ${action}`, async function () {
+      const [nodeA, nodeB] = nodes
+      const { connectionManager, peerStore } = nodeA.components
+      const peer = nodeB.components.peerId
+      const topics = ['news', 'weather']
+
+      await peerStore.merge(peer, { tags: { trusted: { value: 5 } } })
+      for (const topic of topics) {
+        nodeA.pubsub.subscribe(topic)
+        nodeB.pubsub.subscribe(topic)
+      }
+      await connectPubsubNodes(nodeA, nodeB)
+      await pWaitFor(async () => {
+        const { tags } = await peerStore.get(peer)
+        return topics.every(topic => tags.has(topic))
+      })
+
+      if (action === 'disconnect') {
+        await connectionManager.closeConnections(peer)
+      } else {
+        await nodeA.pubsub.stop()
+      }
+
+      const { tags } = await peerStore.get(peer)
+      expect(Array.from(tags.keys())).to.deep.equal(['trusted'])
+    })
+  })
+
   it('should remove the tags upon pruning', async function () {
     this.timeout(10e4)
     const nodeA = nodes[0]

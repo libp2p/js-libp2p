@@ -36,6 +36,85 @@
     * @libp2p/logger bumped from ^4.0.2 to ^4.0.3
     * @libp2p/peer-id-factory bumped from ^4.0.1 to ^4.0.2
 
+## [7.4.7](https://github.com/libp2p/js-libp2p/compare/utils-v7.4.6...utils-v7.4.7) (2026-11-29)
+
+
+### Bug Fixes
+
+* **utils:** wait for every drain in onDrain ([#3738](https://github.com/libp2p/js-libp2p/issues/3738)) ([15cea79](https://github.com/libp2p/js-libp2p/commit/15cea799590b2ecfe9792fd65d7a419589439e1b))
+
+
+### Dependencies
+
+* bump major versions from dependabot ([#3737](https://github.com/libp2p/js-libp2p/issues/3737)) ([848e264](https://github.com/libp2p/js-libp2p/commit/848e2648868514e54d7477b6b6a9d4cdcb5b44e8))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/logger bumped from ^6.2.16 to ^6.2.17
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.2.0 to ^5.2.1
+    * @libp2p/peer-id bumped from ^6.0.18 to ^6.0.19
+
+## [7.4.6](https://github.com/libp2p/js-libp2p/compare/utils-v7.4.5...utils-v7.4.6) (2026-11-20)
+
+
+### Bug Fixes
+
+* **utils:** abort the connection when aborting the muxer throws ([#3719](https://github.com/libp2p/js-libp2p/issues/3719)) ([1cb1b8e](https://github.com/libp2p/js-libp2p/commit/1cb1b8eb6d0f287b9fc819563799f98e310d5e04))
+* **utils:** classify IPv6 private ranges by parsed bytes ([#3707](https://github.com/libp2p/js-libp2p/issues/3707)) ([42064ed](https://github.com/libp2p/js-libp2p/commit/42064ed689115921b4a11df81989c360d17fb6d9))
+
+## [7.4.5](https://github.com/libp2p/js-libp2p/compare/utils-v7.4.4...utils-v7.4.5) (2026-10-19)
+
+
+### Documentation
+
+* correct queue capacity and dial overflow semantics ([#3674](https://github.com/libp2p/js-libp2p/issues/3674)) ([c57bf62](https://github.com/libp2p/js-libp2p/commit/c57bf62281c333d44dd3da74711bd15f602bdd1c))
+
+## [7.4.4](https://github.com/libp2p/js-libp2p/compare/utils-v7.4.3...utils-v7.4.4) (2026-10-17)
+
+
+### Dependencies
+
+* bump p-event from 7.1.1 to 8.0.1 ([#3662](https://github.com/libp2p/js-libp2p/issues/3662)) ([57c4b44](https://github.com/libp2p/js-libp2p/commit/57c4b445656964fc55dffb28ebfb99d52e150a0a))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/logger bumped from ^6.2.15 to ^6.2.16
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.1.25 to ^5.2.0
+    * @libp2p/peer-id bumped from ^6.0.17 to ^6.0.18
+
+## [7.4.3](https://github.com/libp2p/js-libp2p/compare/utils-v7.4.2...utils-v7.4.3) (2026-10-16)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.3.1 to ^3.4.0
+    * @libp2p/logger bumped from ^6.2.14 to ^6.2.15
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.1.24 to ^5.1.25
+    * @libp2p/peer-id bumped from ^6.0.16 to ^6.0.17
+
+## [7.4.2](https://github.com/libp2p/js-libp2p/compare/utils-v7.4.1...utils-v7.4.2) (2026-10-10)
+
+
+### Bug Fixes
+
+* **utils:** ignore byteStream messages after unwrap ([#3642](https://github.com/libp2p/js-libp2p/issues/3642)) ([776cded](https://github.com/libp2p/js-libp2p/commit/776cdedf6c943c382cab3054bfc41297bf2f5886))
+* **utils:** yield all buffered data before stream iterators end ([#3648](https://github.com/libp2p/js-libp2p/issues/3648)) ([2357117](https://github.com/libp2p/js-libp2p/commit/2357117237ff5df354c85447455f5837239a3735))
+
+
+### Dependencies
+
+* require main-event ^1.0.5 ([#3641](https://github.com/libp2p/js-libp2p/issues/3641)) ([e7359e5](https://github.com/libp2p/js-libp2p/commit/e7359e5f6291c56e2704d812ab1975c33c91ff3d))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/logger bumped from ^6.2.13 to ^6.2.14
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.1.23 to ^5.1.24
+    * @libp2p/peer-id bumped from ^6.0.15 to ^6.0.16
+
 ## [7.4.1](https://github.com/libp2p/js-libp2p/compare/utils-v7.4.0...utils-v7.4.1) (2026-08-31)
 
 

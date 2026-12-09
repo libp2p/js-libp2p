@@ -68,6 +68,117 @@
   * dependencies
     * @libp2p/peer-record bumped from ^7.0.8 to ^7.0.9
 
+## [12.0.36](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.35...peer-store-v12.0.36) (2026-12-08)
+
+
+### Bug Fixes
+
+* **peer-store:** dedupe addresses with a trailing peer id ([#3720](https://github.com/libp2p/js-libp2p/issues/3720)) ([063ed55](https://github.com/libp2p/js-libp2p/commit/063ed55b9e54ef44517009ae2fed8ae4d5ec8d01))
+* **peer-store:** preserve certified status when deduplicating addresses ([#3713](https://github.com/libp2p/js-libp2p/issues/3713)) ([f73e89f](https://github.com/libp2p/js-libp2p/commit/f73e89f418cfa9a2119d3005b49ad71eeca2058b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/peer-collections bumped from ^7.0.34 to ^7.0.35
+
+## [12.0.35](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.34...peer-store-v12.0.35) (2026-12-04)
+
+
+### Bug Fixes
+
+* **peer-store:** skip rewriting unchanged peer records ([#3753](https://github.com/libp2p/js-libp2p/issues/3753)) ([fad447b](https://github.com/libp2p/js-libp2p/commit/fad447b2d8f67b9241f3de5e2d39b955237f8e2f))
+* stop rewriting the peer record on every stream ([#3692](https://github.com/libp2p/js-libp2p/issues/3692)) ([096e3d0](https://github.com/libp2p/js-libp2p/commit/096e3d05ecd265d6ed3ddb722a05c4ab04a41522))
+
+## [12.0.34](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.33...peer-store-v12.0.34) (2026-11-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.0 to ^5.2.1
+    * @libp2p/peer-collections bumped from ^7.0.33 to ^7.0.34
+    * @libp2p/peer-id bumped from ^6.0.18 to ^6.0.19
+    * @libp2p/peer-record bumped from ^9.0.19 to ^9.0.20
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.16 to ^6.2.17
+
+## [12.0.33](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.32...peer-store-v12.0.33) (2026-11-20)
+
+
+### Bug Fixes
+
+* **peer-store:** limit the number of addresses stored per peer ([#3716](https://github.com/libp2p/js-libp2p/issues/3716)) ([f50d5b7](https://github.com/libp2p/js-libp2p/commit/f50d5b79ef08d5c18e9bb9fe4dbbd672d760fee4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/peer-collections bumped from ^7.0.32 to ^7.0.33
+
+## [12.0.32](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.31...peer-store-v12.0.32) (2026-10-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/peer-collections bumped from ^7.0.31 to ^7.0.32
+
+## [12.0.31](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.30...peer-store-v12.0.31) (2026-10-17)
+
+
+### Bug Fixes
+
+* share the key encoding across encrypters and keep RSA peer keys ([#3669](https://github.com/libp2p/js-libp2p/issues/3669)) ([95392ef](https://github.com/libp2p/js-libp2p/commit/95392efdf052c8a01f2df182b7b2b56356702c40))
+
+
+### Dependencies
+
+* bump p-event from 7.1.1 to 8.0.1 ([#3662](https://github.com/libp2p/js-libp2p/issues/3662)) ([57c4b44](https://github.com/libp2p/js-libp2p/commit/57c4b445656964fc55dffb28ebfb99d52e150a0a))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.1.25 to ^5.2.0
+    * @libp2p/peer-collections bumped from ^7.0.30 to ^7.0.31
+    * @libp2p/peer-id bumped from ^6.0.17 to ^6.0.18
+    * @libp2p/peer-record bumped from ^9.0.18 to ^9.0.19
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.15 to ^6.2.16
+
+## [12.0.30](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.29...peer-store-v12.0.30) (2026-10-16)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.1.24 to ^5.1.25
+    * @libp2p/interface bumped from ^3.3.1 to ^3.4.0
+    * @libp2p/peer-collections bumped from ^7.0.29 to ^7.0.30
+    * @libp2p/peer-id bumped from ^6.0.16 to ^6.0.17
+    * @libp2p/peer-record bumped from ^9.0.17 to ^9.0.18
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.14 to ^6.2.15
+
+## [12.0.29](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.28...peer-store-v12.0.29) (2026-10-10)
+
+
+### Dependencies
+
+* require main-event ^1.0.5 ([#3641](https://github.com/libp2p/js-libp2p/issues/3641)) ([e7359e5](https://github.com/libp2p/js-libp2p/commit/e7359e5f6291c56e2704d812ab1975c33c91ff3d))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.1.23 to ^5.1.24
+    * @libp2p/interface bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/peer-collections bumped from ^7.0.28 to ^7.0.29
+    * @libp2p/peer-id bumped from ^6.0.15 to ^6.0.16
+    * @libp2p/peer-record bumped from ^9.0.16 to ^9.0.17
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.13 to ^6.2.14
+
 ## [12.0.28](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.27...peer-store-v12.0.28) (2026-08-31)
 
 

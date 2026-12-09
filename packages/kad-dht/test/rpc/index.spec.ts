@@ -1,6 +1,7 @@
 import { start } from '@libp2p/interface'
 import { defaultLogger } from '@libp2p/logger'
 import { persistentPeerStore } from '@libp2p/peer-store'
+import { Libp2pRecord } from '@libp2p/record'
 import { streamPair } from '@libp2p/utils'
 import { expect } from 'aegir/chai'
 import { MemoryDatastore } from 'datastore-core'
@@ -14,11 +15,12 @@ import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
 import { Message, MessageType } from '../../src/message/dht.ts'
 import { PeerRouting } from '../../src/peer-routing/index.ts'
 import { Providers } from '../../src/providers.ts'
+import { RecordLocks } from '../../src/record/locks.ts'
 import { RoutingTable } from '../../src/routing-table/index.ts'
 import { RPC } from '../../src/rpc/index.ts'
-import { passthroughMapper } from '../../src/utils.ts'
+import { bufferToRecordKey, passthroughMapper } from '../../src/utils.ts'
 import { createPeerIdWithPrivateKey } from '../utils/create-peer-id.ts'
-import type { Validators } from '../../src/index.ts'
+import type { Selectors, Validators } from '../../src/index.ts'
 import type { RPCComponents } from '../../src/rpc/index.ts'
 import type { PeerAndKey } from '../utils/create-peer-id.ts'
 import type { Libp2pEvents, Connection, PeerStore } from '@libp2p/interface'
@@ -32,14 +34,17 @@ describe('rpc', () => {
   let providers: SinonStubbedInstance<Providers>
   let peerRouting: SinonStubbedInstance<PeerRouting>
   let validators: Validators
+  let selectors: Selectors
   let datastore: Datastore
   let routingTable: RoutingTable
+  let recordLocks: RecordLocks
+  let components: RPCComponents
 
   beforeEach(async () => {
     peerId = await createPeerIdWithPrivateKey()
     datastore = new MemoryDatastore()
 
-    const components: RPCComponents = {
+    components = {
       peerId: peerId.peerId,
       datastore,
       peerStore: stubInterface<PeerStore>(),
@@ -57,12 +62,16 @@ describe('rpc', () => {
     peerRouting = Sinon.createStubInstance(PeerRouting)
     routingTable = Sinon.createStubInstance(RoutingTable)
     validators = {}
+    selectors = {}
+    recordLocks = new RecordLocks()
 
     rpc = new RPC(components, {
       routingTable,
       providers,
       peerRouting,
       validators,
+      selectors,
+      recordLocks,
       logPrefix: '',
       metricsPrefix: '',
       datastorePrefix: '',
@@ -131,5 +140,52 @@ describe('rpc', () => {
     )
 
     expect(incomingStream.status).to.equal('aborted')
+  })
+
+  it('stops an incoming put waiting for a record lock when the message times out', async function () {
+    this.timeout(5000)
+
+    const key = uint8ArrayFromString('/val/hello')
+    const dsKey = bufferToRecordKey('/record', key)
+    validators.val = async () => {}
+    const timingOutRpc = new RPC(components, {
+      routingTable,
+      providers,
+      peerRouting,
+      validators,
+      selectors,
+      recordLocks,
+      logPrefix: '',
+      metricsPrefix: '',
+      datastorePrefix: '',
+      peerInfoMapper: passthroughMapper,
+      incomingMessageTimeout: 300
+    })
+
+    let release = (): void => {}
+    const held = recordLocks.run(dsKey.toString(), async () => new Promise<void>(resolve => { release = resolve }))
+
+    const [outboundStream, incomingStream] = await streamPair()
+    const msg: Partial<Message> = {
+      type: MessageType.PUT_VALUE,
+      key,
+      record: new Libp2pRecord(key, uint8ArrayFromString('world'), new Date()).serialize()
+    }
+
+    queueMicrotask(() => {
+      outboundStream.send(lp.encode.single(Message.encode(msg)))
+    })
+
+    await timingOutRpc.onIncomingStream(
+      incomingStream,
+      stubInterface<Connection>()
+    )
+
+    release()
+    await held
+    await recordLocks.run(dsKey.toString(), async () => {})
+
+    expect(incomingStream.status).to.equal('aborted')
+    expect(await datastore.has(dsKey)).to.be.false()
   })
 })

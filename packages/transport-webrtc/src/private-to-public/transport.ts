@@ -77,6 +77,10 @@ interface CertInit {
   certificateRenewalThreshold?: number
 }
 
+// re-read the clock this often while waiting to renew, so time lost to a
+// suspend delays renewal by at most this much
+const RECHECK_INTERVAL = 60 * 60 * 1000
+
 export class WebRTCDirectTransport extends WebRTCDirectBrowserTransport implements Transport, Startable {
   private certificate?: TransportCertificate
   private privateKey?: PrivateKey
@@ -214,16 +218,11 @@ export class WebRTCDirectTransport extends WebRTCDirectBrowserTransport implemen
       cert = await this.createCertificate(dsKey, keyPair)
     }
 
-    // set timeout to renew certificate
-    let renewTime = (cert.notAfter.getTime() - (this.certInit.certificateRenewalThreshold ?? DEFAULT_CERTIFICATE_RENEWAL_THRESHOLD)) - Date.now()
+    const renewAt = cert.notAfter.getTime() - (this.certInit.certificateRenewalThreshold ?? DEFAULT_CERTIFICATE_RENEWAL_THRESHOLD)
 
-    if (renewTime < 0) {
-      renewTime = 100
-    }
+    this.log('will renew TLS certificate after %d ms', Math.max(renewAt - Date.now(), 100))
 
-    this.log('will renew TLS certificate after %d ms', renewTime)
-
-    this.renewCertificateTask = setTimeout(() => {
+    const renew = (): void => {
       this.log('renewing TLS certificate')
       this.getCertificate(true)
         .then(cert => {
@@ -235,7 +234,19 @@ export class WebRTCDirectTransport extends WebRTCDirectBrowserTransport implemen
         .catch(err => {
           this.log.error('could not renew certificate - %e', err)
         })
-    }, renewTime)
+    }
+
+    const schedule = (): void => {
+      const ms = renewAt - Date.now()
+
+      if (ms > RECHECK_INTERVAL) {
+        this.renewCertificateTask = setTimeout(schedule, RECHECK_INTERVAL)
+      } else {
+        this.renewCertificateTask = setTimeout(renew, Math.max(ms, 100))
+      }
+    }
+
+    schedule()
 
     return {
       pem: cert.toString('pem'),

@@ -4,6 +4,87 @@
 
 * update all deps ([#348](https://github.com/libp2p/js-libp2p-daemon/issues/348)) ([44bf148](https://github.com/libp2p/js-libp2p-daemon/commit/44bf148f37b9f4091dc8ed26cf343e196607ebbc))
 
+## [6.0.47](https://github.com/libp2p/js-libp2p/compare/daemon-v6.0.46...daemon-v6.0.47) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-server bumped from ^9.0.46 to ^9.0.47
+
+## [6.0.46](https://github.com/libp2p/js-libp2p/compare/daemon-v6.0.45...daemon-v6.0.46) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-server bumped from ^9.0.45 to ^9.0.46
+
+## [6.0.45](https://github.com/libp2p/js-libp2p/compare/daemon-v6.0.44...daemon-v6.0.45) (2026-11-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-server bumped from ^9.0.44 to ^9.0.45
+
+## [6.0.44](https://github.com/libp2p/js-libp2p/compare/daemon-v6.0.43...daemon-v6.0.44) (2026-11-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-server bumped from ^9.0.43 to ^9.0.44
+
+## [6.0.43](https://github.com/libp2p/js-libp2p/compare/daemon-v6.0.42...daemon-v6.0.43) (2026-10-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-server bumped from ^9.0.42 to ^9.0.43
+
+## [6.0.42](https://github.com/libp2p/js-libp2p/compare/daemon-v6.0.41...daemon-v6.0.42) (2026-10-17)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-server bumped from ^9.0.41 to ^9.0.42
+
+## [6.0.41](https://github.com/libp2p/js-libp2p/compare/daemon-v6.0.40...daemon-v6.0.41) (2026-10-16)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-server bumped from ^9.0.40 to ^9.0.41
+
+## [6.0.40](https://github.com/libp2p/js-libp2p/compare/daemon-v6.0.39...daemon-v6.0.40) (2026-10-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-server bumped from ^9.0.39 to ^9.0.40
+
+## [6.0.39](https://github.com/libp2p/js-libp2p/compare/daemon-v6.0.38...daemon-v6.0.39) (2026-09-23)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-server bumped from ^9.0.38 to ^9.0.39
+
 ## [6.0.38](https://github.com/libp2p/js-libp2p/compare/daemon-v6.0.37...daemon-v6.0.38) (2026-08-31)
 
 

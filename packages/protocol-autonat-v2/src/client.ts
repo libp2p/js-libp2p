@@ -208,7 +208,9 @@ export class AutoNATv2Client implements Startable {
       this.log('starting random walk to find peers to run AutoNAT')
 
       for await (const peer of this.components.randomWalk.walk({ signal })) {
-        if (!(await this.components.connectionManager.isDialable(peer.multiaddrs))) {
+        if (!(await this.components.connectionManager.isDialable(peer.multiaddrs, {
+          signal
+        }))) {
           this.log.trace('random peer %p was not dialable %s', peer.id, peer.multiaddrs.map(ma => ma.toString()).join(', '))
 
           // skip peers we can't dial
@@ -441,11 +443,19 @@ export class AutoNATv2Client implements Startable {
 
     this.queue.add(async (options: AbortOptions) => {
       const signal = anySignal([options.signal, AbortSignal.timeout(this.timeout)])
+
+      // this signal is passed to every stream operation below so make sure we
+      // don't make a lot of noise in the logs
+      setMaxListeners(Infinity, signal)
+
       const nonce = BigInt(randomNumber(0, Number.MAX_SAFE_INTEGER))
       this.nonces.add(nonce)
 
       try {
-        await this.askPeerToVerify(connection, segment, nonce, options)
+        await this.askPeerToVerify(connection, segment, nonce, {
+          ...options,
+          signal
+        })
       } finally {
         signal.clear()
         this.nonces.delete(nonce)
@@ -454,6 +464,11 @@ export class AutoNATv2Client implements Startable {
       peerId: connection.remotePeer
     })
       .catch(err => {
+        if (err.name === 'TimeoutError') {
+          this.log('%p did not verify addresses within %dms', connection.remotePeer, this.timeout)
+          return
+        }
+
         this.log.error('error from %p verifying addresses - %e', connection.remotePeer, err)
       })
   }

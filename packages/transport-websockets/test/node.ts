@@ -4,6 +4,7 @@
 import { once } from 'node:events'
 import fs from 'node:fs'
 import http from 'node:http'
+import net from 'node:net'
 import { ConnectionFailedError } from '@libp2p/interface'
 import { defaultLogger } from '@libp2p/logger'
 import { getNetConfig } from '@libp2p/utils'
@@ -17,15 +18,12 @@ import pWaitFor from 'p-wait-for'
 import Sinon from 'sinon'
 import { stubInterface } from 'sinon-ts'
 import { setGlobalDispatcher, Agent } from 'undici'
-import { WebSocketServer } from 'ws'
+import { WebSocket, WebSocketServer } from 'ws'
 import { webSockets } from '../src/index.ts'
-import { toWebSocket } from '../src/utils.ts'
-import { webSocketToMaConn } from '../src/websocket-to-conn.ts'
 import { registerWebSocketPollTests } from './websocket-to-conn.ts'
 import type { Connection, Libp2pEvents, Listener, Transport, Upgrader, TLSCertificate } from '@libp2p/interface'
 import type { Socket } from 'node:net'
 import type { StubbedInstance } from 'sinon-ts'
-import type { WebSocket as ServerWebSocket } from 'ws'
 
 // allow connecting to self-signed certificates
 setGlobalDispatcher(new Agent({
@@ -41,7 +39,6 @@ describe('WebSocket abort cleanup', () => {
   let sockets: Set<Socket>
   let wss: WebSocketServer
   let ma: ReturnType<typeof multiaddr>
-  let uri: string
 
   beforeEach(async () => {
     sockets = new Set()
@@ -60,7 +57,6 @@ describe('WebSocket abort cleanup', () => {
       throw new Error('Expected a TCP listen address')
     }
     ma = multiaddr(`/ip4/127.0.0.1/tcp/${address.port}/ws`)
-    uri = `ws://127.0.0.1:${address.port}`
   })
 
   afterEach(async () => {
@@ -98,38 +94,6 @@ describe('WebSocket abort cleanup', () => {
     await socketClosed
     expect(socket.destroyed).to.equal(true)
     expect(upgrader.upgradeOutbound).to.have.property('callCount', 0)
-  })
-
-  async function assertAbortedSocketCloses (direction: 'inbound' | 'outbound'): Promise<void> {
-    const upgrade = once(server, 'upgrade')
-    const client = new WebSocket(uri)
-    const opened = once(client, 'open')
-    const [request, socket, head] = await upgrade
-    const serverClient = await new Promise<ServerWebSocket>(resolve => {
-      wss.handleUpgrade(request, socket, head, resolve)
-    })
-    await opened
-    const websocket = direction === 'outbound' ? client : toWebSocket(serverClient)
-    const connection = webSocketToMaConn({
-      websocket,
-      remoteAddr: ma,
-      direction,
-      log: defaultLogger().forComponent('test:websocket-abort')
-    })
-    const closed = once(websocket, 'close')
-    connection.abort(new Error('test abort'))
-    expect(connection.status).to.equal('aborted')
-    expect(websocket.readyState).not.to.equal(WebSocket.OPEN)
-    await closed
-    expect(websocket.readyState).to.equal(WebSocket.CLOSED)
-  }
-
-  it('closes the physical outbound WebSocket when its connection is aborted', async () => {
-    await assertAbortedSocketCloses('outbound')
-  })
-
-  it('closes the physical inbound WebSocket when its connection is aborted', async () => {
-    await assertAbortedSocketCloses('inbound')
   })
 })
 
@@ -215,6 +179,83 @@ describe('listen', () => {
       })
 
       void listener.listen(ma)
+    })
+
+    it('survives a client breaking the websocket protocol', async () => {
+      listener = ws.createListener({ upgrader })
+      await listener.listen(ma)
+
+      const uncaught = Sinon.spy()
+      const listeners = process.listeners('uncaughtException')
+      process.removeAllListeners('uncaughtException')
+      process.on('uncaughtException', uncaught)
+
+      try {
+        const socket = net.connect(47382, '127.0.0.1')
+        await pEvent(socket, 'connect')
+        socket.write('GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n')
+        await pEvent(socket, 'data')
+
+        // a masked close frame with code 1006, which an endpoint must never send
+        const mask = Uint8Array.from([1, 2, 3, 4])
+        const payload = Uint8Array.from([0x03, 0xee]).map((b, i) => b ^ mask[i % 4])
+        socket.write(Uint8Array.from([0x88, 0x80 | payload.length, ...mask, ...payload]))
+        await pEvent(socket, 'close')
+      } finally {
+        process.removeListener('uncaughtException', uncaught)
+        listeners.forEach(l => process.on('uncaughtException', l))
+      }
+
+      expect(uncaught.called).to.be.false()
+    })
+
+    it('closes the socket when an inbound connection is aborted', async () => {
+      listener = ws.createListener({ upgrader })
+      await listener.listen(ma)
+
+      const client = new WebSocket('ws://127.0.0.1:47382')
+
+      try {
+        await pEvent(client, 'open')
+        await pWaitFor(() => upgrader.upgradeInbound.called, { timeout: { milliseconds: 1000, message: 'upgradeInbound was not called' } })
+        const maConn = upgrader.upgradeInbound.firstCall.args[0]
+
+        const closed = pEvent(client, 'close', { timeout: 2000 })
+        maConn.abort(new Error('aborted locally'))
+        await closed
+      } finally {
+        client.terminate()
+      }
+    })
+
+    it('aborts the connection when the websocket errors', async () => {
+      listener = ws.createListener({ upgrader })
+      await listener.listen(ma)
+
+      // half open, so the client never closes its side: without an abort the
+      // server only destroys the socket when the ws close timer fires (30s)
+      const socket = net.connect({ port: 47382, host: '127.0.0.1', allowHalfOpen: true })
+
+      try {
+        await pEvent(socket, 'connect')
+        socket.write('GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n')
+        await pEvent(socket, 'data')
+        await pWaitFor(() => upgrader.upgradeInbound.called, { timeout: { milliseconds: 1000, message: 'upgradeInbound was not called' } })
+        const maConn = upgrader.upgradeInbound.firstCall.args[0]
+
+        // a masked close frame with code 1006, which an endpoint must never send
+        const mask = Uint8Array.from([1, 2, 3, 4])
+        const payload = Uint8Array.from([0x03, 0xee]).map((b, i) => b ^ mask[i % 4])
+        socket.write(Uint8Array.from([0x88, 0x80 | payload.length, ...mask, ...payload]))
+
+        await pWaitFor(() => maConn.status === 'aborted', { timeout: { milliseconds: 2000, message: 'connection was not aborted' } })
+        // the server side socket is gone, not waiting on the close timer
+        // @ts-expect-error private field
+        const wsServer: WebSocketServer = listener.wsServer
+        await pWaitFor(() => wsServer.clients.size === 0, { timeout: { milliseconds: 2000, message: 'websocket was not closed' } })
+      } finally {
+        socket.destroy()
+      }
     })
 
     it('listen on addr with /ipfs/QmHASH', async () => {

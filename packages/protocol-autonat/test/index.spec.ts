@@ -655,4 +655,34 @@ describe('autonat', () => {
       expect(message).to.have.nested.property('dialResponse.statusText', 'Could not dial')
     })
   })
+
+  describe('find random peers', () => {
+    it('should pass the caller signal when checking if a random peer is dialable', async () => {
+      addressManager.getAddressesWithMetadata.returns([{
+        multiaddr: multiaddr('/ip4/123.123.123.123/tcp/28319'),
+        verified: false,
+        type: 'observed',
+        expires: 0
+      }])
+
+      const peerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      randomWalk.walk.callsFake(async function * () {
+        yield { id: peerId, multiaddrs: [multiaddr('/ip4/124.124.124.124/tcp/28319')] }
+      })
+
+      const controller = new AbortController()
+      let abortedSignalSeen = false
+
+      connectionManager.isDialable.callsFake(async (multiaddrs, options) => {
+        controller.abort()
+        abortedSignalSeen = options?.signal?.aborted === true
+        return false
+      })
+
+      await service.findRandomPeers({ signal: controller.signal })
+
+      expect(connectionManager.isDialable.called).to.be.true()
+      expect(abortedSignalSeen).to.be.true('isDialable did not receive a signal that follows the caller signal')
+    })
+  })
 })

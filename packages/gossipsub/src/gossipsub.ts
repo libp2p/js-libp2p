@@ -557,9 +557,13 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     const { registrarTopologyIds } = this.status
     this.status = { code: GossipStatusCode.stopped }
 
+    const closePromises = []
     if (this.opts.tagMeshPeers) {
       this.removeEventListener('gossipsub:graft', this.tagMeshPeer)
       this.removeEventListener('gossipsub:prune', this.untagMeshPeer)
+      for (const peerId of this.peers.values()) {
+        closePromises.push(this.removePeerFromMesh(peerId))
+      }
     }
 
     // unregister protocol and handlers
@@ -569,7 +573,6 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     this.outboundInflightQueue.end()
 
-    const closePromises = []
     for (const outboundStream of this.streamsOutbound.values()) {
       closePromises.push(outboundStream.close())
     }
@@ -743,7 +746,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     const inboundStream = new InboundStream(stream, { maxDataLength: this.opts.maxInboundDataLength })
     this.streamsInbound.set(id, inboundStream)
 
-    this.pipePeerReadStream(peerId, inboundStream.source).catch((err) => { this.log(err) })
+    this.pipePeerReadStream(peerId, inboundStream).catch((err) => { this.log(err) })
   }
 
   /**
@@ -809,12 +812,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     }
     this.peerTopicBytes.delete(id)
 
-    // Remove this peer from the mesh
-    for (const [topicStr, peers] of this.mesh) {
-      if (peers.delete(id)) {
-        this.metrics?.onRemoveFromMesh(topicStr, ChurnReason.Dc, 1)
-      }
-    }
+    void this.removePeerFromMesh(peerId)
 
     // Remove this peer from the fanout
     for (const peers of this.fanout.values()) {
@@ -837,6 +835,27 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
     this.score.removePeer(id)
 
     this.acceptFromWhitelist.delete(id)
+  }
+
+  private async removePeerFromMesh (peerId: PeerId): Promise<void> {
+    const id = peerId.toString()
+    const tags = new Map<string, undefined>()
+    for (const [topic, peers] of this.mesh) {
+      if (peers.delete(id)) {
+        this.metrics?.onRemoveFromMesh(topic, ChurnReason.Dc, 1)
+        if (this.opts.tagMeshPeers) {
+          tags.set(topic, undefined)
+        }
+      }
+    }
+
+    if (tags.size > 0) {
+      try {
+        await this.components.peerStore.merge(peerId, { tags })
+      } catch (err) {
+        this.log.error('Error untagging mesh peer %p', peerId, err)
+      }
+    }
   }
 
   // API METHODS
@@ -898,9 +917,9 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
   /**
    * Responsible for processing each RPC message received by other peers.
    */
-  private async pipePeerReadStream (peerId: PeerId, stream: AsyncIterable<Uint8ArrayList>): Promise<void> {
+  private async pipePeerReadStream (peerId: PeerId, inboundStream: InboundStream): Promise<void> {
     try {
-      await pipe(stream, async (source) => {
+      await pipe(inboundStream.source, async (source) => {
         for await (const data of source) {
           try {
             // TODO: Check max gossip message size, before decodeRpc()
@@ -936,7 +955,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
       })
     } catch (err) {
       this.metrics?.onPeerReadStreamError()
-      this.handlePeerReadStreamError(err as Error, peerId)
+      this.handlePeerReadStreamError(err as Error, peerId, inboundStream)
     }
   }
 
@@ -944,8 +963,13 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
    * Handle error when read stream pipe throws, less of the functional use but more
    * to for testing purposes to spy on the error handling
    */
-  private handlePeerReadStreamError (err: Error, peerId: PeerId): void {
+  private handlePeerReadStreamError (err: Error, peerId: PeerId, inboundStream: InboundStream): void {
     this.log.error(err)
+    // an error on an inbound stream that is no longer the peer's entry ends
+    // that stream alone; the peer and its current inbound stream stay
+    if (this.streamsInbound.get(peerId.toString()) !== inboundStream) {
+      return
+    }
     this.onPeerDisconnected(peerId)
   }
 
@@ -1518,7 +1542,9 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
    * Handles Graft messages
    */
   private async handleGraft (id: PeerIdStr, graft: RPC.ControlGraft[]): Promise<RPC.ControlPrune[]> {
-    const prune: TopicStr[] = []
+    // a single RPC can hold many GRAFTs for the same topic, only respond with
+    // one PRUNE per topic
+    const prune = new Set<TopicStr>()
     const score = this.score.score(id)
     const now = Date.now()
     let doPX = this.opts.doPX
@@ -1550,7 +1576,7 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
       if (this.direct.has(id)) {
         this.log('GRAFT: ignoring request from direct peer %s', id)
         // this is possibly a bug from a non-reciprocal configuration; send a PRUNE
-        prune.push(topicID)
+        prune.add(topicID)
         // but don't px
         doPX = false
 
@@ -1569,14 +1595,14 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
         }
         // refresh the backoff
         this.addBackoff(id, topicID)
-        prune.push(topicID)
+        prune.add(topicID)
 
         // check the score
       } else if (score < 0) {
         // we don't GRAFT peers with negative score
         this.log('GRAFT: ignoring peer %s with negative score: score=%d, topic=%s', id, score, topicID)
         // we do send them PRUNE however, because it's a matter of protocol correctness
-        prune.push(topicID)
+        prune.add(topicID)
         // but we won't PX to them
         doPX = false
         // add/refresh backoff so that we don't reGRAFT too early even if the score decays
@@ -1586,24 +1612,27 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
         // from peers with outbound connections; this is a defensive check to restrict potential
         // mesh takeover attacks combined with love bombing
       } else if (peersInMesh.size >= this.opts.Dhi && !(this.outbound.get(id) ?? false)) {
-        prune.push(topicID)
+        prune.add(topicID)
         this.addBackoff(id, topicID)
 
         // valid graft
       } else {
         this.log('GRAFT: Add mesh link from %s in %s', id, topicID)
         this.addToMesh(id, topicID, InclusionReason.Subscribed)
-      }
 
-      this.safeDispatchEvent<MeshPeer>('gossipsub:graft', { detail: { peerId: id, topic: topicID, direction: 'inbound' } })
+        // only notify when the peer was actually added to the mesh - rejected
+        // GRAFTs do not change the mesh and listeners (e.g. peer tagging) can
+        // be expensive
+        this.safeDispatchEvent<MeshPeer>('gossipsub:graft', { detail: { peerId: id, topic: topicID, direction: 'inbound' } })
+      }
     })
 
-    if (prune.length === 0) {
+    if (prune.size === 0) {
       return []
     }
 
     const onUnsubscribe = false
-    return Promise.all(prune.map(async (topic) => this.makePrune(id, topic, doPX, onUnsubscribe)))
+    return Promise.all(Array.from(prune, async (topic) => this.makePrune(id, topic, doPX, onUnsubscribe)))
   }
 
   /**
@@ -1611,27 +1640,35 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
    */
   private async handlePrune (id: PeerIdStr, prune: RPC.ControlPrune[]): Promise<void> {
     const score = this.score.score(id)
+    // a single RPC can hold many PRUNEs for the same topic, only the first one
+    // is processed so the work done is bounded by the number of topics
+    const seenTopics = new Set<TopicStr>()
 
     for (const { topicID, backoff, peers } of prune) {
       if (topicID == null) {
         continue
       }
 
+      if (seenTopics.has(topicID)) {
+        continue
+      }
+      seenTopics.add(topicID)
+
       const peersInMesh = this.mesh.get(topicID)
       if (peersInMesh == null) {
-        return
+        continue
       }
 
       this.log('PRUNE: Remove mesh link to %s in %s', id, topicID)
       this.score.prune(id, topicID)
-      if (peersInMesh.has(id)) {
-        peersInMesh.delete(id)
+      const wasInMesh = peersInMesh.delete(id)
+      if (wasInMesh) {
         this.metrics?.onRemoveFromMesh(topicID, ChurnReason.Prune, 1)
       }
 
       // is there a backoff specified by the peer? if so obey it
       if (typeof backoff === 'number' && backoff > 0) {
-        this.doAddBackoff(id, topicID, backoff * 1000)
+        this.doAddBackoff(id, topicID, Math.min(backoff * 1000, constants.GossipsubMaxPruneBackoff))
       } else {
         this.addBackoff(id, topicID)
       }
@@ -1651,7 +1688,11 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
         }
       }
 
-      this.safeDispatchEvent<MeshPeer>('gossipsub:prune', { detail: { peerId: id, topic: topicID, direction: 'inbound' } })
+      // only notify when the peer was actually removed from the mesh -
+      // listeners (e.g. peer untagging) can be expensive
+      if (wasInMesh) {
+        this.safeDispatchEvent<MeshPeer>('gossipsub:prune', { detail: { peerId: id, topic: topicID, direction: 'inbound' } })
+      }
     }
   }
 

@@ -43,9 +43,10 @@ export interface ConnectionManagerInit {
   maxParallelDials?: number
 
   /**
-   * The maximum size the dial queue is allowed to grow to. Promises returned
-   * when dialing peers after this limit is reached will not resolve until the
-   * queue size falls beneath this size.
+   * The maximum number of dial jobs in the queue, including running jobs.
+   * Once this limit is reached, attempts to add a new dial job reject with a
+   * `DialError` instead of waiting for space. Requests that can join an
+   * existing dial job are still allowed.
    *
    * @default 500
    */
@@ -480,15 +481,21 @@ export class DefaultConnectionManager implements ConnectionManager, Startable {
 
     this.connections.set(peerId, storedConns)
 
-    // only need to store RSA public keys, all other types are embedded in the peer id
-    if (peerId.publicKey != null && peerId.type === 'RSA') {
-      await this.peerStore.patch(peerId, {
-        publicKey: peerId.publicKey
-      })
-    }
-
+    // emit before awaiting the peer store so a connection that closes meanwhile
+    // cannot emit `peer:disconnect` before `peer:connect`
     if (isNewPeer) {
       this.events.safeDispatchEvent('peer:connect', { detail: connection.remotePeer })
+    }
+
+    // only need to store RSA public keys, all other types are embedded in the peer id
+    if (peerId.publicKey != null && peerId.type === 'RSA') {
+      try {
+        await this.peerStore.patch(peerId, {
+          publicKey: peerId.publicKey
+        })
+      } catch (err) {
+        this.log.error('could not store public key of %p - %e', peerId, err)
+      }
     }
   }
 

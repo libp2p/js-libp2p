@@ -1,5 +1,95 @@
 # Changelog
 
+## [14.0.47](https://github.com/libp2p/js-libp2p/compare/interop-v14.0.46...interop-v14.0.47) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-client bumped from ^10.0.46 to ^10.0.47
+
+## [14.0.46](https://github.com/libp2p/js-libp2p/compare/interop-v14.0.45...interop-v14.0.46) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-client bumped from ^10.0.45 to ^10.0.46
+
+## [14.0.45](https://github.com/libp2p/js-libp2p/compare/interop-v14.0.44...interop-v14.0.45) (2026-11-29)
+
+
+### Dependencies
+
+* bump major versions from dependabot ([#3737](https://github.com/libp2p/js-libp2p/issues/3737)) ([848e264](https://github.com/libp2p/js-libp2p/commit/848e2648868514e54d7477b6b6a9d4cdcb5b44e8))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-client bumped from ^10.0.44 to ^10.0.45
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+
+## [14.0.44](https://github.com/libp2p/js-libp2p/compare/interop-v14.0.43...interop-v14.0.44) (2026-11-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-client bumped from ^10.0.43 to ^10.0.44
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+
+## [14.0.43](https://github.com/libp2p/js-libp2p/compare/interop-v14.0.42...interop-v14.0.43) (2026-10-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-client bumped from ^10.0.42 to ^10.0.43
+    * @libp2p/utils bumped from ^7.4.4 to ^7.4.5
+
+## [14.0.42](https://github.com/libp2p/js-libp2p/compare/interop-v14.0.41...interop-v14.0.42) (2026-10-17)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-client bumped from ^10.0.41 to ^10.0.42
+    * @libp2p/utils bumped from ^7.4.3 to ^7.4.4
+
+## [14.0.41](https://github.com/libp2p/js-libp2p/compare/interop-v14.0.40...interop-v14.0.41) (2026-10-16)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-client bumped from ^10.0.40 to ^10.0.41
+    * @libp2p/interface bumped from ^3.3.1 to ^3.4.0
+    * @libp2p/utils bumped from ^7.4.2 to ^7.4.3
+
+## [14.0.40](https://github.com/libp2p/js-libp2p/compare/interop-v14.0.39...interop-v14.0.40) (2026-10-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-client bumped from ^10.0.39 to ^10.0.40
+    * @libp2p/interface bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/utils bumped from ^7.4.1 to ^7.4.2
+
+## [14.0.39](https://github.com/libp2p/js-libp2p/compare/interop-v14.0.38...interop-v14.0.39) (2026-09-23)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-client bumped from ^10.0.38 to ^10.0.39
+
 ## [14.0.38](https://github.com/libp2p/js-libp2p/compare/interop-v14.0.37...interop-v14.0.38) (2026-08-31)
 
 

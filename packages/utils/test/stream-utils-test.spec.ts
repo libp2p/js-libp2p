@@ -287,6 +287,32 @@ describe('byte-stream', () => {
       Uint8Array.from([0, 1, 2, 3, 4, 5, 6, 7])
     )
   })
+
+  it('should not buffer data after unwrap if the message listener is not removed', async () => {
+    const [outgoing, incoming] = await streamPair()
+
+    // main-event@1.0.4 removeEventListener did not detach listeners
+    Sinon.stub(incoming, 'removeEventListener')
+
+    const maxBufferSize = 1024
+    const incomingBytes = byteStream(incoming, { maxBufferSize })
+    const unwrapped = incomingBytes.unwrap()
+
+    const [read] = await Promise.all([
+      all(unwrapped),
+      (async () => {
+        for (let i = 0; i < 4; i++) {
+          outgoing.send(new Uint8Array(512).fill(i + 1))
+          await delay(10)
+        }
+
+        await outgoing.close()
+      })()
+    ])
+
+    expect(new Uint8ArrayList(...read).byteLength).to.equal(maxBufferSize * 2)
+    expect(incoming.status).to.not.equal('aborted')
+  })
 })
 
 describe('stream-pair', () => {
@@ -481,6 +507,101 @@ describe('stream-pair', () => {
 
     await expect(outgoing.onDrain()).to.eventually.be.rejected
       .with.property('name', 'StreamResetError')
+  })
+
+  it('should wait for every drain from onDrain when backpressure is applied repeatedly', async () => {
+    const [outgoing] = await streamPair({
+      capacity: 1,
+      delay: 10
+    })
+
+    for (let i = 0; i < 3; i++) {
+      while (outgoing.send(Uint8Array.from([0, 1, 2, 3]))) {}
+
+      let drained = false
+      outgoing.addEventListener('drain', () => {
+        drained = true
+      }, {
+        once: true
+      })
+
+      await outgoing.onDrain()
+
+      expect(drained, `onDrain resolved before drain event ${i}`).to.be.true()
+    }
+  })
+
+  it('should resolve all promises from onDrain when the stream drains', async () => {
+    const [outgoing] = await streamPair({
+      capacity: 1,
+      delay: 10
+    })
+
+    while (outgoing.send(Uint8Array.from([0, 1, 2, 3]))) {}
+    await outgoing.onDrain()
+
+    while (outgoing.send(Uint8Array.from([0, 1, 2, 3]))) {}
+
+    let drained = false
+    outgoing.addEventListener('drain', () => {
+      drained = true
+    }, {
+      once: true
+    })
+
+    await expect(Promise.all([
+      outgoing.onDrain().then(() => drained),
+      outgoing.onDrain().then(() => drained)
+    ])).to.eventually.deep.equal([true, true])
+  })
+
+  it('should reject a promise from onDrain after the stream is aborted', async () => {
+    const [outgoing] = await streamPair({
+      capacity: 1,
+      delay: 10
+    })
+
+    while (outgoing.send(Uint8Array.from([0, 1, 2, 3]))) {}
+
+    outgoing.abort(new Error('Abort!'))
+
+    await expect(outgoing.onDrain({
+      signal: AbortSignal.timeout(1000)
+    })).to.eventually.be.rejected
+      .with.property('message', 'Abort!')
+  })
+
+  it('should reject a promise from onDrain after the stream is closed', async () => {
+    const [outgoing] = await streamPair()
+
+    await outgoing.close()
+
+    await expect(outgoing.onDrain({
+      signal: AbortSignal.timeout(1000)
+    })).to.eventually.be.rejected
+      .with.property('name', 'StreamClosedError')
+  })
+
+  it('should reject a promise from onDrain after the stream is aborted while waiting for a drain', async () => {
+    const [outgoing] = await streamPair({
+      capacity: 1,
+      delay: 10
+    })
+
+    while (outgoing.send(Uint8Array.from([0, 1, 2, 3]))) {}
+    await outgoing.onDrain()
+
+    while (outgoing.send(Uint8Array.from([0, 1, 2, 3]))) {}
+
+    const waiting = outgoing.onDrain()
+    outgoing.abort(new Error('Abort!'))
+
+    await expect(waiting).to.eventually.be.rejected
+      .with.property('message', 'Abort!')
+    await expect(outgoing.onDrain({
+      signal: AbortSignal.timeout(1000)
+    })).to.eventually.be.rejected
+      .with.property('message', 'Abort!')
   })
 
   it('should not throw uncaught error on drain event when stream is closed', async () => {

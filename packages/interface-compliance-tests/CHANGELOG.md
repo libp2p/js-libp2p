@@ -75,6 +75,136 @@
   * dependencies
     * @libp2p/utils bumped from ^5.2.4 to ^5.2.5
 
+## [7.0.40](https://github.com/libp2p/js-libp2p/compare/interface-compliance-tests-v7.0.39...interface-compliance-tests-v7.0.40) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/echo bumped from ^3.1.20 to ^3.1.21
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+    * libp2p bumped from ^3.5.4 to ^3.5.5
+
+## [7.0.39](https://github.com/libp2p/js-libp2p/compare/interface-compliance-tests-v7.0.38...interface-compliance-tests-v7.0.39) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * libp2p bumped from ^3.5.3 to ^3.5.4
+
+## [7.0.38](https://github.com/libp2p/js-libp2p/compare/interface-compliance-tests-v7.0.37...interface-compliance-tests-v7.0.38) (2026-11-29)
+
+
+### Dependencies
+
+* bump major versions from dependabot ([#3737](https://github.com/libp2p/js-libp2p/issues/3737)) ([848e264](https://github.com/libp2p/js-libp2p/commit/848e2648868514e54d7477b6b6a9d4cdcb5b44e8))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.0 to ^5.2.1
+    * @libp2p/echo bumped from ^3.1.19 to ^3.1.20
+    * @libp2p/interface-internal bumped from ^3.2.3 to ^3.2.4
+    * @libp2p/logger bumped from ^6.2.16 to ^6.2.17
+    * @libp2p/memory bumped from ^2.0.33 to ^2.0.34
+    * @libp2p/peer-id bumped from ^6.0.18 to ^6.0.19
+    * @libp2p/plaintext bumped from ^3.0.33 to ^3.0.34
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+    * libp2p bumped from ^3.5.2 to ^3.5.3
+
+## [7.0.37](https://github.com/libp2p/js-libp2p/compare/interface-compliance-tests-v7.0.36...interface-compliance-tests-v7.0.37) (2026-11-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/echo bumped from ^3.1.18 to ^3.1.19
+    * @libp2p/interface-internal bumped from ^3.2.2 to ^3.2.3
+    * @libp2p/memory bumped from ^2.0.32 to ^2.0.33
+    * @libp2p/plaintext bumped from ^3.0.32 to ^3.0.33
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+    * libp2p bumped from ^3.5.1 to ^3.5.2
+
+## [7.0.36](https://github.com/libp2p/js-libp2p/compare/interface-compliance-tests-v7.0.35...interface-compliance-tests-v7.0.36) (2026-10-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/echo bumped from ^3.1.17 to ^3.1.18
+    * @libp2p/interface-internal bumped from ^3.2.1 to ^3.2.2
+    * @libp2p/memory bumped from ^2.0.31 to ^2.0.32
+    * @libp2p/plaintext bumped from ^3.0.31 to ^3.0.32
+    * @libp2p/utils bumped from ^7.4.4 to ^7.4.5
+    * libp2p bumped from ^3.5.0 to ^3.5.1
+
+## [7.0.35](https://github.com/libp2p/js-libp2p/compare/interface-compliance-tests-v7.0.34...interface-compliance-tests-v7.0.35) (2026-10-17)
+
+
+### Bug Fixes
+
+* share the key encoding across encrypters and keep RSA peer keys ([#3669](https://github.com/libp2p/js-libp2p/issues/3669)) ([95392ef](https://github.com/libp2p/js-libp2p/commit/95392efdf052c8a01f2df182b7b2b56356702c40))
+
+
+### Dependencies
+
+* bump p-event from 7.1.1 to 8.0.1 ([#3662](https://github.com/libp2p/js-libp2p/issues/3662)) ([57c4b44](https://github.com/libp2p/js-libp2p/commit/57c4b445656964fc55dffb28ebfb99d52e150a0a))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.1.25 to ^5.2.0
+    * @libp2p/echo bumped from ^3.1.16 to ^3.1.17
+    * @libp2p/interface-internal bumped from ^3.2.0 to ^3.2.1
+    * @libp2p/logger bumped from ^6.2.15 to ^6.2.16
+    * @libp2p/memory bumped from ^2.0.30 to ^2.0.31
+    * @libp2p/peer-id bumped from ^6.0.17 to ^6.0.18
+    * @libp2p/plaintext bumped from ^3.0.30 to ^3.0.31
+    * @libp2p/utils bumped from ^7.4.3 to ^7.4.4
+    * libp2p bumped from ^3.4.0 to ^3.5.0
+
+## [7.0.34](https://github.com/libp2p/js-libp2p/compare/interface-compliance-tests-v7.0.33...interface-compliance-tests-v7.0.34) (2026-10-16)
+
+
+### Bug Fixes
+
+* **noise:** compare remote peer by peer id ([#3665](https://github.com/libp2p/js-libp2p/issues/3665)) ([e48eabf](https://github.com/libp2p/js-libp2p/commit/e48eabf67079adf3899637e8a8a2bcd782a6acba))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.1.24 to ^5.1.25
+    * @libp2p/echo bumped from ^3.1.15 to ^3.1.16
+    * @libp2p/interface bumped from ^3.3.1 to ^3.4.0
+    * @libp2p/interface-internal bumped from ^3.1.14 to ^3.2.0
+    * @libp2p/logger bumped from ^6.2.14 to ^6.2.15
+    * @libp2p/memory bumped from ^2.0.29 to ^2.0.30
+    * @libp2p/peer-id bumped from ^6.0.16 to ^6.0.17
+    * @libp2p/plaintext bumped from ^3.0.29 to ^3.0.30
+    * @libp2p/utils bumped from ^7.4.2 to ^7.4.3
+    * libp2p bumped from ^3.3.12 to ^3.4.0
+
+## [7.0.33](https://github.com/libp2p/js-libp2p/compare/interface-compliance-tests-v7.0.32...interface-compliance-tests-v7.0.33) (2026-10-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.1.23 to ^5.1.24
+    * @libp2p/echo bumped from ^3.1.14 to ^3.1.15
+    * @libp2p/interface bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/interface-internal bumped from ^3.1.13 to ^3.1.14
+    * @libp2p/logger bumped from ^6.2.13 to ^6.2.14
+    * @libp2p/memory bumped from ^2.0.28 to ^2.0.29
+    * @libp2p/peer-id bumped from ^6.0.15 to ^6.0.16
+    * @libp2p/plaintext bumped from ^3.0.28 to ^3.0.29
+    * @libp2p/utils bumped from ^7.4.1 to ^7.4.2
+    * libp2p bumped from ^3.3.11 to ^3.3.12
+
 ## [7.0.32](https://github.com/libp2p/js-libp2p/compare/interface-compliance-tests-v7.0.31...interface-compliance-tests-v7.0.32) (2026-09-02)
 
 

@@ -20,6 +20,12 @@ describe('selection', () => {
       ).to.eventually.be.rejected.with.property('name', 'MissingSelectorError')
     })
 
+    it('does not use Object.prototype members as selectors', async () => {
+      await expect(
+        selection.bestRecord({}, uint8ArrayFromString('/constructor/key-value'), records)
+      ).to.eventually.be.rejected.with.property('name', 'MissingSelectorError')
+    })
+
     it('throws on unknown key prefix', async () => {
       await expect(
         // @ts-expect-error invalid input

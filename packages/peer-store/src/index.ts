@@ -5,12 +5,12 @@
  */
 
 import { isPeerId } from '@libp2p/interface'
-import { peerIdFromCID } from '@libp2p/peer-id'
+import { peerIdFromPublicKey } from '@libp2p/peer-id'
 import { RecordEnvelope, PeerRecord } from '@libp2p/peer-record'
 import all from 'it-all'
 import { PersistentStore } from './store.ts'
 import type { PeerUpdate } from './store.ts'
-import type { ComponentLogger, Libp2pEvents, Logger, PeerId, PeerStore, Peer, PeerData, PeerQuery, PeerInfo, AbortOptions, ConsumePeerRecordOptions, Metrics } from '@libp2p/interface'
+import type { ComponentLogger, Libp2pEvents, Logger, PeerId, PeerStore, Peer, PeerData, PeerQuery, PeerInfo, AbortOptions, ConsumePeerRecordOptions, Metrics, Startable } from '@libp2p/interface'
 import type { Multiaddr } from '@multiformats/multiaddr'
 import type { Datastore } from 'interface-datastore'
 import type { TypedEventTarget } from 'main-event'
@@ -51,17 +51,31 @@ export interface PersistentPeerStoreInit {
    * Any peer without multiaddrs that has not been updated after this number of
    * ms will be evicted from the peer store.
    *
+   * Storing unchanged peer data only counts as an update once every
+   * `maxPeerAge / 10` ms.
+   *
    * Defaults to six hours.
    *
    * @default 21_600_000
    */
   maxPeerAge?: number
+
+  /**
+   * The maximum number of multiaddrs that will be stored for a single peer.
+   *
+   * If more addresses than this are supplied, certified addresses are kept in
+   * preference to uncertified ones, then addresses that were already stored
+   * in preference to new ones.
+   *
+   * @default 100
+   */
+  maxAddresses?: number
 }
 
 /**
  * An implementation of PeerStore that stores data in a Datastore
  */
-class PersistentPeerStore implements PeerStore {
+class PersistentPeerStore implements PeerStore, Startable {
   private readonly store: PersistentStore
   private readonly events: TypedEventTarget<Libp2pEvents>
   private readonly peerId: PeerId
@@ -72,9 +86,32 @@ class PersistentPeerStore implements PeerStore {
     this.events = components.events
     this.peerId = components.peerId
     this.store = new PersistentStore(components, init)
+
+    this.events.addEventListener('peer:connect', (evt) => {
+      this.store.markConnected(evt.detail)
+    })
+    this.events.addEventListener('peer:disconnect', (evt) => {
+      void this.#onDisconnect(evt.detail, this.store.connectionGeneration(evt.detail))
+    })
   }
 
   readonly [Symbol.toStringTag] = '@libp2p/peer-store'
+
+  start (): void {}
+
+  stop (): void {}
+
+  /**
+   * libp2p closes its connections on stop without emitting `peer:disconnect`,
+   * so once every component has stopped, record the disconnect of every peer
+   * still treated as connected. A disconnect already being recorded holds or is
+   * queued for the peer's write lock, so this also waits for it to finish
+   */
+  async afterStop (): Promise<void> {
+    await Promise.all(
+      this.store.connectedPeers().map(async ([peerId, generation]) => this.#onDisconnect(peerId, generation))
+    )
+  }
 
   async forEach (fn: (peer: Peer,) => void, query?: PeerQuery): Promise<void> {
     for await (const peer of this.store.all(query)) {
@@ -175,7 +212,7 @@ class PersistentPeerStore implements PeerStore {
     const options: AbortOptions | undefined = isPeerId(arg1) ? arg2 : arg1 === undefined ? arg2 : arg1
 
     const envelope = await RecordEnvelope.openAndCertify(buf, PeerRecord.DOMAIN, options)
-    const peerId = peerIdFromCID(envelope.publicKey.toCID())
+    const peerId = peerIdFromPublicKey(envelope.publicKey)
 
     if (expectedPeer?.equals(peerId) === false) {
       this.log('envelope peer id was not the expected peer id - expected: %p received: %p', expectedPeer, peerId)
@@ -219,6 +256,20 @@ class PersistentPeerStore implements PeerStore {
     }, options)
 
     return true
+  }
+
+  async #onDisconnect (peerId: PeerId, generation: number | undefined): Promise<void> {
+    try {
+      const release = await this.store.getWriteLock(peerId)
+
+      try {
+        await this.store.markDisconnected(peerId, generation)
+      } finally {
+        release()
+      }
+    } catch (err: any) {
+      this.log.error('could not record disconnect of %p - %e', peerId, err)
+    }
   }
 
   #emitIfUpdated (id: PeerId, result: PeerUpdate): void {
