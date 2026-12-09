@@ -44,6 +44,15 @@
   * dependencies
     * @libp2p/utils bumped from ^5.2.4 to ^5.2.5
 
+## [3.0.35](https://github.com/libp2p/js-libp2p/compare/dcutr-v3.0.34...dcutr-v3.0.35) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+
 ## [3.0.34](https://github.com/libp2p/js-libp2p/compare/dcutr-v3.0.33...dcutr-v3.0.34) (2026-11-29)
 
 

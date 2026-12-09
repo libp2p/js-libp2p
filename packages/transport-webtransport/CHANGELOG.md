@@ -96,6 +96,19 @@
   * devDependencies
     * libp2p bumped from ^1.2.2 to ^1.2.3
 
+## [6.0.48](https://github.com/libp2p/js-libp2p/compare/webtransport-v6.0.47...webtransport-v6.0.48) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/noise bumped from ^17.0.10 to ^17.0.11
+  * devDependencies
+    * @libp2p/daemon-client bumped from ^10.0.46 to ^10.0.47
+    * @libp2p/ping bumped from ^3.1.19 to ^3.1.20
+    * libp2p bumped from ^3.5.4 to ^3.5.5
+
 ## [6.0.47](https://github.com/libp2p/js-libp2p/compare/webtransport-v6.0.46...webtransport-v6.0.47) (2026-12-04)
 
 

@@ -98,6 +98,16 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [11.1.4](https://github.com/libp2p/js-libp2p/compare/floodsub-v11.1.3...floodsub-v11.1.4) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+    * @libp2p/peer-collections bumped from ^7.0.34 to ^7.0.35
+
 ## [11.1.3](https://github.com/libp2p/js-libp2p/compare/floodsub-v11.1.2...floodsub-v11.1.3) (2026-11-29)
 
 

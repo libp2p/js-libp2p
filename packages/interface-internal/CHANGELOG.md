@@ -32,6 +32,15 @@
   * dependencies
     * @libp2p/peer-collections bumped from ^5.1.3 to ^5.1.4
 
+## [3.2.5](https://github.com/libp2p/js-libp2p/compare/interface-internal-v3.2.4...interface-internal-v3.2.5) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/peer-collections bumped from ^7.0.34 to ^7.0.35
+
 ## [3.2.4](https://github.com/libp2p/js-libp2p/compare/interface-internal-v3.2.3...interface-internal-v3.2.4) (2026-11-29)
 
 

@@ -48,6 +48,15 @@
   * devDependencies
     * @libp2p/peer-id-factory bumped from ^4.0.3 to ^4.0.4
 
+## [4.1.20](https://github.com/libp2p/js-libp2p/compare/fetch-v4.1.19...fetch-v4.1.20) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+
 ## [4.1.19](https://github.com/libp2p/js-libp2p/compare/fetch-v4.1.18...fetch-v4.1.19) (2026-11-29)
 
 

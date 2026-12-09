@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.1.11](https://github.com/libp2p/js-libp2p/compare/autonat-v2-v2.1.10...autonat-v2-v2.1.11) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+    * @libp2p/peer-collections bumped from ^7.0.34 to ^7.0.35
+
 ## [2.1.10](https://github.com/libp2p/js-libp2p/compare/autonat-v2-v2.1.9...autonat-v2-v2.1.10) (2026-11-29)
 
 

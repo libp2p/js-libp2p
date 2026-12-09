@@ -106,6 +106,25 @@
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
     * @libp2p/peer-store bumped from ^10.0.9 to ^10.0.10
 
+## [16.4.13](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.12...kad-dht-v16.4.13) (2026-12-08)
+
+
+### Bug Fixes
+
+* **kad-dht:** refuse records the selector ranks below the stored one ([#3395](https://github.com/libp2p/js-libp2p/issues/3395)) ([39d978f](https://github.com/libp2p/js-libp2p/commit/39d978ffdb2fe24f6141c27ea2ee2bbba87c3612))
+* **kad-dht:** validate records before a local put ([#3767](https://github.com/libp2p/js-libp2p/issues/3767)) ([091f8e9](https://github.com/libp2p/js-libp2p/commit/091f8e946e897902df433b8d07a8f3de81edd414))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+    * @libp2p/peer-collections bumped from ^7.0.34 to ^7.0.35
+    * @libp2p/ping bumped from ^3.1.19 to ^3.1.20
+  * devDependencies
+    * @libp2p/peer-store bumped from ^12.0.35 to ^12.0.36
+
 ## [16.4.12](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.11...kad-dht-v16.4.12) (2026-12-04)
 
 
