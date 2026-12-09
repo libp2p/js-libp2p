@@ -20,7 +20,7 @@ import { stubInterface } from 'sinon-ts'
 import { setGlobalDispatcher, Agent } from 'undici'
 import { WebSocket, WebSocketServer } from 'ws'
 import { webSockets } from '../src/index.ts'
-import { registerWebSocketPollTests } from './websocket-to-conn.ts'
+import { webSocketToMaConn } from '../src/websocket-to-conn.ts'
 import type { Connection, Libp2pEvents, Listener, Transport, Upgrader, TLSCertificate } from '@libp2p/interface'
 import type { Socket } from 'node:net'
 import type { StubbedInstance } from 'sinon-ts'
@@ -31,8 +31,6 @@ setGlobalDispatcher(new Agent({
     rejectUnauthorized: false
   }
 }))
-
-registerWebSocketPollTests()
 
 describe('WebSocket abort cleanup', () => {
   let server: http.Server
@@ -93,6 +91,33 @@ describe('WebSocket abort cleanup', () => {
     await socketClosed
     expect(socket.destroyed).to.equal(true)
     expect(upgrader.upgradeOutbound).to.have.property('callCount', 0)
+  })
+
+  it('stops polling the buffered amount when aborted', () => {
+    const clock = Sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+    try {
+      const websocket = Object.assign(new EventTarget(), {
+        bufferedAmount: 2,
+        send: Sinon.stub(),
+        close: Sinon.stub()
+      })
+      const maConn = webSocketToMaConn({
+        websocket: websocket as unknown as globalThis.WebSocket,
+        remoteAddr: multiaddr('/ip4/127.0.0.1/tcp/1234/ws'),
+        direction: 'outbound',
+        log: defaultLogger().forComponent('libp2p:websockets:test'),
+        maxBufferedAmount: 1
+      })
+
+      maConn.send(Uint8Array.from([0]))
+      expect(clock.countTimers()).to.equal(1)
+
+      maConn.abort(new Error('aborted'))
+      expect(clock.countTimers()).to.equal(0)
+    } finally {
+      clock.restore()
+    }
   })
 })
 
