@@ -81,7 +81,7 @@ describe('WebSocket abort cleanup', () => {
     const dialing = ws.dial(ma, { upgrader, signal: controller.signal })
     const rejected = expect(dialing).to.eventually.be.rejectedWith(ConnectionFailedError, 'Could not connect')
     const [request, socket, head] = await upgrade
-    const socketClosed = pEvent(socket, 'close', { timeout: 2000 })
+    const socketClosed = pEvent(socket, 'close', { rejectionEvents: [], timeout: 2000 })
     expect(socket.destroyed).to.equal(false)
     controller.abort()
     await rejected
