@@ -13,7 +13,14 @@
 <h1>Interface SelectFn</h1></div>
 <section class="tsd-panel tsd-comment">
 <div class="tsd-comment tsd-typography"><p>A selector function takes a DHT key and a list of records and returns the
-index of the best record in the list</p>
+index of the best record in the list.</p>
+<p>Before a record received from a peer, passed to <code>put</code> or chosen by <code>get</code> to
+correct the local copy replaces a valid stored record, the selector for its
+namespace is called with the incoming value first and the stored value
+second. Any result other than <code>0</code> keeps the
+stored record and refuses the incoming one. A value identical to the stored
+one is stored again without consulting the selector, so republishing
+refreshes it.</p>
 </div></section>
 <section class="tsd-panel">
 <ul class="tsd-signatures">
@@ -27,7 +34,7 @@ index of the best record in the list</p>
 <li><span><span class="tsd-kind-parameter">records</span>: <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array" class="tsd-signature-type external" target="_blank">Uint8Array</a><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">number</span> <span class="tsd-signature-symbol">|</span> <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Promise" class="tsd-signature-type external" target="_blank">Promise</a><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">&gt;</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/libp2p/js-libp2p/blob/904a23ce5855a490cf6e12370bf042c636d0992b/packages/kad-dht/src/index.ts#L401">kad-dht/src/index.ts:401</a></li></ul></aside></div></li></ul></section></div>
+<li>Defined in <a href="https://github.com/libp2p/js-libp2p/blob/3dc5dac62ea9a4f342b4d8ce1b69229de42d1e0f/packages/kad-dht/src/index.ts#L417">kad-dht/src/index.ts:417</a></li></ul></aside></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
