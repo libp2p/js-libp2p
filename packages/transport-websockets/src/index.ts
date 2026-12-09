@@ -67,6 +67,17 @@ export interface WebSocketsInit extends AbortOptions {
    * @default 500
    */
   bufferedAmountPollInterval?: number
+
+  /**
+   * An optional number in ms that each stage of an inbound handshake may take,
+   * after which the socket will be closed. For /ws that is from accept until
+   * the WebSocket upgrade, for /tls/ws it is the first byte, the TLS handshake
+   * (unless `https.handshakeTimeout` is set) and then the WebSocket upgrade.
+   * Pass 0 to disable, which leaves Node's default TLS handshake timeout
+   *
+   * @default 15_000
+   */
+  inboundHandshakeTimeout?: number
 }
 
 export interface WebSocketsComponents {

@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import fs from 'node:fs'
 import http from 'node:http'
 import net from 'node:net'
+import { connect as connectTls } from 'node:tls'
 import { ConnectionFailedError } from '@libp2p/interface'
 import { defaultLogger } from '@libp2p/logger'
 import { getNetConfig } from '@libp2p/utils'
@@ -21,7 +22,8 @@ import { setGlobalDispatcher, Agent } from 'undici'
 import { WebSocket, WebSocketServer } from 'ws'
 import { webSockets } from '../src/index.ts'
 import { webSocketToMaConn } from '../src/websocket-to-conn.ts'
-import type { Connection, Libp2pEvents, Listener, Transport, Upgrader, TLSCertificate } from '@libp2p/interface'
+import type { WebSocketsInit } from '../src/index.ts'
+import type { Connection, Libp2pEvents, Listener, MetricGroup, Metrics, Transport, Upgrader, TLSCertificate } from '@libp2p/interface'
 import type { Socket } from 'node:net'
 import type { StubbedInstance } from 'sinon-ts'
 
@@ -396,6 +398,254 @@ describe('listen', () => {
       await listener.listen(ma)
       await listener.close()
     })
+  })
+})
+
+describe('inbound handshake timeout', () => {
+  const inboundHandshakeTimeout = 200
+  let upgrader: StubbedInstance<Upgrader>
+  let metrics: StubbedInstance<MetricGroup>
+  let listener: Listener | undefined
+
+  async function listen (ma: string, init: WebSocketsInit = {}): Promise<number> {
+    const ws = webSockets({ inboundHandshakeTimeout, ...init })({
+      events: new TypedEventEmitter(),
+      logger: defaultLogger(),
+      metrics: stubInterface<Metrics>({
+        registerMetricGroup: () => metrics
+      })
+    })
+    listener = ws.createListener({ upgrader })
+    await listener.listen(multiaddr(ma))
+
+    return Number(getNetConfig(listener.getAddrs()[0]).port)
+  }
+
+  async function connect (port: number): Promise<net.Socket> {
+    const socket = net.connect(port, '127.0.0.1')
+    await pEvent(socket, 'connect')
+
+    return socket
+  }
+
+  async function delay (ms: number): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve, ms))
+  }
+
+  function handshakeTimeouts (): number {
+    return metrics.increment.getCalls().filter(call => Object.keys(call.args[0]).some(key => key.endsWith('handshake_timeout'))).length
+  }
+
+  const tls = {
+    https: {
+      cert: fs.readFileSync('./test/fixtures/certificate.pem'),
+      key: fs.readFileSync('./test/fixtures/key.pem')
+    }
+  }
+
+  beforeEach(() => {
+    upgrader = stubInterface<Upgrader>({
+      upgradeInbound: Sinon.stub().resolves()
+    })
+    metrics = stubInterface<MetricGroup>()
+  })
+
+  afterEach(async () => {
+    await listener?.close()
+    listener = undefined
+  })
+
+  it('closes an inbound socket that sends no data', async () => {
+    const socket = await connect(await listen('/ip4/127.0.0.1/tcp/0/ws'))
+
+    try {
+      await pEvent(socket, 'close', { timeout: inboundHandshakeTimeout * 10 })
+      expect(handshakeTimeouts()).to.equal(1)
+    } finally {
+      socket.destroy()
+    }
+  })
+
+  it('closes an inbound socket that does not finish the HTTP upgrade request', async () => {
+    const socket = await connect(await listen('/ip4/127.0.0.1/tcp/0/ws'))
+
+    try {
+      socket.write('GET / HTTP/1.1\r\n')
+      await pEvent(socket, 'close', { timeout: inboundHandshakeTimeout * 10 })
+    } finally {
+      socket.destroy()
+    }
+  })
+
+  it('closes an inbound socket that sends the upgrade request too slowly', async () => {
+    const socket = await connect(await listen('/ip4/127.0.0.1/tcp/0/ws'))
+    socket.on('error', () => {})
+    const request = 'GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n'
+    let sent = 0
+    const interval = setInterval(() => {
+      if (!socket.destroyed) {
+        socket.write(request.charAt(sent++))
+      }
+    }, inboundHandshakeTimeout / 10)
+
+    try {
+      await pEvent(socket, 'close', { rejectionEvents: [], timeout: inboundHandshakeTimeout * 10 })
+    } finally {
+      clearInterval(interval)
+      socket.destroy()
+    }
+  })
+
+  it('closes an inbound socket that only sends requests without an upgrade', async () => {
+    const socket = await connect(await listen('/ip4/127.0.0.1/tcp/0/ws'))
+    socket.on('error', () => {})
+    socket.resume()
+    const interval = setInterval(() => {
+      if (!socket.destroyed) {
+        socket.write('GET / HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n')
+      }
+    }, inboundHandshakeTimeout / 2)
+
+    try {
+      await pEvent(socket, 'close', { rejectionEvents: [], timeout: inboundHandshakeTimeout * 10 })
+    } finally {
+      clearInterval(interval)
+      socket.destroy()
+    }
+  })
+
+  it('closes an inbound socket that does not finish the TLS handshake', async () => {
+    const socket = await connect(await listen('/ip4/127.0.0.1/tcp/0/tls/ws', tls))
+
+    try {
+      // the first byte of a TLS handshake record
+      socket.write(Uint8Array.from([0x16]))
+      await pEvent(socket, 'close', { timeout: inboundHandshakeTimeout * 10 })
+      expect(handshakeTimeouts()).to.equal(1)
+    } finally {
+      socket.destroy()
+    }
+  })
+
+  it('closes an inbound socket that does not send an upgrade request after the TLS handshake', async () => {
+    const port = await listen('/ip4/127.0.0.1/tcp/0/tls/ws', tls)
+    const socket = connectTls({ port, host: '127.0.0.1', rejectUnauthorized: false })
+
+    try {
+      await pEvent(socket, 'secureConnect')
+      await pEvent(socket, 'close', { timeout: inboundHandshakeTimeout * 10 })
+    } finally {
+      socket.destroy()
+    }
+  })
+
+  it('keeps a websocket open after the handshake timeout', async () => {
+    const port = await listen('/ip4/127.0.0.1/tcp/0/ws')
+    const client = new WebSocket(`ws://127.0.0.1:${port}`)
+
+    try {
+      await pEvent(client, 'open')
+      await pWaitFor(() => upgrader.upgradeInbound.called, { timeout: { milliseconds: 1000, message: 'upgradeInbound was not called' } })
+      await delay(inboundHandshakeTimeout * 3)
+
+      expect(client.readyState).to.equal(WebSocket.OPEN)
+    } finally {
+      client.terminate()
+    }
+  })
+
+  it('keeps a secure websocket open after the handshake timeout', async () => {
+    const port = await listen('/ip4/127.0.0.1/tcp/0/tls/ws', tls)
+    const client = new WebSocket(`wss://127.0.0.1:${port}`, { rejectUnauthorized: false })
+
+    try {
+      await pEvent(client, 'open')
+      await pWaitFor(() => upgrader.upgradeInbound.called, { timeout: { milliseconds: 1000, message: 'upgradeInbound was not called' } })
+      await delay(inboundHandshakeTimeout * 3)
+
+      expect(client.readyState).to.equal(WebSocket.OPEN)
+    } finally {
+      client.terminate()
+    }
+  })
+
+  for (const timeout of [0, Infinity, 2 ** 31]) {
+    it(`does not close inbound sockets with an inboundHandshakeTimeout of ${timeout}`, async () => {
+      const socket = await connect(await listen('/ip4/127.0.0.1/tcp/0/ws', {
+        inboundHandshakeTimeout: timeout
+      }))
+      let closed = false
+      socket.on('close', () => { closed = true })
+
+      try {
+        await delay(inboundHandshakeTimeout * 3)
+
+        expect(closed).to.be.false()
+      } finally {
+        socket.destroy()
+      }
+    })
+  }
+
+  it('uses https.handshakeTimeout for the TLS handshake when it is set', async () => {
+    const socket = await connect(await listen('/ip4/127.0.0.1/tcp/0/tls/ws', {
+      https: {
+        ...tls.https,
+        handshakeTimeout: 60_000
+      }
+    }))
+    let closed = false
+    socket.on('close', () => { closed = true })
+
+    try {
+      // the first byte of a TLS handshake record
+      socket.write(Uint8Array.from([0x16]))
+      await delay(inboundHandshakeTimeout * 3)
+
+      expect(closed).to.be.false()
+    } finally {
+      socket.destroy()
+    }
+  })
+
+  it('does not time out inbound sockets that were reset before they were accepted', async () => {
+    const port = await listen('/ip4/127.0.0.1/tcp/0/ws')
+
+    await Promise.all(Array.from({ length: 20 }, async () => {
+      const socket = await connect(port)
+      socket.resetAndDestroy()
+    }))
+
+    await delay(inboundHandshakeTimeout * 3)
+
+    expect(handshakeTimeouts()).to.equal(0)
+  })
+
+  it('closes inbound sockets that have not sent any data when the listener closes', async () => {
+    const socket = await connect(await listen('/ip4/127.0.0.1/tcp/0/ws', {
+      inboundHandshakeTimeout: 60_000
+    }))
+
+    try {
+      // @ts-expect-error private field
+      const server: net.Server = listener.server
+      await pWaitFor(async () => {
+        const count = await new Promise<number>((resolve, reject) => {
+          server.getConnections((err, count) => { err == null ? resolve(count) : reject(err) })
+        })
+
+        return count === 1
+      }, { timeout: { milliseconds: 1000, message: 'socket was not accepted' } })
+
+      const closed = pEvent(socket, 'close', { timeout: 1000 })
+      const closing = listener?.close()
+      listener = undefined
+
+      await closed
+      await closing
+    } finally {
+      socket.destroy()
+    }
   })
 })
 
