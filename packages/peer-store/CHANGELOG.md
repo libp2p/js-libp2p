@@ -68,6 +68,13 @@
   * dependencies
     * @libp2p/peer-record bumped from ^7.0.8 to ^7.0.9
 
+## [12.0.37](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.36...peer-store-v12.0.37) (2026-12-10)
+
+
+### Bug Fixes
+
+* **peer-store:** restore expired addresses when they are stored again ([#3773](https://github.com/libp2p/js-libp2p/issues/3773)) ([34ef0c0](https://github.com/libp2p/js-libp2p/commit/34ef0c0c4e34e715f60403af26e2f4f0f34b502d))
+
 ## [12.0.36](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.35...peer-store-v12.0.36) (2026-12-08)
 
 

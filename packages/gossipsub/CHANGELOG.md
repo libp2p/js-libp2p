@@ -1,5 +1,14 @@
 # Changelog
 
+## [17.2.6](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.5...gossipsub-v17.2.6) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/peer-store bumped from ^12.0.36 to ^12.0.37
+
 ## [17.2.5](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.4...gossipsub-v17.2.5) (2026-12-08)
 
 

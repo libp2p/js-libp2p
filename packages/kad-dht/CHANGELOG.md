@@ -106,6 +106,15 @@
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
     * @libp2p/peer-store bumped from ^10.0.9 to ^10.0.10
 
+## [16.4.14](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.13...kad-dht-v16.4.14) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/peer-store bumped from ^12.0.36 to ^12.0.37
+
 ## [16.4.13](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.12...kad-dht-v16.4.13) (2026-12-08)
 
 

@@ -111,6 +111,15 @@
     * @libp2p/websockets bumped from ^8.0.14 to ^8.0.15
     * libp2p bumped from ^1.2.2 to ^1.2.3
 
+## [8.0.1](https://github.com/libp2p/js-libp2p/compare/webrtc-v8.0.0...webrtc-v8.0.1) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/noise bumped from ^17.0.11 to ^17.0.12
+
 ## [8.0.0](https://github.com/libp2p/js-libp2p/compare/webrtc-v7.0.6...webrtc-v8.0.0) (2026-12-08)
 
 
