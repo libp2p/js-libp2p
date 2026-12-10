@@ -30,7 +30,7 @@ export async function toPeerPB (peerId: PeerId, data: Partial<PeerData>, strateg
   if (existingPeer != null && !peerId.equals(existingPeer.id)) {
     throw new InvalidParametersError('peer id did not match existing peer id')
   }
-
+  let addresses: Address[] = [...(existingPeer?.addresses ?? [])]
   let addresses: Address[] = existingPeer?.addresses ?? []
   let protocols = new Set<string>(existingPeer?.protocols ?? [])
   let metadata: Map<string, Uint8Array> = new Map(existingPeer?.metadata)
