@@ -30,7 +30,7 @@ export async function toPeerPB (peerId: PeerId, data: Partial<PeerData>, strateg
     throw new InvalidParametersError('peer id did not match existing peer id')
   }
 
-  let addresses: Address[] = existingPeer?.addresses ?? []
+  let addresses: Address[] = [...(existingPeer?.addresses ?? [])]
   let protocols = new Set<string>(existingPeer?.protocols ?? [])
   let metadata: Map<string, Uint8Array> = new Map(existingPeer?.metadata)
   let tags: Map<string, Tag> = existingPeer?.tags ?? new Map()
@@ -162,14 +162,15 @@ export async function toPeerPB (peerId: PeerId, data: Partial<PeerData>, strateg
     peerRecordEnvelope
   }
 
-  // add observed addresses to multiaddrs
+  // add observed addresses to multiaddrs, expired addresses count as new
+  const unexpired = new Set(existingPeer?.addresses.map(({ multiaddr }) => uint8ArrayToString(multiaddr.bytes, 'base64')))
   const observed = new Map<string, number>()
 
   for (const existingAddr of options.existingPeer?.peerPB.addresses ?? []) {
     const key = uint8ArrayToString(existingAddr.multiaddr, 'base64')
 
     // keep the first value for each address
-    if (existingAddr.observed != null && !observed.has(key)) {
+    if (existingAddr.observed != null && unexpired.has(key) && !observed.has(key)) {
       observed.set(key, existingAddr.observed)
     }
   }
