@@ -7,7 +7,7 @@ import { pEvent } from 'p-event'
 import Sinon from 'sinon'
 import { Uint8ArrayList } from 'uint8arraylist'
 import { streamPair } from '../src/stream-pair.ts'
-import { echo, pipe, messageStreamToDuplex, byteStream } from '../src/stream-utils.ts'
+import { echo, pipe, messageStreamToDuplex, byteStream, lpStream } from '../src/stream-utils.ts'
 
 describe('messageStreamToDuplex', () => {
   it('should source all reads', async () => {
@@ -662,5 +662,49 @@ describe('stream-pair', () => {
     }).to.throw().with.property('name', 'StreamStateError')
 
     outgoing.abort(new Error('cleanup'))
+  })
+})
+
+describe('lp-stream', () => {
+  async function readWithin (read: Promise<Uint8ArrayList>, ms = 1000): Promise<Uint8ArrayList> {
+    return Promise.race([
+      read,
+      delay(ms).then(async () => { throw new Error('read never settled') })
+    ])
+  }
+
+  it('should reject a length prefix longer than maxLengthLength', async () => {
+    const [outgoing, incoming] = await streamPair()
+    const lp = lpStream(incoming, { maxLengthLength: 2 })
+    const read = readWithin(lp.read())
+
+    outgoing.send(new Uint8Array(3).fill(0x80))
+
+    await expect(read).to.eventually.be.rejected
+      .with.property('name', 'InvalidDataLengthLengthError')
+  })
+
+  it('should reject a length prefix longer than a varint length without a limit', async () => {
+    const [outgoing, incoming] = await streamPair()
+    const lp = lpStream(incoming)
+    const read = readWithin(lp.read())
+
+    outgoing.send(new Uint8Array(16).fill(0x80))
+
+    await expect(read).to.eventually.be.rejected
+      .with.property('name', 'InvalidDataLengthLengthError')
+  })
+
+  it('should read a message whose length prefix is maxLengthLength bytes long', async () => {
+    const [outgoing, incoming] = await streamPair()
+    const lp = lpStream(incoming, { maxLengthLength: 2 })
+    const data = new Uint8Array(200).fill(1)
+
+    const [read] = await Promise.all([
+      readWithin(lp.read()),
+      lpStream(outgoing).write(data)
+    ])
+
+    expect(read.subarray()).to.equalBytes(data)
   })
 })
