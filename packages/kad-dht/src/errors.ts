@@ -27,3 +27,14 @@ export class MissingSelectorError extends Error {
     this.name = 'MissingSelectorError'
   }
 }
+
+/**
+ * A record was refused because the one already stored for its key is preferred
+ * by the namespace selector
+ */
+export class StaleRecordError extends Error {
+  constructor (message = 'A preferred record is already stored for this key') {
+    super(message)
+    this.name = 'StaleRecordError'
+  }
+}

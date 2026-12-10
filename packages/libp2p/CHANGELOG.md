@@ -110,6 +110,67 @@
     * @libp2p/tcp bumped from ^9.0.14 to ^9.0.15
     * @libp2p/websockets bumped from ^8.0.14 to ^8.0.15
 
+## [3.5.5](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.5.4...libp2p-v3.5.5) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+    * @libp2p/peer-collections bumped from ^7.0.34 to ^7.0.35
+    * @libp2p/peer-store bumped from ^12.0.35 to ^12.0.36
+
+## [3.5.4](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.5.3...libp2p-v3.5.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* do not throw on non-network addresses in address manager ([#3726](https://github.com/libp2p/js-libp2p/issues/3726)) ([849f0a5](https://github.com/libp2p/js-libp2p/commit/849f0a5eb6a3f2562f609a747c1a1724176c3155))
+* stop rewriting the peer record on every stream ([#3692](https://github.com/libp2p/js-libp2p/issues/3692)) ([096e3d0](https://github.com/libp2p/js-libp2p/commit/096e3d05ecd265d6ed3ddb722a05c4ab04a41522))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/peer-store bumped from ^12.0.34 to ^12.0.35
+
+## [3.5.3](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.5.2...libp2p-v3.5.3) (2026-11-29)
+
+
+### Bug Fixes
+
+* stop random walk loop when the node shuts down ([#3742](https://github.com/libp2p/js-libp2p/issues/3742)) ([19dc7bb](https://github.com/libp2p/js-libp2p/commit/19dc7bbd434082d19892feff97d6d4070e8c427b))
+
+
+### Dependencies
+
+* bump major versions from dependabot ([#3737](https://github.com/libp2p/js-libp2p/issues/3737)) ([848e264](https://github.com/libp2p/js-libp2p/commit/848e2648868514e54d7477b6b6a9d4cdcb5b44e8))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.0 to ^5.2.1
+    * @libp2p/interface-internal bumped from ^3.2.3 to ^3.2.4
+    * @libp2p/logger bumped from ^6.2.16 to ^6.2.17
+    * @libp2p/multistream-select bumped from ^7.0.33 to ^7.0.34
+    * @libp2p/peer-collections bumped from ^7.0.33 to ^7.0.34
+    * @libp2p/peer-id bumped from ^6.0.18 to ^6.0.19
+    * @libp2p/peer-store bumped from ^12.0.33 to ^12.0.34
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+
+## [3.5.2](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.5.1...libp2p-v3.5.2) (2026-11-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.2 to ^3.2.3
+    * @libp2p/multistream-select bumped from ^7.0.32 to ^7.0.33
+    * @libp2p/peer-collections bumped from ^7.0.32 to ^7.0.33
+    * @libp2p/peer-store bumped from ^12.0.32 to ^12.0.33
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+
 ## [3.5.1](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.5.0...libp2p-v3.5.1) (2026-10-19)
 
 

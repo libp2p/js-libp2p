@@ -76,7 +76,19 @@ class WebSocketMultiaddrConnection extends AbstractMultiaddrConnection {
   }
 
   sendReset (): void {
-    this.websocket.close(1006) // abnormal closure
+    // `close` may not fire until the closing handshake completes, so stop polling now
+    this.checkBufferedAmountTask.stop()
+
+    // 1006 (abnormal closure) may not be sent in a close frame, so `close(1006)`
+    // throws. `ws` sockets can be torn down without a closing handshake, the
+    // browser API can only start one
+    const websocket: WebSocket & { terminate?(): void } = this.websocket
+
+    if (typeof websocket.terminate === 'function') {
+      websocket.terminate()
+    } else {
+      websocket.close()
+    }
   }
 
   async sendClose (options?: AbortOptions): Promise<void> {

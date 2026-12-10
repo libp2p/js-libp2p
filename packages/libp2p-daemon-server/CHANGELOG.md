@@ -4,6 +4,53 @@
 
 * bump aegir from 46.0.5 to 47.0.21 ([#343](https://github.com/libp2p/js-libp2p-daemon/issues/343)) ([704c22f](https://github.com/libp2p/js-libp2p-daemon/commit/704c22f102362c6036642a73979d262e1214baa5))
 
+## [9.0.47](https://github.com/libp2p/js-libp2p/compare/daemon-server-v9.0.46...daemon-server-v9.0.47) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/gossipsub bumped from ^17.2.4 to ^17.2.5
+    * @libp2p/kad-dht bumped from ^16.4.12 to ^16.4.13
+
+## [9.0.46](https://github.com/libp2p/js-libp2p/compare/daemon-server-v9.0.45...daemon-server-v9.0.46) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/gossipsub bumped from ^17.2.3 to ^17.2.4
+    * @libp2p/kad-dht bumped from ^16.4.11 to ^16.4.12
+
+## [9.0.45](https://github.com/libp2p/js-libp2p/compare/daemon-server-v9.0.44...daemon-server-v9.0.45) (2026-11-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.0 to ^5.2.1
+    * @libp2p/gossipsub bumped from ^17.2.2 to ^17.2.3
+    * @libp2p/kad-dht bumped from ^16.4.10 to ^16.4.11
+    * @libp2p/logger bumped from ^6.2.16 to ^6.2.17
+    * @libp2p/peer-id bumped from ^6.0.18 to ^6.0.19
+    * @libp2p/tcp bumped from ^11.0.33 to ^11.0.34
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+
+## [9.0.44](https://github.com/libp2p/js-libp2p/compare/daemon-server-v9.0.43...daemon-server-v9.0.44) (2026-11-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/gossipsub bumped from ^17.2.1 to ^17.2.2
+    * @libp2p/kad-dht bumped from ^16.4.9 to ^16.4.10
+    * @libp2p/tcp bumped from ^11.0.32 to ^11.0.33
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+
 ## [9.0.43](https://github.com/libp2p/js-libp2p/compare/daemon-server-v9.0.42...daemon-server-v9.0.43) (2026-10-19)
 
 

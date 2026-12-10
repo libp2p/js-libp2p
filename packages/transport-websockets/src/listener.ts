@@ -7,12 +7,12 @@ import { WebSockets, WebSocketsSecure } from '@multiformats/multiaddr-matcher'
 import { TypedEventEmitter, setMaxListeners } from 'main-event'
 import { pEvent } from 'p-event'
 import * as ws from 'ws'
+import { INBOUND_HANDSHAKE_TIMEOUT, MAX_TIMER_DELAY } from './constants.ts'
 import { toWebSocket } from './utils.ts'
 import { webSocketToMaConn } from './websocket-to-conn.ts'
 import type { ComponentLogger, Logger, Listener, ListenerEvents, CreateListenerOptions, CounterGroup, MetricGroup, Metrics, TLSCertificate, Libp2pEvents, Upgrader, MultiaddrConnection } from '@libp2p/interface'
 import type { Multiaddr } from '@multiformats/multiaddr'
 import type { TypedEventTarget } from 'main-event'
-import type { EventEmitter } from 'node:events'
 import type { Server } from 'node:http'
 import type { Duplex } from 'node:stream'
 import type tls from 'node:tls'
@@ -31,6 +31,7 @@ export interface WebSocketListenerInit extends CreateListenerOptions {
   https?: http.ServerOptions
   maxBufferedAmount?: number
   bufferedAmountPollInterval?: number
+  inboundHandshakeTimeout?: number
 }
 
 export interface WebSocketListenerMetrics {
@@ -46,6 +47,8 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
   private readonly wsServer: ws.WebSocketServer
   private readonly metrics: WebSocketListenerMetrics
   private readonly sockets: Set<net.Socket>
+  private readonly handshakeTimeouts: WeakMap<Duplex, ReturnType<typeof setTimeout>>
+  private readonly inboundHandshakeTimeout: number
   private readonly upgrader: Upgrader
   private readonly httpOptions?: http.ServerOptions
   private readonly httpsOptions?: https.ServerOptions
@@ -67,7 +70,9 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
     this.httpsOptions = init.https ?? init.http
     this.maxBufferedAmount = init.maxBufferedAmount
     this.bufferedAmountPollInterval = init.bufferedAmountPollInterval
+    this.inboundHandshakeTimeout = toTimerDelay(init.inboundHandshakeTimeout ?? INBOUND_HANDSHAKE_TIMEOUT)
     this.sockets = new Set()
+    this.handshakeTimeouts = new WeakMap()
     this.shutdownController = new AbortController()
     setMaxListeners(Infinity, this.shutdownController.signal)
 
@@ -105,6 +110,7 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
       })
     }
 
+    // sockets start paused so their first byte can pick the http or https server
     this.server = net.createServer({
       pauseOnConnect: true
     }, (socket) => {
@@ -121,22 +127,22 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
 
   async onSocketConnection (socket: net.Socket): Promise<void> {
     this.metrics.events?.increment({ [`${this.addr} connection`]: true })
+    this.trackSocket(socket)
+    this.startHandshakeTimeout(socket)
 
-    let buffer = socket.read(1)
+    const buffer = await readFirstByte(socket)
 
     if (buffer == null) {
-      await pEvent(socket, 'readable')
-      buffer = socket.read(1)
+      this.log.trace('inbound socket from %s:%s closed without sending any data', socket.remoteAddress, socket.remotePort)
+      socket.destroy()
+      return
     }
 
-    // determine if this is an HTTP(s) request
-    const byte = buffer[0]
-    let server: EventEmitter | undefined = this.http
-
+    // a TLS handshake starts with a non-printable byte, an HTTP request with a printable one
     // https://github.com/mscdex/httpolyglot/blob/1c6c4af65f4cf95a32c918d0fdcc532e0c095740/lib/index.js#L92
-    if (byte < 32 || byte >= 127) {
-      server = this.https
-    }
+    const byte = buffer[0]
+    const isTls = byte < 32 || byte >= 127
+    const server = isTls ? this.https : this.http
 
     if (server == null) {
       this.log.error('no appropriate listener configured for byte %d', byte)
@@ -144,7 +150,22 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
       return
     }
 
-    // store the socket so we can close it when the listener closes
+    if (isTls) {
+      // the https server times the TLS handshake, then the TLS socket gets its own timer
+      this.stopHandshakeTimeout(socket)
+    }
+
+    // put the byte back so the server reads the whole request
+    socket.unshift(buffer)
+
+    // the http and https servers never listen themselves, they are handed sockets here
+    server.emit('connection', socket)
+  }
+
+  /**
+   * Tracks the socket so the listener can close it, and counts its events
+   */
+  private trackSocket (socket: net.Socket): void {
     this.sockets.add(socket)
 
     socket.on('close', () => {
@@ -165,17 +186,55 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
     socket.once('end', () => {
       this.metrics.events?.increment({ [`${this.addr} end`]: true })
     })
+  }
 
-    // re-queue first data chunk
-    socket.unshift(buffer)
+  /**
+   * Destroys the socket unless stopHandshakeTimeout is called in time
+   */
+  private startHandshakeTimeout (socket: net.Socket): void {
+    if (this.inboundHandshakeTimeout === 0) {
+      return
+    }
 
-    // hand the socket off to the appropriate server
-    server.emit('connection', socket)
+    this.handshakeTimeouts.set(socket, setTimeout(() => {
+      this.onHandshakeTimeout(socket)
+    }, this.inboundHandshakeTimeout))
+
+    socket.once('close', () => {
+      this.stopHandshakeTimeout(socket)
+    })
+  }
+
+  private onHandshakeTimeout (socket: net.Socket): void {
+    this.log('closing inbound socket from %s:%s that did not complete the WebSocket handshake within %dms', socket.remoteAddress, socket.remotePort, this.inboundHandshakeTimeout)
+    this.metrics.events?.increment({ [`${this.addr} handshake_timeout`]: true })
+    socket.destroy()
+  }
+
+  private stopHandshakeTimeout (socket: Duplex): void {
+    clearTimeout(this.handshakeTimeouts.get(socket))
+    this.handshakeTimeouts.delete(socket)
   }
 
   onWsServerConnection (socket: ws.WebSocket, req: http.IncomingMessage): void {
     let addr: string | ws.AddressInfo | null
+    let maConn: MultiaddrConnection | undefined
     socket.binaryType = 'arraybuffer'
+
+    // the WebSocket handshake is complete, the libp2p upgrader takes over from here
+    this.stopHandshakeTimeout(req.socket)
+
+    // `ws` emits 'error' when the remote breaks the protocol (e.g. a close frame
+    // with a reserved code such as 1006), then closes the socket - without a
+    // listener the error is thrown and takes the whole process down
+    socket.on('error', (err) => {
+      this.log.error('websocket error - %e', err)
+      this.metrics.errors?.increment({ [`${this.addr} inbound_websocket_error`]: true })
+
+      // ws only destroys the socket once the remote closes its side or the
+      // close timer fires, so abort the connection now
+      maConn?.abort(err)
+    })
 
     try {
       addr = this.server.address()
@@ -193,8 +252,6 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
       socket.close()
       return
     }
-
-    let maConn: MultiaddrConnection
 
     try {
       maConn = webSocketToMaConn({
@@ -231,8 +288,14 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
     this.wsServer.handleUpgrade(req, socket, head, this.onWsServerConnection.bind(this))
   }
 
-  onTLSClientError (err: Error, socket: tls.TLSSocket): void {
-    this.log.error('TLS client error - %e', err)
+  onTLSClientError (err: Error & { code?: string }, socket: tls.TLSSocket): void {
+    if (err.code === 'ERR_TLS_HANDSHAKE_TIMEOUT') {
+      this.log('closing inbound socket from %s:%s that did not complete the TLS handshake in time', socket.remoteAddress, socket.remotePort)
+      this.metrics.events?.increment({ [`${this.addr} handshake_timeout`]: true })
+    } else {
+      this.log.error('TLS client error - %e', err)
+    }
+
     socket.destroy()
   }
 
@@ -241,9 +304,7 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
       this.http = http.createServer(this.httpOptions ?? {}, this.httpRequestHandler.bind(this))
       this.http.addListener('upgrade', this.onUpgrade.bind(this))
     } else if (WebSocketsSecure.exactMatch(ma)) {
-      this.https = https.createServer(this.httpsOptions ?? {}, this.httpRequestHandler.bind(this))
-      this.https.addListener('upgrade', this.onUpgrade.bind(this))
-      this.https.addListener('tlsClientError', this.onTLSClientError.bind(this))
+      this.https = this.createHttpsServer(this.httpsOptions)
     }
 
     const config = getNetConfig(ma)
@@ -289,12 +350,10 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
     }
 
     this.log('auto-tls certificate found, starting https server')
-    this.https = https.createServer({
+    this.https = this.createHttpsServer({
       ...this.httpsOptions,
       ...event.detail
-    }, this.httpRequestHandler.bind(this))
-    this.https.addListener('upgrade', this.onUpgrade.bind(this))
-    this.https.addListener('tlsClientError', this.onTLSClientError.bind(this))
+    })
 
     this.safeDispatchEvent('listening')
   }
@@ -304,12 +363,24 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
     this.https?.close()
 
     this.log('auto-tls certificate renewed, restarting https server')
-    this.https = https.createServer({
+    this.https = this.createHttpsServer({
       ...this.httpsOptions,
       ...event.detail
+    })
+  }
+
+  private createHttpsServer (options?: https.ServerOptions): https.Server {
+    const server = https.createServer({
+      handshakeTimeout: this.inboundHandshakeTimeout,
+      ...options
     }, this.httpRequestHandler.bind(this))
-    this.https.addListener('upgrade', this.onUpgrade.bind(this))
-    this.https.addListener('tlsClientError', this.onTLSClientError.bind(this))
+    server.prependListener('secureConnection', (socket: tls.TLSSocket) => {
+      this.startHandshakeTimeout(socket)
+    })
+    server.addListener('upgrade', this.onUpgrade.bind(this))
+    server.addListener('tlsClientError', this.onTLSClientError.bind(this))
+
+    return server
   }
 
   async close (): Promise<void> {
@@ -392,6 +463,41 @@ export class WebSocketListener extends TypedEventEmitter<ListenerEvents> impleme
     res.write('Only WebSocket connections are supported')
     res.end()
   }
+}
+
+/**
+ * Resolves with the first byte the remote sends, or null if the socket ends,
+ * errors or closes before sending any
+ */
+async function readFirstByte (socket: net.Socket): Promise<Buffer | null> {
+  // reading also makes the paused socket start receiving data
+  const buffer = socket.read(1)
+
+  if (buffer != null) {
+    return buffer
+  }
+
+  try {
+    await pEvent(socket, 'readable', {
+      rejectionEvents: ['error', 'close']
+    })
+  } catch {
+    return null
+  }
+
+  // null if the remote ended the socket without sending anything
+  return socket.read(1)
+}
+
+/**
+ * Returns a delay setTimeout can represent, or 0 to disable the timer
+ */
+function toTimerDelay (ms: number): number {
+  if (!Number.isFinite(ms) || ms <= 0) {
+    return 0
+  }
+
+  return Math.min(ms, MAX_TIMER_DELAY)
 }
 
 export function createListener (components: WebSocketListenerComponents, init: WebSocketListenerInit): Listener {

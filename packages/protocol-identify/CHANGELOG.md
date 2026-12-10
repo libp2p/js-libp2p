@@ -76,6 +76,45 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [4.1.21](https://github.com/libp2p/js-libp2p/compare/identify-v4.1.20...identify-v4.1.21) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+
+## [4.1.20](https://github.com/libp2p/js-libp2p/compare/identify-v4.1.19...identify-v4.1.20) (2026-11-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.0 to ^5.2.1
+    * @libp2p/interface-internal bumped from ^3.2.3 to ^3.2.4
+    * @libp2p/peer-id bumped from ^6.0.18 to ^6.0.19
+    * @libp2p/peer-record bumped from ^9.0.19 to ^9.0.20
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.16 to ^6.2.17
+
+## [4.1.19](https://github.com/libp2p/js-libp2p/compare/identify-v4.1.18...identify-v4.1.19) (2026-11-20)
+
+
+### Bug Fixes
+
+* **identify:** limit the number of listen addresses accepted ([#3715](https://github.com/libp2p/js-libp2p/issues/3715)) ([b4f172c](https://github.com/libp2p/js-libp2p/commit/b4f172c175e4fe9f3fc9ee9710dcc9888ffcab5f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.2 to ^3.2.3
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+
 ## [4.1.18](https://github.com/libp2p/js-libp2p/compare/identify-v4.1.17...identify-v4.1.18) (2026-10-19)
 
 

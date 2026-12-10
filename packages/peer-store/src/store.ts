@@ -4,10 +4,10 @@ import { peerIdFromCID } from '@libp2p/peer-id'
 import mortice from 'mortice'
 import { base32 } from 'multiformats/bases/base32'
 import { CID } from 'multiformats/cid'
-import { MAX_ADDRESS_AGE, MAX_PEER_AGE } from './constants.ts'
+import { MAX_ADDRESS_AGE, MAX_ADDRESSES, MAX_PEER_AGE } from './constants.ts'
 import { Peer as PeerPB } from './pb/peer.ts'
 import { bytesToPeer, pbToPeer } from './utils/bytes-to-peer.ts'
-import { peerEquals } from './utils/peer-equals.ts'
+import { addressesObservedEqual, peerEquals } from './utils/peer-equals.ts'
 import { NAMESPACE_COMMON, peerIdToDatastoreKey } from './utils/peer-id-to-datastore-key.ts'
 import { toPeerPB } from './utils/to-peer-pb.ts'
 import type { AddressFilter, PersistentPeerStoreComponents, PersistentPeerStoreInit } from './index.ts'
@@ -66,6 +66,16 @@ export class PersistentStore {
   private readonly log: Logger
   private readonly maxAddressAge: number
   private readonly maxPeerAge: number
+  private readonly peerRefreshInterval: number
+  private readonly maxAddresses: number
+
+  /**
+   * Peers with an open connection or whose disconnect is still being recorded,
+   * each with the generation of its most recent connect so a disconnect that
+   * completes after a reconnect does not forget the newer connection
+   */
+  private readonly connected: PeerMap<number>
+  private lastGeneration: number
 
   constructor (components: PersistentPeerStoreComponents, init: PersistentPeerStoreInit = {}) {
     this.log = components.logger.forComponent('libp2p:peer-store')
@@ -78,6 +88,78 @@ export class PersistentStore {
     })
     this.maxAddressAge = init.maxAddressAge ?? MAX_ADDRESS_AGE
     this.maxPeerAge = init.maxPeerAge ?? MAX_PEER_AGE
+    this.peerRefreshInterval = this.maxPeerAge / 10
+    this.maxAddresses = init.maxAddresses ?? MAX_ADDRESSES
+    this.connected = new PeerMap()
+    this.lastGeneration = 0
+  }
+
+  /**
+   * Record that `peerId` has an open connection. Until its disconnect has been
+   * recorded, its record is not expired, however old its `updated` stamp is
+   */
+  markConnected (peerId: PeerId): void {
+    this.connected.set(peerId, ++this.lastGeneration)
+  }
+
+  /**
+   * The generation of `peerId`'s current connection, if it has one. Read it
+   * when the disconnect is observed and pass it to `markDisconnected`, so a
+   * reconnect that happens in between is not mistaken for the closed connection
+   */
+  connectionGeneration (peerId: PeerId): number | undefined {
+    return this.connected.get(peerId)
+  }
+
+  /**
+   * Every peer that is treated as connected, including those whose disconnect
+   * is still being recorded, with its generation
+   */
+  connectedPeers (): Array<[PeerId, number]> {
+    return [...this.connected.entries()]
+  }
+
+  /**
+   * Record that the connection of `generation` to `peerId` has closed. The
+   * caller must hold the peer's write lock.
+   *
+   * The record's `updated` stamp is set to now before the peer stops being
+   * treated as connected, so its age is measured from the moment it was last
+   * known to be live and lock-free reads such as `all` still find the record
+   * while the stamp is written. If the stamp cannot be written the peer stops
+   * being treated as connected anyway, so its record may expire on the next read
+   */
+  async markDisconnected (peerId: PeerId, generation: number | undefined, options?: AbortOptions): Promise<void> {
+    try {
+      await this.touch(peerId, options)
+    } finally {
+      if (this.connected.get(peerId) === generation) {
+        this.connected.delete(peerId)
+      }
+    }
+  }
+
+  /**
+   * Set the stored record's `updated` stamp to now, leaving the rest of the
+   * stored record as it is (expired addresses and tags are not dropped). The
+   * caller must hold the peer's write lock. Does nothing if no record is stored.
+   */
+  async touch (peerId: PeerId, options?: AbortOptions): Promise<void> {
+    const key = peerIdToDatastoreKey(peerId)
+    let peer: PeerPB
+
+    try {
+      peer = PeerPB.decode(await this.datastore.get(key, options))
+    } catch (err: any) {
+      if (err.name === 'NotFoundError') {
+        return
+      }
+
+      throw err
+    }
+
+    peer.updated = Date.now()
+    await this.datastore.put(key, PeerPB.encode(peer), options)
   }
 
   getLock (peerId: PeerId): Lock {
@@ -175,7 +257,7 @@ export class PersistentStore {
       throw new NotFoundError()
     }
 
-    return pbToPeer(peerId, peer, this.peerId.equals(peerId) ? Infinity : this.maxAddressAge)
+    return pbToPeer(peerId, peer, this.#maxAddressAgeFor(peerId))
   }
 
   async save (peerId: PeerId, data: PeerData, options?: AbortOptions): Promise<PeerUpdate> {
@@ -183,7 +265,9 @@ export class PersistentStore {
 
     const peerPb: PeerPB = await toPeerPB(peerId, data, 'patch', {
       ...options,
-      addressFilter: this.addressFilter
+      addressFilter: this.addressFilter,
+      maxAddresses: this.#maxAddressesFor(peerId),
+      log: this.log
     })
 
     return this.#saveIfDifferent(peerId, peerPb, existingPeer)
@@ -195,6 +279,8 @@ export class PersistentStore {
     const peerPb: PeerPB = await toPeerPB(peerId, data, 'patch', {
       ...options,
       addressFilter: this.addressFilter,
+      maxAddresses: this.#maxAddressesFor(peerId),
+      log: this.log,
       existingPeer
     })
 
@@ -206,6 +292,8 @@ export class PersistentStore {
 
     const peerPb: PeerPB = await toPeerPB(peerId, data, 'merge', {
       addressFilter: this.addressFilter,
+      maxAddresses: this.#maxAddressesFor(peerId),
+      log: this.log,
       existingPeer
     })
 
@@ -229,7 +317,7 @@ export class PersistentStore {
         continue
       }
 
-      yield pbToPeer(peerId, peer, this.peerId.equals(peerId) ? Infinity : this.maxAddressAge)
+      yield pbToPeer(peerId, peer, this.#maxAddressAgeFor(peerId))
     }
   }
 
@@ -247,7 +335,7 @@ export class PersistentStore {
 
       return {
         peerPB,
-        peer: pbToPeer(peerId, peerPB, this.maxAddressAge)
+        peer: pbToPeer(peerId, peerPB, this.#maxAddressAgeFor(peerId))
       }
     } catch (err: any) {
       if (err.name !== 'NotFoundError') {
@@ -256,18 +344,50 @@ export class PersistentStore {
     }
   }
 
+  /**
+   * Stores `peer` unless it matches `existingPeer`, the record read from the
+   * datastore by the caller. An unchanged record is still rewritten once every
+   * `peerRefreshInterval` so the peer does not expire
+   */
   async #saveIfDifferent (peerId: PeerId, peer: PeerPB, existingPeer?: ExistingPeer, options?: AbortOptions): Promise<PeerUpdate> {
-    // record last update
-    peer.updated = Date.now()
-    const buf = PeerPB.encode(peer)
+    const changed = existingPeer == null || !peerEquals(peer, existingPeer.peerPB)
+    // also rewrite unchanged records to persist new observed times or refresh `updated`
+    const needsWrite = changed ||
+      !addressesObservedEqual(peer.addresses, existingPeer.peerPB.addresses) ||
+      this.#needsRefresh(existingPeer.peerPB)
 
-    await this.datastore.put(peerIdToDatastoreKey(peerId), buf, options)
+    if (needsWrite) {
+      peer.updated = Date.now()
+      await this.datastore.put(peerIdToDatastoreKey(peerId), PeerPB.encode(peer), options)
+    } else {
+      peer.updated = existingPeer.peerPB.updated
+    }
+
+    const updatedPeer = pbToPeer(peerId, peer, this.#maxAddressAgeFor(peerId))
 
     return {
-      peer: pbToPeer(peerId, peer, this.maxAddressAge),
+      peer: updatedPeer,
       previous: existingPeer?.peer,
-      updated: existingPeer == null || !peerEquals(peer, existingPeer.peerPB)
+      // an expired address that was stored again is visible again
+      updated: changed || updatedPeer.addresses.length !== existingPeer.peer.addresses.length
     }
+  }
+
+  #needsRefresh (peer: PeerPB): boolean {
+    const now = Date.now()
+
+    // a future timestamp means the clock went backwards, rewrite to correct it
+    return peer.updated == null || peer.updated <= now - this.peerRefreshInterval || peer.updated > now
+  }
+
+  #maxAddressAgeFor (peerId: PeerId): number {
+    // our own addresses do not expire
+    return this.peerId.equals(peerId) ? Infinity : this.maxAddressAge
+  }
+
+  #maxAddressesFor (peerId: PeerId): number {
+    // our own addresses are trusted so are not limited
+    return this.peerId.equals(peerId) ? Infinity : this.maxAddresses
   }
 
   #peerIsExpired (peerId: PeerId, peer: PeerPB): boolean {
@@ -276,6 +396,11 @@ export class PersistentStore {
     }
 
     if (this.peerId.equals(peerId)) {
+      return false
+    }
+
+    // an open connection is proof the peer is live
+    if (this.connected.has(peerId)) {
       return false
     }
 

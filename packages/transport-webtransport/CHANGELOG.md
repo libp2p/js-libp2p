@@ -96,6 +96,62 @@
   * devDependencies
     * libp2p bumped from ^1.2.2 to ^1.2.3
 
+## [6.0.48](https://github.com/libp2p/js-libp2p/compare/webtransport-v6.0.47...webtransport-v6.0.48) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/noise bumped from ^17.0.10 to ^17.0.11
+  * devDependencies
+    * @libp2p/daemon-client bumped from ^10.0.46 to ^10.0.47
+    * @libp2p/ping bumped from ^3.1.19 to ^3.1.20
+    * libp2p bumped from ^3.5.4 to ^3.5.5
+
+## [6.0.47](https://github.com/libp2p/js-libp2p/compare/webtransport-v6.0.46...webtransport-v6.0.47) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/noise bumped from ^17.0.9 to ^17.0.10
+  * devDependencies
+    * @libp2p/daemon-client bumped from ^10.0.45 to ^10.0.46
+    * libp2p bumped from ^3.5.3 to ^3.5.4
+
+## [6.0.46](https://github.com/libp2p/js-libp2p/compare/webtransport-v6.0.45...webtransport-v6.0.46) (2026-11-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/noise bumped from ^17.0.8 to ^17.0.9
+    * @libp2p/peer-id bumped from ^6.0.18 to ^6.0.19
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.2.0 to ^5.2.1
+    * @libp2p/daemon-client bumped from ^10.0.44 to ^10.0.45
+    * @libp2p/logger bumped from ^6.2.16 to ^6.2.17
+    * @libp2p/ping bumped from ^3.1.18 to ^3.1.19
+    * libp2p bumped from ^3.5.2 to ^3.5.3
+
+## [6.0.45](https://github.com/libp2p/js-libp2p/compare/webtransport-v6.0.44...webtransport-v6.0.45) (2026-11-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/noise bumped from ^17.0.7 to ^17.0.8
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+  * devDependencies
+    * @libp2p/daemon-client bumped from ^10.0.43 to ^10.0.44
+    * @libp2p/ping bumped from ^3.1.17 to ^3.1.18
+    * libp2p bumped from ^3.5.1 to ^3.5.2
+
 ## [6.0.44](https://github.com/libp2p/js-libp2p/compare/webtransport-v6.0.43...webtransport-v6.0.44) (2026-10-19)
 
 

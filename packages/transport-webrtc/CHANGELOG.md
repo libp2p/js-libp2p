@@ -111,6 +111,81 @@
     * @libp2p/websockets bumped from ^8.0.14 to ^8.0.15
     * libp2p bumped from ^1.2.2 to ^1.2.3
 
+## [8.0.0](https://github.com/libp2p/js-libp2p/compare/webrtc-v7.0.6...webrtc-v8.0.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **webrtc:** the bufferedAmountLowEventTimeout, drainTimeout, closeTimeout and openTimeout data channel options have been removed
+
+### Bug Fixes
+
+* **webrtc:** pin inbound ICE agents to their listener's UDP mux ([#3768](https://github.com/libp2p/js-libp2p/issues/3768)) ([2195890](https://github.com/libp2p/js-libp2p/commit/2195890759570dbe18e99f264c7d887b434a8906))
+* **webrtc:** renew long-lived certificates without timer overflow ([#3695](https://github.com/libp2p/js-libp2p/issues/3695)) ([1114b0e](https://github.com/libp2p/js-libp2p/commit/1114b0ee1b175b6e1c5e3c47c729c2b01160fd13))
+
+
+### Refactors
+
+* **webrtc:** remove unused DataChannelOptions ([#3750](https://github.com/libp2p/js-libp2p/issues/3750)) ([b5a9625](https://github.com/libp2p/js-libp2p/commit/b5a96256e8145318440a7caddf765fcb5b78676f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+    * @libp2p/noise bumped from ^17.0.10 to ^17.0.11
+
+## [7.0.6](https://github.com/libp2p/js-libp2p/compare/webrtc-v7.0.5...webrtc-v7.0.6) (2026-12-04)
+
+
+### Refactors
+
+* **webrtc:** remove unused code and dependencies ([#3751](https://github.com/libp2p/js-libp2p/issues/3751)) ([6c208de](https://github.com/libp2p/js-libp2p/commit/6c208de84c3faadcdc9410d311c42e703a0b966d))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/noise bumped from ^17.0.9 to ^17.0.10
+
+## [7.0.5](https://github.com/libp2p/js-libp2p/compare/webrtc-v7.0.4...webrtc-v7.0.5) (2026-11-30)
+
+
+### Bug Fixes
+
+* revert @peculiar/x509 v3 bump in tls and webrtc ([#3746](https://github.com/libp2p/js-libp2p/issues/3746)) ([dac3122](https://github.com/libp2p/js-libp2p/commit/dac3122db0171ae9dc40d94126663c31696c4e26))
+
+## [7.0.4](https://github.com/libp2p/js-libp2p/compare/webrtc-v7.0.3...webrtc-v7.0.4) (2026-11-29)
+
+
+### Dependencies
+
+* bump major versions from dependabot ([#3737](https://github.com/libp2p/js-libp2p/issues/3737)) ([848e264](https://github.com/libp2p/js-libp2p/commit/848e2648868514e54d7477b6b6a9d4cdcb5b44e8))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.0 to ^5.2.1
+    * @libp2p/interface-internal bumped from ^3.2.3 to ^3.2.4
+    * @libp2p/keychain bumped from ^6.1.10 to ^6.1.11
+    * @libp2p/noise bumped from ^17.0.8 to ^17.0.9
+    * @libp2p/peer-id bumped from ^6.0.18 to ^6.0.19
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.16 to ^6.2.17
+
+## [7.0.3](https://github.com/libp2p/js-libp2p/compare/webrtc-v7.0.2...webrtc-v7.0.3) (2026-11-20)
+
+
+### Dependencies
+
+* bump p-timeout from 7.0.2 to 8.0.0 ([#3678](https://github.com/libp2p/js-libp2p/issues/3678)) ([93f9eba](https://github.com/libp2p/js-libp2p/commit/93f9eba3d4e239c82c9a2ba1a222a8f2d156e2b0))
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.2 to ^3.2.3
+    * @libp2p/noise bumped from ^17.0.7 to ^17.0.8
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+
 ## [7.0.2](https://github.com/libp2p/js-libp2p/compare/webrtc-v7.0.1...webrtc-v7.0.2) (2026-10-19)
 
 

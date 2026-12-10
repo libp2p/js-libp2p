@@ -35,6 +35,34 @@
   * devDependencies
     * @libp2p/peer-id-factory bumped from ^4.0.3 to ^4.0.4
 
+## [7.0.35](https://github.com/libp2p/js-libp2p/compare/peer-collections-v7.0.34...peer-collections-v7.0.35) (2026-12-08)
+
+
+### Bug Fixes
+
+* **peer-collections:** fix infinite recursion in PeerList.includes ([#3764](https://github.com/libp2p/js-libp2p/issues/3764)) ([7419b01](https://github.com/libp2p/js-libp2p/commit/7419b011950c37d123e759143bd6e2feb05d13b6))
+
+## [7.0.34](https://github.com/libp2p/js-libp2p/compare/peer-collections-v7.0.33...peer-collections-v7.0.34) (2026-11-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/peer-id bumped from ^6.0.18 to ^6.0.19
+    * @libp2p/utils bumped from ^7.4.6 to ^7.4.7
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.2.0 to ^5.2.1
+
+## [7.0.33](https://github.com/libp2p/js-libp2p/compare/peer-collections-v7.0.32...peer-collections-v7.0.33) (2026-11-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.5 to ^7.4.6
+
 ## [7.0.32](https://github.com/libp2p/js-libp2p/compare/peer-collections-v7.0.31...peer-collections-v7.0.32) (2026-10-19)
 
 
