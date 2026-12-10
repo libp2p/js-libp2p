@@ -421,6 +421,56 @@ describe('PersistentPeerStore', () => {
       ], 'expired a newly added multiaddr')
     })
 
+    it('should restore an expired multiaddr when it is merged again', async () => {
+      const peerStore = persistentPeerStore(components, {
+        maxAddressAge: 100
+      })
+      const addr = multiaddr('/ip4/123.123.123.123/tcp/1234')
+
+      await peerStore.merge(otherPeerId, {
+        multiaddrs: [addr]
+      })
+
+      await delay(500)
+
+      await expect(peerStore.get(otherPeerId)).to.eventually.have.property('addresses')
+        .with.lengthOf(0, 'did not expire multiaddr')
+
+      await peerStore.merge(otherPeerId, {
+        multiaddrs: [addr]
+      })
+
+      const peer = await peerStore.get(otherPeerId)
+      expect(peer.addresses.map(({ multiaddr }) => multiaddr.toString())).to.deep.equal([
+        addr.toString()
+      ], 'did not restore expired multiaddr')
+    })
+
+    it('should restore an expired multiaddr when it is patched again', async () => {
+      const peerStore = persistentPeerStore(components, {
+        maxAddressAge: 100
+      })
+      const addr = multiaddr('/ip4/123.123.123.123/tcp/1234')
+
+      await peerStore.patch(otherPeerId, {
+        multiaddrs: [addr]
+      })
+
+      await delay(500)
+
+      await expect(peerStore.get(otherPeerId)).to.eventually.have.property('addresses')
+        .with.lengthOf(0, 'did not expire multiaddr')
+
+      await peerStore.patch(otherPeerId, {
+        multiaddrs: [addr]
+      })
+
+      const peer = await peerStore.get(otherPeerId)
+      expect(peer.addresses.map(({ multiaddr }) => multiaddr.toString())).to.deep.equal([
+        addr.toString()
+      ], 'did not restore expired multiaddr')
+    })
+
     it('should not expire self peer multiaddrs', async () => {
       const peerStore = persistentPeerStore(components, {
         maxAddressAge: 100

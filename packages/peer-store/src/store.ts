@@ -280,6 +280,7 @@ export class PersistentStore {
       ...options,
       addressFilter: this.addressFilter,
       maxAddresses: this.#maxAddressesFor(peerId),
+      maxAddressAge: this.#maxAddressAgeFor(peerId),
       log: this.log,
       existingPeer
     })
@@ -293,6 +294,7 @@ export class PersistentStore {
     const peerPb: PeerPB = await toPeerPB(peerId, data, 'merge', {
       addressFilter: this.addressFilter,
       maxAddresses: this.#maxAddressesFor(peerId),
+      maxAddressAge: this.#maxAddressAgeFor(peerId),
       log: this.log,
       existingPeer
     })
@@ -375,6 +377,11 @@ export class PersistentStore {
 
     // a future timestamp means the clock went backwards, rewrite to correct it
     return peer.updated == null || peer.updated <= now - this.peerRefreshInterval || peer.updated > now
+  }
+
+  #maxAddressAgeFor (peerId: PeerId): number {
+    // our own addresses do not expire
+    return this.peerId.equals(peerId) ? Infinity : this.maxAddressAge
   }
 
   #maxAddressesFor (peerId: PeerId): number {
