@@ -11,7 +11,6 @@ import type { PeerId, Address, PeerData, TagOptions, AbortOptions, Logger } from
 export interface ToPBPeerOptions extends AbortOptions {
   addressFilter?: AddressFilter
   maxAddresses?: number
-  maxAddressAge?: number
   log?: Logger
   existingPeer?: ExistingPeer
 }
@@ -30,8 +29,8 @@ export async function toPeerPB (peerId: PeerId, data: Partial<PeerData>, strateg
   if (existingPeer != null && !peerId.equals(existingPeer.id)) {
     throw new InvalidParametersError('peer id did not match existing peer id')
   }
+
   let addresses: Address[] = [...(existingPeer?.addresses ?? [])]
-  let addresses: Address[] = existingPeer?.addresses ?? []
   let protocols = new Set<string>(existingPeer?.protocols ?? [])
   let metadata: Map<string, Uint8Array> = new Map(existingPeer?.metadata)
   let tags: Map<string, Tag> = existingPeer?.tags ?? new Map()
@@ -163,20 +162,20 @@ export async function toPeerPB (peerId: PeerId, data: Partial<PeerData>, strateg
     peerRecordEnvelope
   }
 
-  // add observed addresses to multiaddrs
-  const now = Date.now()
-  const expired = now - (options.maxAddressAge ?? Infinity)
+  // add observed addresses to multiaddrs, expired addresses count as new
+  const unexpired = new Set(existingPeer?.addresses.map(({ multiaddr }) => uint8ArrayToString(multiaddr.bytes, 'base64')))
   const observed = new Map<string, number>()
 
   for (const existingAddr of options.existingPeer?.peerPB.addresses ?? []) {
     const key = uint8ArrayToString(existingAddr.multiaddr, 'base64')
 
-    // keep the first unexpired value for each address, an expired address
-    // that is stored again is treated as newly observed
-    if (existingAddr.observed != null && existingAddr.observed > expired && !observed.has(key)) {
+    // keep the first value for each address
+    if (existingAddr.observed != null && unexpired.has(key) && !observed.has(key)) {
       observed.set(key, existingAddr.observed)
     }
   }
+
+  const now = Date.now()
 
   output.addresses.forEach(addr => {
     addr.observed = observed.get(uint8ArrayToString(addr.multiaddr, 'base64')) ?? now

@@ -16,7 +16,8 @@ import { persistentPeerStore } from '../src/index.ts'
 import { Peer as PeerPB } from '../src/pb/peer.ts'
 import { peerIdToDatastoreKey } from '../src/utils/peer-id-to-datastore-key.ts'
 import type { PersistentPeerStoreComponents } from '../src/index.ts'
-import type { Libp2pEvents, PeerId, PrivateKey, PeerStore } from '@libp2p/interface'
+import type { Libp2pEvents, Peer, PeerId, PrivateKey, PeerStore } from '@libp2p/interface'
+import type { Multiaddr } from '@multiformats/multiaddr'
 import type { Datastore } from 'interface-datastore'
 import type { TypedEventTarget } from 'main-event'
 
@@ -421,54 +422,58 @@ describe('PersistentPeerStore', () => {
       ], 'expired a newly added multiaddr')
     })
 
-    it('should restore an expired multiaddr when it is merged again', async () => {
-      const peerStore = persistentPeerStore(components, {
-        maxAddressAge: 100
-      })
-      const addr = multiaddr('/ip4/123.123.123.123/tcp/1234')
+    describe('restoring expired multiaddrs', () => {
+      const maxAddressAge = 100
+      let clock: sinon.SinonFakeTimers
 
-      await peerStore.merge(otherPeerId, {
-        multiaddrs: [addr]
-      })
-
-      await delay(500)
-
-      await expect(peerStore.get(otherPeerId)).to.eventually.have.property('addresses')
-        .with.lengthOf(0, 'did not expire multiaddr')
-
-      await peerStore.merge(otherPeerId, {
-        multiaddrs: [addr]
+      beforeEach(() => {
+        peerStore = persistentPeerStore(components, { maxAddressAge })
+        clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] })
       })
 
-      const peer = await peerStore.get(otherPeerId)
-      expect(peer.addresses.map(({ multiaddr }) => multiaddr.toString())).to.deep.equal([
-        addr.toString()
-      ], 'did not restore expired multiaddr')
-    })
-
-    it('should restore an expired multiaddr when it is patched again', async () => {
-      const peerStore = persistentPeerStore(components, {
-        maxAddressAge: 100
-      })
-      const addr = multiaddr('/ip4/123.123.123.123/tcp/1234')
-
-      await peerStore.patch(otherPeerId, {
-        multiaddrs: [addr]
+      afterEach(() => {
+        clock.restore()
       })
 
-      await delay(500)
+      async function expectRestored (store: (peerId: PeerId, data: { multiaddrs: Multiaddr[] }) => Promise<Peer>): Promise<void> {
+        await store(otherPeerId, { multiaddrs: [addr1] })
+        clock.tick(maxAddressAge)
 
-      await expect(peerStore.get(otherPeerId)).to.eventually.have.property('addresses')
-        .with.lengthOf(0, 'did not expire multiaddr')
+        await expect(peerStore.get(otherPeerId)).to.eventually.have.property('addresses')
+          .with.lengthOf(0, 'did not expire multiaddr')
 
-      await peerStore.patch(otherPeerId, {
-        multiaddrs: [addr]
+        const listener = sinon.stub()
+        events.addEventListener('peer:update', listener)
+
+        await store(otherPeerId, { multiaddrs: [addr1] })
+        clock.tick(maxAddressAge - 1)
+
+        const peer = await peerStore.get(otherPeerId)
+        expect(peer.addresses.map(({ multiaddr }) => multiaddr.toString())).to.deep.equal([
+          addr1.toString()
+        ], 'did not restore expired multiaddr')
+
+        expect(listener.callCount).to.equal(1, 'did not emit peer:update')
+        expect(listener.getCall(0).args[0].detail.previous.addresses).to.be.empty()
+      }
+
+      it('should restore an expired multiaddr when it is merged again', async () => {
+        await expectRestored(async (peerId, data) => peerStore.merge(peerId, data))
       })
 
-      const peer = await peerStore.get(otherPeerId)
-      expect(peer.addresses.map(({ multiaddr }) => multiaddr.toString())).to.deep.equal([
-        addr.toString()
-      ], 'did not restore expired multiaddr')
+      it('should restore an expired multiaddr when it is patched again', async () => {
+        await expectRestored(async (peerId, data) => peerStore.patch(peerId, data))
+      })
+
+      it('should not restore an expired multiaddr that is not stored again', async () => {
+        await peerStore.merge(otherPeerId, { multiaddrs: [addr1] })
+        clock.tick(maxAddressAge)
+
+        await peerStore.merge(otherPeerId, { tags: { foo: { value: 5 } } })
+
+        await expect(peerStore.get(otherPeerId)).to.eventually.have.property('addresses')
+          .with.lengthOf(0, 'restored a multiaddr that was not stored again')
+      })
     })
 
     it('should not expire self peer multiaddrs', async () => {
