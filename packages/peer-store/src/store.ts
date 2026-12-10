@@ -350,9 +350,9 @@ export class PersistentStore {
    * `peerRefreshInterval` so the peer does not expire
    */
   async #saveIfDifferent (peerId: PeerId, peer: PeerPB, existingPeer?: ExistingPeer, options?: AbortOptions): Promise<PeerUpdate> {
-    const changed = existingPeer == null || !peerEquals(peer, existingPeer.peerPB)
+    const recordChanged = existingPeer == null || !peerEquals(peer, existingPeer.peerPB)
     // also rewrite unchanged records to persist new observed times or refresh `updated`
-    const needsWrite = changed ||
+    const needsWrite = recordChanged ||
       !addressesObservedEqual(peer.addresses, existingPeer.peerPB.addresses) ||
       this.#needsRefresh(existingPeer.peerPB)
 
@@ -369,7 +369,7 @@ export class PersistentStore {
       peer: updatedPeer,
       previous: existingPeer?.peer,
       // an expired address that was stored again is visible again
-      updated: changed || updatedPeer.addresses.length !== existingPeer.peer.addresses.length
+      updated: recordChanged || updatedPeer.addresses.length !== existingPeer.peer.addresses.length
     }
   }
 
