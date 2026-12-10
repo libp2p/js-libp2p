@@ -1,6 +1,6 @@
 {
   "name": "@libp2p/noise",
-  "version": "17.0.12",
+  "version": "17.0.13",
   "description": "Noise libp2p handshake for js-libp2p",
   "author": "ChainSafe <info@chainsafe.io>",
   "license": "Apache-2.0 OR MIT",
@@ -90,10 +90,10 @@
     "wherearewe": "^2.0.1"
   },
   "devDependencies": {
-    "@libp2p/daemon-client": "^10.0.48",
-    "@libp2p/daemon-server": "^9.0.48",
+    "@libp2p/daemon-client": "^10.0.49",
+    "@libp2p/daemon-server": "^9.0.49",
     "@libp2p/interface-compliance-tests": "^7.0.41",
-    "@libp2p/interop": "^14.0.48",
+    "@libp2p/interop": "^14.0.49",
     "@libp2p/logger": "^6.2.17",
     "@libp2p/tcp": "^11.0.34",
     "@libp2p/yamux": "^8.0.12",
