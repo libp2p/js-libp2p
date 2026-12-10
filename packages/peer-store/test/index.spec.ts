@@ -496,6 +496,31 @@ describe('PersistentPeerStore', () => {
         .with.lengthOf(1, 'deleted own multiaddrs')
     })
 
+    it('should keep self peer multiaddrs when merging after maxAddressAge', async () => {
+      const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] })
+
+      try {
+        const peerStore = persistentPeerStore(components, {
+          maxAddressAge: 100
+        })
+        const listener = sinon.stub()
+        events.addEventListener('self:peer:update', listener)
+
+        await peerStore.patch(components.peerId, { multiaddrs: [addr1] })
+        clock.tick(500)
+
+        await peerStore.patch(components.peerId, { multiaddrs: [addr1] })
+        expect(listener.callCount).to.equal(1, 'emitted self:peer:update for unchanged addresses')
+
+        await peerStore.merge(components.peerId, { protocols: ['/foo/1.0.0'] })
+
+        await expect(peerStore.get(components.peerId)).to.eventually.have.property('addresses')
+          .with.lengthOf(1, 'dropped own multiaddrs')
+      } finally {
+        clock.restore()
+      }
+    })
+
     it('should evict expired peers from .has', async () => {
       const peerStore = persistentPeerStore(components, {
         maxAddressAge: 50,
