@@ -1,5 +1,5 @@
 import { publicKeyForPeer } from '@libp2p/crypto/keys'
-import { contentRoutingSymbol, peerDiscoverySymbol, peerRoutingSymbol, InvalidParametersError } from '@libp2p/interface'
+import { contentRoutingSymbol, peerDiscoverySymbol, peerRoutingSymbol, InvalidMultiaddrError, InvalidParametersError } from '@libp2p/interface'
 import { defaultLogger } from '@libp2p/logger'
 import { PeerSet } from '@libp2p/peer-collections'
 import { peerIdFromString } from '@libp2p/peer-id'
@@ -317,7 +317,22 @@ export class Libp2p<T extends ServiceMap = ServiceMap> extends TypedEventEmitter
   }
 
   async unlisten (addrs: Multiaddr | Multiaddr[]): Promise<void> {
-    await this.components.transportManager.unlisten(Array.isArray(addrs) ? addrs : [addrs])
+    // accept addresses as returned by getMultiaddrs() or as passed to listen()
+    addrs = (Array.isArray(addrs) ? addrs : [addrs]).flatMap(ma => {
+      const peerId = getTrailingPeerId(ma)
+
+      if (peerId == null) {
+        return [ma]
+      }
+
+      if (!peerId.equals(this.peerId)) {
+        throw new InvalidParametersError(`Cannot stop listening on ${ma} as it ends with a different peer id`)
+      }
+
+      return [ma, ma.decapsulateCode(CODE_P2P)]
+    })
+
+    await this.components.transportManager.unlisten(addrs)
   }
 
   getProtocols (): string[] {
@@ -455,5 +470,20 @@ export class Libp2p<T extends ServiceMap = ServiceMap> extends TypedEventEmitter
       multiaddrs: peer.multiaddrs
     })
       .catch(err => { this.log.error('could not update multiaddrs of discovered peer - %e', err) })
+  }
+}
+
+// TODO: use getTrailingPeerId from @libp2p/utils once it lands
+function getTrailingPeerId (ma: Multiaddr): PeerId | undefined {
+  const last = ma.getComponents().at(-1)
+
+  if (last?.code !== CODE_P2P || last.value == null) {
+    return
+  }
+
+  try {
+    return peerIdFromString(last.value)
+  } catch (err: any) {
+    throw new InvalidMultiaddrError(`Invalid peer id in multiaddr ${ma}: ${err.message}`)
   }
 }

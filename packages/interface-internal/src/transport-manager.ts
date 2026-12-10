@@ -85,11 +85,11 @@ export interface TransportManager {
   listen(addrs: Multiaddr[]): Promise<void>
 
   /**
-   * Close any listeners that were started for the passed multiaddrs, or that
-   * are listening on them
+   * Close any listeners that were started for, or are listening on, the
+   * passed multiaddrs. Addresses that match no listener are ignored.
    *
    * @param addrs - An array of multiaddrs to stop listening on.
-   * @returns A promise that resolves once the matching listeners have closed.
+   * @returns A promise that resolves once the listeners it matched have closed, or rejects with an `AggregateError` if any failed to close.
    */
   unlisten(addrs: Multiaddr[]): Promise<void>
 

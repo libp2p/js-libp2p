@@ -1,3 +1,5 @@
+import { generateKeyPair } from '@libp2p/crypto/keys'
+import { peerIdFromPrivateKey } from '@libp2p/peer-id'
 import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
 import Sinon from 'sinon'
@@ -77,6 +79,82 @@ describe('listen', () => {
 
     expect(listeners[0].close.called).to.be.true()
     expect(listeners[1].close.called).to.be.false()
+  })
+
+  it('should stop listening on an address with our peer id', async () => {
+    const ma = multiaddr('/memory/address-1')
+
+    await libp2p.listen(ma)
+    await libp2p.unlisten(ma.encapsulate(`/p2p/${libp2p.peerId}`))
+
+    expect(listeners[0].close.called).to.be.true()
+  })
+
+  it('should stop listening on an address with our peer id as a CID', async () => {
+    const ma = multiaddr('/memory/address-1')
+
+    await libp2p.listen(ma)
+    await libp2p.unlisten(ma.encapsulate(`/p2p/${libp2p.peerId.toCID()}`))
+
+    expect(listeners[0].close.called).to.be.true()
+  })
+
+  it('should stop listening on an address that was listened on with our peer id', async () => {
+    const ma = multiaddr(`/memory/address-1/p2p/${libp2p.peerId}`)
+
+    await libp2p.listen(ma)
+    await libp2p.unlisten(ma)
+
+    expect(listeners[0].close.called).to.be.true()
+  })
+
+  it('should stop listening on a relay address', async () => {
+    const relay = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    const ma = multiaddr(`/memory/relay/p2p/${relay}/p2p-circuit`)
+
+    await libp2p.listen(ma)
+    await libp2p.unlisten(ma)
+
+    expect(listeners[0].close.called).to.be.true()
+  })
+
+  it('should stop listening on a relay address with our peer id', async () => {
+    const relay = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    const ma = multiaddr(`/memory/relay/p2p/${relay}/p2p-circuit`)
+
+    await libp2p.listen(ma)
+    await libp2p.unlisten(ma.encapsulate(`/p2p/${libp2p.peerId}`))
+
+    expect(listeners[0].close.called).to.be.true()
+  })
+
+  it('should reject unlisten of an address with a different peer id', async () => {
+    const addrs = [
+      multiaddr('/memory/address-1'),
+      multiaddr('/memory/address-2')
+    ]
+    const other = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+
+    await libp2p.listen(addrs)
+
+    await expect(libp2p.unlisten([addrs[0], addrs[1].encapsulate(`/p2p/${other}`)]))
+      .to.eventually.be.rejected()
+      .with.property('name', 'InvalidParametersError')
+
+    expect(listeners[0].close.called).to.be.false()
+    expect(listeners[1].close.called).to.be.false()
+  })
+
+  it('should reject unlisten of an address with an invalid peer id', async () => {
+    const ma = multiaddr('/memory/address-1')
+
+    await libp2p.listen(ma)
+
+    await expect(libp2p.unlisten(multiaddr('/memory/address-1/p2p/QmNotAPeerId')))
+      .to.eventually.be.rejected()
+      .with.property('name', 'InvalidMultiaddrError')
+
+    expect(listeners[0].close.called).to.be.false()
   })
 
   it('should reject listening on an unsupported address', async () => {

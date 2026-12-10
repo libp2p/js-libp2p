@@ -621,10 +621,14 @@ export interface Libp2p<T extends ServiceMap = ServiceMap> extends Startable, Ty
   getMultiaddrs(): Multiaddr[]
 
   /**
-   * Start listening on the passed multiaddrs using the configured transports.
+   * Start listening on the passed multiaddrs using the configured transports,
+   * for example a circuit relay address discovered after the node started.
    *
-   * This can be used to listen on addresses after the node has started, for
-   * example a circuit relay address once the relay has been dialed.
+   * Rejects if the node is not started, or if listening fails under the same
+   * rules as the configured addresses at startup (see
+   * `transportManager.faultTolerance`), in which case the other addresses stay
+   * listening. The addresses are not persisted, after a restart only the
+   * configured addresses are used.
    *
    * @example
    *
@@ -635,8 +639,17 @@ export interface Libp2p<T extends ServiceMap = ServiceMap> extends Startable, Ty
   listen(addrs: Multiaddr | Multiaddr[]): Promise<void>
 
   /**
-   * Stop listening on the passed multiaddrs. Any listeners that were started
-   * for these addresses, or that are listening on them, will be closed.
+   * Stop listening on the passed multiaddrs. A listener is closed if it was
+   * started for one of them or is listening on one of them, so any one address
+   * of a listener started on `/ip4/0.0.0.0/tcp/0` closes it on every
+   * interface. Addresses that match no listener are ignored.
+   *
+   * Addresses may end with this node's peer id, as returned by
+   * `getMultiaddrs()`. Rejects without closing anything if one ends with a
+   * different or invalid peer id.
+   *
+   * Rejects with an `AggregateError` if any listener fails to close. A listener
+   * that fails to close is no longer tracked either.
    *
    * @example
    *
