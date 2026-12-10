@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.2.7](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.6...gossipsub-v17.2.7) (2026-12-10)
+
+
+### Bug Fixes
+
+* **gossipsub:** clear heartbeat timer on stop ([#3708](https://github.com/libp2p/js-libp2p/issues/3708)) ([10bcfec](https://github.com/libp2p/js-libp2p/commit/10bcfec23330f7ff2aaf92dbf1b137f4924ceab5)), closes [#3703](https://github.com/libp2p/js-libp2p/issues/3703)
+
 ## [17.2.6](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.5...gossipsub-v17.2.6) (2026-12-10)
 
 

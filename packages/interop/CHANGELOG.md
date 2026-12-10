@@ -1,5 +1,14 @@
 # Changelog
 
+## [14.0.49](https://github.com/libp2p/js-libp2p/compare/interop-v14.0.48...interop-v14.0.49) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/daemon-client bumped from ^10.0.48 to ^10.0.49
+
 ## [14.0.48](https://github.com/libp2p/js-libp2p/compare/interop-v14.0.47...interop-v14.0.48) (2026-12-10)
 
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.35](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.34...integration-tests-v1.2.35) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/daemon-client bumped from ^10.0.48 to ^10.0.49
+    * @libp2p/daemon-server bumped from ^9.0.48 to ^9.0.49
+    * @libp2p/gossipsub bumped from ^17.2.6 to ^17.2.7
+    * @libp2p/interop bumped from ^14.0.48 to ^14.0.49
+    * @libp2p/noise bumped from ^17.0.12 to ^17.0.13
+    * @libp2p/webrtc bumped from ^8.0.1 to ^8.0.2
+    * @libp2p/webtransport bumped from ^6.0.49 to ^6.0.50
+
 ## [1.2.34](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.33...integration-tests-v1.2.34) (2026-12-10)
 
 
