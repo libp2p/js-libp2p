@@ -207,7 +207,7 @@ export class Upgrader implements UpgraderInterface {
       signal.clear()
 
       if (accepted) {
-        this.components.connectionManager.afterUpgradeInbound()
+        this.components.connectionManager.afterUpgradeInbound(maConn)
       }
     }
   }
