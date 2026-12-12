@@ -47,7 +47,7 @@ export class PrometheusHistogramGroup implements HistogramGroup {
 
   timer (key: string): StopTimer {
     return this.histogram.startTimer({
-      [key]: 0
+      [this.label]: key
     })
   }
 }
