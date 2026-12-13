@@ -32,9 +32,9 @@
     "dep-check": "aegir run dep-check",
     "doc-check": "aegir run doc-check",
     "spell-check": "aegir spell-check",
-    "release": "run-s build docs:no-publish npm:release docs",
-    "npm:release": "aegir exec --bail false npm -- publish",
-    "release:rc": "aegir release-rc",
+    "release": "run-s build docs:no-publish npm:release",
+    "npm:release": "aegir exec --bail false npm -- publish --tag release-2.x",
+    "release:rc": "aegir release-rc --tag next-2.x",
     "docs": "aegir docs",
     "docs:no-publish": "aegir docs --publish false -- --exclude interop --exclude doc"
   },
