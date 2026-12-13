@@ -63,8 +63,8 @@ describe('stream', () => {
       drain(s1)
     ])
 
-    // window updates are sent once half the window is used, so neither side
-    // should be left with less than half
+    // window updates are sent once half the window is used, so both sides
+    // keep more than half
     expect(c1['sendWindowCapacity']).to.be.gt(defaultConfig.streamOptions.initialStreamWindowSize / 2)
     expect(s1['recvWindowCapacity']).to.be.gt(defaultConfig.streamOptions.initialStreamWindowSize / 2)
   })
@@ -96,8 +96,8 @@ describe('stream', () => {
       drain(s1)
     ])
 
-    // window updates are sent once half the window is used, so neither side
-    // should be left with less than half
+    // window updates are sent once half the window is used, so both sides
+    // keep more than half
     expect(c1['sendWindowCapacity']).to.be.gt(defaultConfig.streamOptions.initialStreamWindowSize / 2)
     expect(s1['recvWindowCapacity']).to.be.gt(defaultConfig.streamOptions.initialStreamWindowSize / 2)
   })
@@ -129,8 +129,8 @@ describe('stream', () => {
       drain(s1)
     ])
 
-    // window updates are sent once half the window is used, so neither side
-    // should be left with less than half
+    // window updates are sent once half the window is used, so both sides
+    // keep more than half
     expect(c1['sendWindowCapacity']).to.be.gt(defaultConfig.streamOptions.initialStreamWindowSize / 2)
     expect(s1['recvWindowCapacity']).to.be.gt(defaultConfig.streamOptions.initialStreamWindowSize / 2)
   })
@@ -355,7 +355,7 @@ describe('stream', () => {
       receive()
       sent = []
 
-      s1.sendPause()
+      s1.pause()
 
       for (let i = 0; i < windowSize / frameSize; i++) {
         receive()
@@ -364,7 +364,7 @@ describe('stream', () => {
       expect(windowUpdates()).to.be.empty()
       expect(s1['recvWindowCapacity']).to.equal(0)
 
-      s1.sendResume()
+      s1.resume()
 
       expect(windowUpdates()).to.deep.equal([{
         type: FrameType.WindowUpdate,
@@ -373,6 +373,17 @@ describe('stream', () => {
         length: windowSize
       }])
       expect(s1['recvWindowCapacity']).to.equal(windowSize)
+    })
+
+    it('does not send an update on resume when less than half the window is used', () => {
+      receive()
+      sent = []
+
+      s1.pause()
+      receive()
+      s1.resume()
+
+      expect(windowUpdates()).to.be.empty()
     })
   })
 
