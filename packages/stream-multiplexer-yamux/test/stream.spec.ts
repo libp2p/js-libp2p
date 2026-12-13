@@ -409,6 +409,61 @@ describe('stream', () => {
     })
   })
 
+  describe('pause before the first frame', () => {
+    async function pausedInboundStream (): Promise<[YamuxStream, YamuxStream]> {
+      const s1Promise = new Promise<YamuxStream>(resolve => {
+        server.addEventListener('stream', (evt) => {
+          const stream = evt.detail as YamuxStream
+          // pause before the inbound stream has sent anything
+          stream.pause()
+          resolve(stream)
+        }, { once: true })
+      })
+
+      const c1 = await client.createStream()
+      const s1 = await s1Promise
+      await sleep(10)
+
+      return [s1, c1]
+    }
+
+    it('sends the ACK for an inbound stream that writes while paused', async () => {
+      const [s1, c1] = await pausedInboundStream()
+
+      s1.send(new Uint8Array(16))
+      await sleep(10)
+
+      expect(c1.state).to.equal(StreamState.Established)
+    })
+
+    it('sends the ACK for an inbound stream that is resumed', async () => {
+      const [s1, c1] = await pausedInboundStream()
+
+      s1.resume()
+      s1.send(new Uint8Array(16))
+      await sleep(10)
+
+      expect(c1.state).to.equal(StreamState.Established)
+    })
+
+    it('sends the SYN for an outbound stream paused straight after creation', async () => {
+      const s1Promise = pEvent<'stream', CustomEvent<YamuxStream>>(server, 'stream').then(evt => evt.detail)
+
+      const c1 = await client.createStream()
+      c1.pause()
+      c1.send(Uint8Array.from([0, 1, 2, 3]))
+
+      const s1 = await s1Promise
+      const received = new Uint8ArrayList()
+      s1.addEventListener('message', (evt) => {
+        received.append(evt.data)
+      })
+      await sleep(10)
+
+      expect(received.subarray()).to.equalBytes(Uint8Array.from([0, 1, 2, 3]))
+    })
+  })
+
   it('test stream sink error', async () => {
     // make the 'drain' event slow to fire
     // @ts-expect-error private fields
