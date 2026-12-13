@@ -437,6 +437,8 @@ describe('stream', () => {
       const s1 = await s1Promise
       await sleep(10)
 
+      expect(c1.state).to.equal(StreamState.SYNSent)
+
       return [s1, c1]
     }
 
