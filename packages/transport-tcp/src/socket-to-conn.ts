@@ -97,18 +97,36 @@ class TCPSocketMultiaddrConnection extends AbstractMultiaddrConnection {
     let sentBytes = 0
     let canSendMore = true
 
-    for (const buf of data) {
-      sentBytes += buf.byteLength
-      canSendMore = this.socket.write(buf)
+    // corking makes Node.js flush the chunks as one writev instead of one
+    // write syscall per chunk, without copying them into a single buffer
+    this.socket.cork()
 
-      if (!canSendMore) {
-        break
+    try {
+      for (const buf of data) {
+        sentBytes += buf.byteLength
+
+        if (this.socket.write(buf)) {
+          continue
+        }
+
+        // corked chunks count towards the high water mark until flushed, so
+        // flush them and only stop if the socket still has too much buffered
+        this.socket.uncork()
+        this.socket.cork()
+        canSendMore = this.socket.writable && this.socket.writableLength < this.socket.writableHighWaterMark
+
+        if (!canSendMore) {
+          break
+        }
       }
+    } finally {
+      this.socket.uncork()
     }
 
     return {
       sentBytes,
-      canSendMore
+      // the final flush can fail synchronously
+      canSendMore: canSendMore && this.socket.writable
     }
   }
 
