@@ -397,6 +397,19 @@ describe('stream', () => {
       expect(s1['recvWindowCapacity']).to.equal(windowSize)
     })
 
+    it('sends the ACK flag without extra window while paused', () => {
+      s1.pause()
+      receive()
+
+      expect(windowUpdates()).to.deep.equal([{
+        type: FrameType.WindowUpdate,
+        flag: Flag.ACK,
+        streamID: s1.streamId,
+        length: 0
+      }])
+      expect(s1['recvWindowCapacity']).to.equal(windowSize - frameSize)
+    })
+
     it('does not send an update on resume when less than half the window is used', () => {
       receive()
       sent = []
@@ -461,6 +474,26 @@ describe('stream', () => {
       await sleep(10)
 
       expect(received.subarray()).to.equalBytes(Uint8Array.from([0, 1, 2, 3]))
+    })
+
+    it('sends the SYN for an outbound stream paused in the same tick it is created', async () => {
+      const sent: FrameHeader[] = []
+      const sendFrame = client['sendFrame'].bind(client)
+      client['sendFrame'] = (header: FrameHeader, data?: Uint8ArrayList): boolean => {
+        sent.push(header)
+        return sendFrame(header, data)
+      }
+
+      const c1 = client.onCreateStream()
+      c1.pause()
+      await Promise.resolve()
+
+      expect(sent.filter(header => header.streamID === c1.streamId)).to.deep.equal([{
+        type: FrameType.WindowUpdate,
+        flag: Flag.SYN,
+        streamID: c1.streamId,
+        length: 0
+      }])
     })
   })
 
