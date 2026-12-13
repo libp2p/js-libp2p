@@ -23,6 +23,23 @@ describe('histogram groups', () => {
     await expect(client.register.metrics()).to.eventually.include(`${metricName}_sum{${metricLabel}="${metricKey}"} ${metricValue}`, 'did not include updated metric')
   })
 
+  it('should allow grouped timers', async () => {
+    const metricName = randomMetricName()
+    const metricKey = randomMetricName('key_')
+    const metricLabel = randomMetricName('label_')
+    const metrics = prometheusMetrics()({
+      logger: defaultLogger()
+    })
+    const metric = metrics.registerHistogramGroup(metricName, {
+      label: metricLabel
+    })
+
+    const stopTimer = metric.timer(metricKey)
+    stopTimer()
+
+    await expect(client.register.metrics()).to.eventually.include(`${metricName}_count{${metricLabel}="${metricKey}"} 1`)
+  })
+
   it('should calculate a summary group value', async () => {
     const metricName = randomMetricName()
     const metricKey = randomMetricName('key_')

@@ -51,7 +51,7 @@ export class PrometheusSummaryGroup implements SummaryGroup {
 
   timer (key: string): StopTimer {
     return this.summary.startTimer({
-      [key]: 0
+      [this.label]: key
     })
   }
 }
