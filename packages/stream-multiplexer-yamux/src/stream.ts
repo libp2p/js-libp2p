@@ -14,7 +14,11 @@ export enum StreamState {
   SYNSent,
   SYNReceived,
   Established,
-  Finished
+  Finished,
+  /**
+   * @deprecated pausing no longer changes the stream state
+   */
+  Paused
 }
 
 export interface YamuxStreamInit extends AbstractStreamInit {
@@ -39,7 +43,7 @@ export class YamuxStream extends AbstractStream {
   /** The number of available bytes to receive */
   private recvWindowCapacity: number
   private maxStreamWindowSize: number
-  /** Whether window updates are being withheld */
+  /** Whether receive window grants are withheld */
   private paused: boolean
 
   /**
@@ -161,8 +165,9 @@ export class YamuxStream extends AbstractStream {
   }
 
   /**
-   * Stop sending window updates temporarily - in the interim the the remote
-   * send window will exhaust and the remote will stop sending data
+   * Stop granting receive window temporarily - in the interim the remote send
+   * window will exhaust and the remote will stop sending data. A pending SYN or
+   * ACK is still sent
    */
   sendPause (): void {
     this.paused = true
@@ -265,11 +270,11 @@ export class YamuxStream extends AbstractStream {
   }
 
   /**
-   * Potentially sends a window update enabling further remote writes to take
-   * place.
+   * Sends any pending SYN or ACK and, unless paused, potentially grants more
+   * receive window enabling further remote writes to take place.
    */
   sendWindowUpdate (): void {
-    // determine the flags if any
+    // before the pause check so a SYN or ACK is still sent while paused
     const flags = this.getSendFlags()
 
     if (this.paused) {
