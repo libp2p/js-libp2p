@@ -279,8 +279,7 @@ export class YamuxStream extends AbstractStream {
     // determine the flags if any
     const flags = this.getSendFlags()
 
-    // like go-yamux, wait until half the receive window is used before granting
-    // more, instead of sending an update for every data frame received
+    // like go-yamux, only grant more window once half of it has been used
     if (flags === 0 && (this.recvWindow - this.recvWindowCapacity) < this.recvWindow / 2) {
       return
     }
@@ -294,11 +293,6 @@ export class YamuxStream extends AbstractStream {
     if (flags === 0 && rtt > -1 && (now - this.epochStart) <= (rtt * 4)) {
       // we've already validated that maxStreamWindowSize can't be more than MAX_UINT32
       this.recvWindow = Math.min(this.recvWindow * 2, this.maxStreamWindowSize)
-    }
-
-    if (this.recvWindowCapacity >= this.recvWindow && flags === 0) {
-      // a window update isn't needed
-      return
     }
 
     // update the receive window
