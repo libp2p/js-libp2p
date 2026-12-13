@@ -4,6 +4,15 @@
 
 * make sendReset synchronous to avoid unhandled rejections ([#113](https://github.com/ChainSafe/js-libp2p-yamux/issues/113)) ([232fb1b](https://github.com/ChainSafe/js-libp2p-yamux/commit/232fb1b6aec679d61a31f4b97deeed135ef6f5c4))
 
+## [8.0.13](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.12...yamux-v8.0.13) (2026-12-13)
+
+
+### Bug Fixes
+
+* **yamux:** cap the receive window at the read buffer limit ([#3780](https://github.com/libp2p/js-libp2p/issues/3780)) ([f053416](https://github.com/libp2p/js-libp2p/commit/f05341627f2507332a7aa97111fd507cdb5081ee))
+* **yamux:** only send a window update once half the window is used ([#3777](https://github.com/libp2p/js-libp2p/issues/3777)) ([d76ea49](https://github.com/libp2p/js-libp2p/commit/d76ea49e59c2601aa90f6ddcf015d149af731738))
+* **yamux:** open and accept streams while paused ([#3778](https://github.com/libp2p/js-libp2p/issues/3778)) ([8216d41](https://github.com/libp2p/js-libp2p/commit/8216d41a8147825554469298d3814bd5adf66012))
+
 ## [8.0.12](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.11...yamux-v8.0.12) (2026-12-10)
 
 

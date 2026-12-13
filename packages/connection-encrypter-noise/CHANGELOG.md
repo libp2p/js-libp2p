@@ -16,6 +16,19 @@
 
 * **release:** 17.0.0 [skip ci] ([3c628a2](https://github.com/ChainSafe/js-libp2p-noise/commit/3c628a2641c8ddaf0738f25128c7dfb586bdca5b))
 
+## [17.0.13](https://github.com/libp2p/js-libp2p/compare/noise-v17.0.12...noise-v17.0.13) (2026-12-13)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/daemon-client bumped from ^10.0.48 to ^10.0.49
+    * @libp2p/daemon-server bumped from ^9.0.48 to ^9.0.49
+    * @libp2p/interop bumped from ^14.0.48 to ^14.0.49
+    * @libp2p/tcp bumped from ^11.0.34 to ^11.0.35
+    * @libp2p/yamux bumped from ^8.0.12 to ^8.0.13
+
 ## [17.0.12](https://github.com/libp2p/js-libp2p/compare/noise-v17.0.11...noise-v17.0.12) (2026-12-10)
 
 
