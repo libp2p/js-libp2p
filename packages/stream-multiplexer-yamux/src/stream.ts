@@ -314,7 +314,7 @@ export class YamuxStream extends AbstractStream {
     }
 
     // the window shrinks when the max is below the initial window size
-    if (this.recvWindowCapacity >= this.recvWindow && flags === 0) {
+    if (flags === 0 && this.recvWindowCapacity >= this.recvWindow) {
       return
     }
 
