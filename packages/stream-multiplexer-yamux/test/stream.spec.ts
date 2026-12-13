@@ -279,7 +279,7 @@ describe('stream', () => {
     // @ts-expect-error getRTT is readonly
     s1['getRTT'] = () => 60_000
 
-    // read quickly for a while
+    // read quickly so the window grows to its cap
     const fastBytes = 2 * maxReadBufferLength
     let received = 0
     const receivedAll = Promise.withResolvers<void>()
@@ -299,8 +299,7 @@ describe('stream', () => {
     }
 
     await receivedAll.promise
-    // the ping response arrives after the client has processed the final
-    // window update
+    // once the ping returns the client has processed the last window update
     await server.ping()
 
     expect(s1['recvWindow']).to.be.gte(maxReadBufferLength)
@@ -313,7 +312,7 @@ describe('stream', () => {
     expect(credit).to.equal(s1['recvWindowCapacity'])
 
     c1.send(new Uint8Array(credit))
-    // the ping response arrives after the server has processed all the data
+    // once the ping returns the server has processed all the data
     await client.ping()
 
     expect(c1['sendWindowCapacity']).to.equal(0)
@@ -409,6 +408,27 @@ describe('stream', () => {
         flag: 0,
         streamID: s1.streamId,
         length: windowSize * 2 - windowSize / 2
+      }])
+    })
+
+    it('does not grow the receive window past the read buffer limit', () => {
+      receive()
+      sent = []
+
+      s1.maxReadBufferLength = windowSize * 3 / 2
+      // @ts-expect-error getRTT is readonly
+      s1['getRTT'] = () => 60_000
+
+      for (let i = 0; i < windowSize / 2 / frameSize; i++) {
+        receive()
+      }
+
+      expect(s1['recvWindow']).to.equal(windowSize * 3 / 2)
+      expect(windowUpdates()).to.deep.equal([{
+        type: FrameType.WindowUpdate,
+        flag: 0,
+        streamID: s1.streamId,
+        length: windowSize * 3 / 2 - windowSize / 2
       }])
     })
 
