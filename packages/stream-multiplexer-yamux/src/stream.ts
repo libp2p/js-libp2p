@@ -270,8 +270,9 @@ export class YamuxStream extends AbstractStream {
   }
 
   /**
-   * Sends any pending SYN or ACK and, unless paused, potentially grants more
-   * receive window enabling further remote writes to take place.
+   * Potentially grants more receive window, enabling further remote writes to
+   * take place. While paused no window is granted, but a pending SYN or ACK is
+   * still sent.
    */
   sendWindowUpdate (): void {
     // before the pause check so a SYN or ACK is still sent while paused
@@ -283,7 +284,7 @@ export class YamuxStream extends AbstractStream {
       // start from before we were paused
       this.epochStart = Date.now()
 
-      // still open or accept the stream, but grant no extra window
+      // still open or accept the stream, with a window delta (length) of 0
       if (flags !== 0) {
         this.sendFrame({
           type: FrameType.WindowUpdate,
