@@ -279,6 +279,11 @@ export class YamuxStream extends AbstractStream {
     // determine the flags if any
     const flags = this.getSendFlags()
 
+    // like go-yamux, only grant more window once half of it has been used
+    if (flags === 0 && (this.recvWindow - this.recvWindowCapacity) < this.recvWindow / 2) {
+      return
+    }
+
     // If the stream has already been established
     // and we've processed data within the time it takes for 4 round trips
     // then we (up to) double the recvWindow
@@ -290,8 +295,8 @@ export class YamuxStream extends AbstractStream {
       this.recvWindow = Math.min(this.recvWindow * 2, this.maxStreamWindowSize)
     }
 
+    // the window shrinks when the max is below the initial window size
     if (this.recvWindowCapacity >= this.recvWindow && flags === 0) {
-      // a window update isn't needed
       return
     }
 
