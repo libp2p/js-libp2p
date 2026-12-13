@@ -767,6 +767,68 @@ describe('socket-to-conn', () => {
     expect(maConn).to.have.property('status', 'aborted')
   })
 
+  it('should deliver every byte of multi-chunk sends that fill the socket buffer', async () => {
+    ({ server, clientSocket, serverSocket } = await setup())
+
+    const maConn = toMultiaddrConnection({
+      socket: clientSocket,
+      direction: 'outbound',
+      log: defaultLogger().forComponent('libp2p:test-maconn')
+    })
+
+    const sent = new Uint8ArrayList()
+    let i = 0
+
+    const sendFrame = (): boolean => {
+      const data = new Uint8ArrayList(
+        Uint8Array.from([i % 256, (i + 1) % 256]),
+        new Uint8Array(8_192).fill(i % 256)
+      )
+      sent.append(data)
+      i++
+
+      return maConn.send(data)
+    }
+
+    // the remote reads nothing until this synchronous loop yields, so the
+    // socket fills up. the cap is a safety net for very large kernel buffers
+    while (sendFrame()) {
+      if (sent.byteLength > 256 * 1024 * 1024) {
+        throw new Error('socket never reported backpressure')
+      }
+    }
+
+    // queue more than the socket holds so sends after a drain stop part way
+    // through the write buffer
+    const filled = sent.byteLength
+
+    while (sent.byteLength < filled * 3) {
+      sendFrame()
+    }
+
+    const received = new Uint8ArrayList()
+    const receivedAll = Promise.withResolvers<void>()
+    serverSocket.on('data', buf => {
+      received.append(buf)
+
+      if (received.byteLength >= sent.byteLength) {
+        receivedAll.resolve()
+      }
+    })
+
+    const timeout = setTimeout(() => {
+      receivedAll.reject(new Error(`Received ${received.byteLength} of ${sent.byteLength} bytes`))
+    }, 10_000)
+
+    try {
+      await receivedAll.promise
+    } finally {
+      clearTimeout(timeout)
+    }
+
+    expect(received.subarray()).to.equalBytes(sent.subarray())
+  })
+
   it('should still reset a socket aborted before graceful close starts', async () => {
     ({ server, clientSocket, serverSocket } = await setup())
 
