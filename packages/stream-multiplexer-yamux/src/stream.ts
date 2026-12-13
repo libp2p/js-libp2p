@@ -291,8 +291,10 @@ export class YamuxStream extends AbstractStream {
     const rtt = this.getRTT()
 
     if (flags === 0 && rtt > -1 && (now - this.epochStart) <= (rtt * 4)) {
-      // we've already validated that maxStreamWindowSize can't be more than MAX_UINT32
-      this.recvWindow = Math.min(this.recvWindow * 2, this.maxStreamWindowSize)
+      // we've already validated that maxStreamWindowSize can't be more than
+      // MAX_UINT32. Never grant more than the read buffer can hold, otherwise
+      // a paused reader can't stop the remote overflowing it
+      this.recvWindow = Math.min(this.recvWindow * 2, this.maxStreamWindowSize, this.maxReadBufferLength)
     }
 
     // the window shrinks when the max is below the initial window size
