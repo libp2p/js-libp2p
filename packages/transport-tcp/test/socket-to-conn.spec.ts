@@ -8,6 +8,7 @@ import { expect } from 'aegir/chai'
 import delay from 'delay'
 import { pEvent } from 'p-event'
 import Sinon from 'sinon'
+import { Uint8ArrayList } from 'uint8arraylist'
 import { toMultiaddrConnection } from '../src/socket-to-conn.ts'
 import { multiaddrToNetConfig } from '../src/utils.ts'
 import type { Multiaddr } from '@multiformats/multiaddr'
@@ -673,6 +674,97 @@ describe('socket-to-conn', () => {
     // without the guard the socket never emits 'close' and the handle is leaked
     await expect(serverClosed).to.eventually.be.fulfilled()
     await expect(closePromise).to.eventually.be.fulfilled()
+  })
+
+  it('should write a multi-chunk send to the socket handle in one call', async () => {
+    ({ server, clientSocket, serverSocket } = await setup())
+
+    const maConn = toMultiaddrConnection({
+      socket: clientSocket,
+      direction: 'outbound',
+      log: defaultLogger().forComponent('libp2p:test-maconn')
+    })
+
+    // net.Socket passes each _write/_writev call to libuv as one write request
+    const writeSpy = Sinon.spy(clientSocket, '_write')
+    const writevSpy = Sinon.spy(clientSocket, '_writev')
+
+    // e.g. a Noise frame: a 2-byte length prefix then the ciphertext
+    const data = new Uint8ArrayList(
+      Uint8Array.from([0, 4]),
+      Uint8Array.from([1, 2, 3, 4])
+    )
+
+    const received = pEvent<'data', Buffer>(serverSocket, 'data')
+    expect(maConn.send(data)).to.be.true()
+
+    expect(writeSpy.callCount).to.equal(0)
+    expect(writevSpy.callCount).to.equal(1)
+    expect(writevSpy.getCall(0).args[0]).to.have.lengthOf(2)
+
+    expect(await received).to.equalBytes(Uint8Array.from([0, 4, 1, 2, 3, 4]))
+  })
+
+  it('should only report backpressure for a multi-chunk send when the socket buffer is full', async () => {
+    ({ server, clientSocket, serverSocket } = await setup())
+
+    const maConn = toMultiaddrConnection({
+      socket: clientSocket,
+      direction: 'outbound',
+      log: defaultLogger().forComponent('libp2p:test-maconn')
+    })
+
+    const writevSpy = Sinon.spy(clientSocket, '_writev')
+
+    // a frame one byte over the high water mark, like a max size Noise frame
+    const data = new Uint8ArrayList(
+      Uint8Array.from([1, 2]),
+      new Uint8Array(clientSocket.writableHighWaterMark - 1).fill(3)
+    )
+
+    const received = new Uint8ArrayList()
+    const receivedAll = Promise.withResolvers<void>()
+    serverSocket.on('data', buf => {
+      received.append(buf)
+
+      if (received.byteLength >= data.byteLength) {
+        receivedAll.resolve()
+      }
+    })
+
+    const canSendMore = maConn.send(data)
+
+    expect(canSendMore).to.equal(clientSocket.writableLength < clientSocket.writableHighWaterMark)
+    expect(writevSpy.callCount).to.equal(1)
+    expect(writevSpy.getCall(0).args[0]).to.have.lengthOf(2)
+
+    await receivedAll.promise
+    expect(received.subarray()).to.equalBytes(data.subarray())
+  })
+
+  it('should report backpressure when flushing a multi-chunk send fails', async () => {
+    ({ server, clientSocket, serverSocket } = await setup())
+
+    const maConn = toMultiaddrConnection({
+      socket: clientSocket,
+      direction: 'outbound',
+      log: defaultLogger().forComponent('libp2p:test-maconn')
+    })
+
+    // fail the flush synchronously, like an EPIPE from the kernel
+    Sinon.stub(clientSocket, '_writev').callsFake((chunks, cb) => {
+      cb(new Error('write EPIPE'))
+    })
+
+    const data = new Uint8ArrayList(
+      Uint8Array.from([0, 4]),
+      Uint8Array.from([1, 2, 3, 4])
+    )
+
+    expect(maConn.send(data)).to.be.false()
+
+    await pEvent(maConn, 'close')
+    expect(maConn).to.have.property('status', 'aborted')
   })
 
   it('should still reset a socket aborted before graceful close starts', async () => {
