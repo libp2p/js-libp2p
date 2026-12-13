@@ -81,6 +81,13 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [5.0.36](https://github.com/libp2p/js-libp2p/compare/prometheus-metrics-v5.0.35...prometheus-metrics-v5.0.36) (2026-12-13)
+
+
+### Bug Fixes
+
+* **metrics-prometheus:** correct histogram and summary timer labels ([#3775](https://github.com/libp2p/js-libp2p/issues/3775)) ([0a96321](https://github.com/libp2p/js-libp2p/commit/0a96321689184969b70c73d104b3c973893c5d38))
+
 ## [5.0.35](https://github.com/libp2p/js-libp2p/compare/prometheus-metrics-v5.0.34...prometheus-metrics-v5.0.35) (2026-11-29)
 
 
