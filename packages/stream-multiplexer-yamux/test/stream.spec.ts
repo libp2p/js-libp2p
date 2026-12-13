@@ -5,11 +5,13 @@ import { expect } from 'aegir/chai'
 import drain from 'it-drain'
 import { pushable } from 'it-pushable'
 import { pEvent } from 'p-event'
+import { Uint8ArrayList } from 'uint8arraylist'
 import { defaultConfig } from '../src/config.ts'
-import { GoAwayCode } from '../src/frame.ts'
+import { Flag, FrameType, GoAwayCode } from '../src/frame.ts'
 import { YamuxMuxer } from '../src/muxer.ts'
 import { StreamState, YamuxStream } from '../src/stream.ts'
 import { sleep } from './util.ts'
+import type { FrameHeader } from '../src/frame.ts'
 import type { MultiaddrConnection } from '@libp2p/interface'
 import type { Pushable } from 'it-pushable'
 
@@ -61,9 +63,10 @@ describe('stream', () => {
       drain(s1)
     ])
 
-    // the window capacities should have refilled via window updates as received data was consumed
-    expect(c1['sendWindowCapacity']).to.be.gte(defaultConfig.streamOptions.initialStreamWindowSize)
-    expect(s1['recvWindowCapacity']).to.be.gte(defaultConfig.streamOptions.initialStreamWindowSize)
+    // window updates are sent once half the window is used, so neither side
+    // should be left with less than half
+    expect(c1['sendWindowCapacity']).to.be.gt(defaultConfig.streamOptions.initialStreamWindowSize / 2)
+    expect(s1['recvWindowCapacity']).to.be.gt(defaultConfig.streamOptions.initialStreamWindowSize / 2)
   })
 
   it('test send data - large', async () => {
@@ -93,9 +96,10 @@ describe('stream', () => {
       drain(s1)
     ])
 
-    // the window capacities should have refilled via window updates as received data was consumed
-    expect(c1['sendWindowCapacity']).to.be.gte(defaultConfig.streamOptions.initialStreamWindowSize)
-    expect(s1['recvWindowCapacity']).to.be.gte(defaultConfig.streamOptions.initialStreamWindowSize)
+    // window updates are sent once half the window is used, so neither side
+    // should be left with less than half
+    expect(c1['sendWindowCapacity']).to.be.gt(defaultConfig.streamOptions.initialStreamWindowSize / 2)
+    expect(s1['recvWindowCapacity']).to.be.gt(defaultConfig.streamOptions.initialStreamWindowSize / 2)
   })
 
   it('test send data - large with increasing recv window size', async () => {
@@ -125,9 +129,10 @@ describe('stream', () => {
       drain(s1)
     ])
 
-    // the window capacities should have refilled via window updates as received data was consumed
-    expect(c1['sendWindowCapacity']).to.be.gte(defaultConfig.streamOptions.initialStreamWindowSize)
-    expect(s1['recvWindowCapacity']).to.be.gte(defaultConfig.streamOptions.initialStreamWindowSize)
+    // window updates are sent once half the window is used, so neither side
+    // should be left with less than half
+    expect(c1['sendWindowCapacity']).to.be.gt(defaultConfig.streamOptions.initialStreamWindowSize / 2)
+    expect(s1['recvWindowCapacity']).to.be.gt(defaultConfig.streamOptions.initialStreamWindowSize / 2)
   })
 
   it('test many streams', async () => {
@@ -254,6 +259,121 @@ describe('stream', () => {
 
     expect(client).to.have.property('remoteGoAway', GoAwayCode.ProtocolError)
     expect(server).to.have.property('localGoAway', GoAwayCode.ProtocolError)
+  })
+
+  describe('window updates', () => {
+    const windowSize = defaultConfig.streamOptions.initialStreamWindowSize
+    const frameSize = 1024
+
+    let s1: YamuxStream
+    let sent: FrameHeader[]
+
+    function receive (length: number = frameSize): void {
+      s1.handleData({
+        header: { type: FrameType.Data, flag: 0, streamID: s1.streamId, length },
+        data: new Uint8ArrayList(new Uint8Array(length))
+      })
+    }
+
+    function windowUpdates (): FrameHeader[] {
+      return sent.filter(header => header.type === FrameType.WindowUpdate)
+    }
+
+    beforeEach(async () => {
+      [s1] = await Promise.all([
+        pEvent<'stream', CustomEvent<YamuxStream>>(server, 'stream').then(evt => evt.detail),
+        client.createStream()
+      ])
+
+      sent = []
+      const sendFrame = s1['sendFrame']
+      // @ts-expect-error sendFrame is readonly
+      s1['sendFrame'] = (header: FrameHeader, data?: Uint8ArrayList): boolean => {
+        sent.push(header)
+        return sendFrame(header, data)
+      }
+      // no RTT yet, so the receive window does not grow
+      // @ts-expect-error getRTT is readonly
+      s1['getRTT'] = () => -1
+    })
+
+    it('sends the ACK flag immediately', () => {
+      receive()
+
+      expect(windowUpdates()).to.deep.equal([{
+        type: FrameType.WindowUpdate,
+        flag: Flag.ACK,
+        streamID: s1.streamId,
+        length: frameSize
+      }])
+    })
+
+    it('waits until half the receive window is used before sending an update', () => {
+      receive()
+      sent = []
+
+      for (let i = 0; i < (windowSize / 2 / frameSize) - 1; i++) {
+        receive()
+      }
+
+      expect(windowUpdates()).to.be.empty()
+      expect(s1['recvWindowCapacity']).to.equal(windowSize / 2 + frameSize)
+
+      receive()
+
+      expect(windowUpdates()).to.deep.equal([{
+        type: FrameType.WindowUpdate,
+        flag: 0,
+        streamID: s1.streamId,
+        length: windowSize / 2
+      }])
+      expect(s1['recvWindowCapacity']).to.equal(windowSize)
+    })
+
+    it('grows the receive window once per update', () => {
+      receive()
+      sent = []
+
+      // data is consumed well within 4 RTTs
+      // @ts-expect-error getRTT is readonly
+      s1['getRTT'] = () => 60_000
+
+      for (let i = 0; i < windowSize / 2 / frameSize; i++) {
+        receive()
+      }
+
+      expect(s1['recvWindow']).to.equal(windowSize * 2)
+      expect(windowUpdates()).to.deep.equal([{
+        type: FrameType.WindowUpdate,
+        flag: 0,
+        streamID: s1.streamId,
+        length: windowSize * 2 - windowSize / 2
+      }])
+    })
+
+    it('sends a held back update on resume', () => {
+      receive()
+      sent = []
+
+      s1.sendPause()
+
+      for (let i = 0; i < windowSize / frameSize; i++) {
+        receive()
+      }
+
+      expect(windowUpdates()).to.be.empty()
+      expect(s1['recvWindowCapacity']).to.equal(0)
+
+      s1.sendResume()
+
+      expect(windowUpdates()).to.deep.equal([{
+        type: FrameType.WindowUpdate,
+        flag: 0,
+        streamID: s1.streamId,
+        length: windowSize
+      }])
+      expect(s1['recvWindowCapacity']).to.equal(windowSize)
+    })
   })
 
   it('test stream sink error', async () => {

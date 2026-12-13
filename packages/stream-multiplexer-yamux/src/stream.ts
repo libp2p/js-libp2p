@@ -279,6 +279,12 @@ export class YamuxStream extends AbstractStream {
     // determine the flags if any
     const flags = this.getSendFlags()
 
+    // like go-yamux, wait until half the receive window is used before granting
+    // more, instead of sending an update for every data frame received
+    if (flags === 0 && (this.recvWindow - this.recvWindowCapacity) < this.recvWindow / 2) {
+      return
+    }
+
     // If the stream has already been established
     // and we've processed data within the time it takes for 4 round trips
     // then we (up to) double the recvWindow
