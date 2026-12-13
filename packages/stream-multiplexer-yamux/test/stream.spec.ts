@@ -453,13 +453,12 @@ describe('stream', () => {
       const [s1, c1] = await pausedInboundStream()
 
       s1.resume()
-      s1.send(new Uint8Array(16))
       await sleep(10)
 
       expect(c1.state).to.equal(StreamState.Established)
     })
 
-    it('sends the SYN for an outbound stream paused straight after creation', async () => {
+    it('establishes an outbound stream paused while waiting for the ACK', async () => {
       const s1Promise = pEvent<'stream', CustomEvent<YamuxStream>>(server, 'stream').then(evt => evt.detail)
 
       const c1 = await client.createStream()
@@ -474,6 +473,7 @@ describe('stream', () => {
       await sleep(10)
 
       expect(received.subarray()).to.equalBytes(Uint8Array.from([0, 1, 2, 3]))
+      expect(c1.state).to.equal(StreamState.Established)
     })
 
     it('sends the SYN for an outbound stream paused in the same tick it is created', async () => {
@@ -484,6 +484,8 @@ describe('stream', () => {
         return sendFrame(header, data)
       }
 
+      // createStream resolves after the SYN is sent, so call onCreateStream
+      // directly to pause before it
       const c1 = client.onCreateStream()
       c1.pause()
       await Promise.resolve()
@@ -494,6 +496,7 @@ describe('stream', () => {
         streamID: c1.streamId,
         length: 0
       }])
+      c1.abort(new Error('done'))
     })
   })
 
