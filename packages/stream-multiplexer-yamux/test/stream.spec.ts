@@ -351,6 +351,28 @@ describe('stream', () => {
       }])
     })
 
+    it('does not send a negative update when the max window is below the initial window', () => {
+      receive()
+      sent = []
+
+      s1['maxStreamWindowSize'] = windowSize / 4
+      // @ts-expect-error getRTT is readonly
+      s1['getRTT'] = () => 60_000
+
+      // the window shrinks to the max once half of it is used
+      for (let i = 0; i < (windowSize * 7 / 8) / frameSize; i++) {
+        receive()
+      }
+
+      expect(s1['recvWindow']).to.equal(windowSize / 4)
+      expect(windowUpdates()).to.deep.equal([{
+        type: FrameType.WindowUpdate,
+        flag: 0,
+        streamID: s1.streamId,
+        length: windowSize / 8
+      }])
+    })
+
     it('sends a held back update on resume', () => {
       receive()
       sent = []

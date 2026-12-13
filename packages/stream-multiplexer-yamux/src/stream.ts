@@ -295,6 +295,11 @@ export class YamuxStream extends AbstractStream {
       this.recvWindow = Math.min(this.recvWindow * 2, this.maxStreamWindowSize)
     }
 
+    // the window shrinks when the max is below the initial window size
+    if (this.recvWindowCapacity >= this.recvWindow && flags === 0) {
+      return
+    }
+
     // update the receive window
     const delta = this.recvWindow - this.recvWindowCapacity
     this.recvWindowCapacity = this.recvWindow
