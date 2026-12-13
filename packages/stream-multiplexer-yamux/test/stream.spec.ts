@@ -12,7 +12,7 @@ import { YamuxMuxer } from '../src/muxer.ts'
 import { StreamState, YamuxStream } from '../src/stream.ts'
 import { sleep } from './util.ts'
 import type { FrameHeader } from '../src/frame.ts'
-import type { MultiaddrConnection } from '@libp2p/interface'
+import type { MultiaddrConnection, StreamMessageEvent } from '@libp2p/interface'
 import type { Pushable } from 'it-pushable'
 
 describe('stream', () => {
@@ -261,6 +261,66 @@ describe('stream', () => {
     expect(server).to.have.property('localGoAway', GoAwayCode.ProtocolError)
   })
 
+  it('does not grant more receive window than the read buffer can hold', async () => {
+    const [
+      s1, c1
+    ] = await Promise.all([
+      pEvent<'stream', CustomEvent<YamuxStream>>(server, 'stream').then(evt => evt.detail),
+      client.createStream()
+    ])
+
+    const maxReadBufferLength = s1.maxReadBufferLength
+    let closeError: Error | undefined
+    s1.addEventListener('close', (evt) => {
+      closeError = evt.error
+    })
+
+    // data is consumed well within 4 RTTs so the receive window grows
+    // @ts-expect-error getRTT is readonly
+    s1['getRTT'] = () => 60_000
+
+    // read quickly so the window grows to its cap
+    const fastBytes = 2 * maxReadBufferLength
+    let received = 0
+    const receivedAll = Promise.withResolvers<void>()
+    const onMessage = (evt: StreamMessageEvent): void => {
+      received += evt.data.byteLength
+
+      if (received === fastBytes) {
+        receivedAll.resolve()
+      }
+    }
+    s1.addEventListener('message', onMessage)
+
+    for (let sent = 0; sent < fastBytes; sent += 64 * 1024) {
+      if (!c1.send(new Uint8Array(64 * 1024))) {
+        await pEvent(c1, 'drain')
+      }
+    }
+
+    await receivedAll.promise
+    // once the ping returns the client has processed the last window update
+    await server.ping()
+
+    expect(s1['recvWindow']).to.be.gte(maxReadBufferLength)
+
+    // the reader stops reading, the sender uses the window it was granted
+    s1.removeEventListener('message', onMessage)
+    s1.pause()
+
+    const credit = c1['sendWindowCapacity']
+    expect(credit).to.equal(s1['recvWindowCapacity'])
+
+    c1.send(new Uint8Array(credit))
+    // once the ping returns the server has processed all the data
+    await client.ping()
+
+    expect(c1['sendWindowCapacity']).to.equal(0)
+    expect(closeError, closeError?.message).to.be.undefined()
+    expect(s1.status).to.equal('open')
+    expect(s1.readBufferLength).to.equal(credit)
+  })
+
   describe('window updates', () => {
     const windowSize = defaultConfig.streamOptions.initialStreamWindowSize
     const frameSize = 1024
@@ -348,6 +408,27 @@ describe('stream', () => {
         flag: 0,
         streamID: s1.streamId,
         length: windowSize * 2 - windowSize / 2
+      }])
+    })
+
+    it('does not grow the receive window past the read buffer limit', () => {
+      receive()
+      sent = []
+
+      s1.maxReadBufferLength = windowSize * 3 / 2
+      // @ts-expect-error getRTT is readonly
+      s1['getRTT'] = () => 60_000
+
+      for (let i = 0; i < windowSize / 2 / frameSize; i++) {
+        receive()
+      }
+
+      expect(s1['recvWindow']).to.equal(windowSize * 3 / 2)
+      expect(windowUpdates()).to.deep.equal([{
+        type: FrameType.WindowUpdate,
+        flag: 0,
+        streamID: s1.streamId,
+        length: windowSize * 3 / 2 - windowSize / 2
       }])
     })
 
