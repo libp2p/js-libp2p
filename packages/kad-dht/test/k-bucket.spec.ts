@@ -147,6 +147,20 @@ describe('KBucket', () => {
       })
     }
 
+    it('throws when a kad id length does not match the target length', () => {
+      const rand = prng(42)
+      const kb = createKBucket([{
+        kadId: randomBytes(rand, KAD_ID_LENGTH),
+        peerId: createPeerId(rand),
+        lastPing: 0
+      }])
+
+      for (const length of [KAD_ID_LENGTH - 1, KAD_ID_LENGTH + 1]) {
+        expect(() => [...kb.closest(randomBytes(rand, length))])
+          .to.throw().with.property('name', 'InvalidParametersError')
+      }
+    })
+
     it('returns the same peers in the same order as PeerDistanceList for a trie built by add', async () => {
       const rand = prng(1234)
       const kb = new KBucket({
