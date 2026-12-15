@@ -119,9 +119,9 @@ export interface ConnectionManager {
   acceptIncomingConnection(maConn: MultiaddrConnection): boolean
 
   /**
-   * Invoked after upgrading an inbound multiaddr connection has finished
+   * Release the connection passed to acceptIncomingConnection when its upgrade finishes
    */
-  afterUpgradeInbound(): void
+  afterUpgradeInbound(maConn: MultiaddrConnection): void
 
   /**
    * Return the list of in-progress or queued dials
