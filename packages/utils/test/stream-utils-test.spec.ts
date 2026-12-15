@@ -5,9 +5,47 @@ import all from 'it-all'
 import drain from 'it-drain'
 import { pEvent } from 'p-event'
 import Sinon from 'sinon'
+import * as varint from 'uint8-varint'
 import { Uint8ArrayList } from 'uint8arraylist'
 import { streamPair } from '../src/stream-pair.ts'
-import { echo, pipe, messageStreamToDuplex, byteStream } from '../src/stream-utils.ts'
+import { echo, pipe, messageStreamToDuplex, byteStream, lpStream, InvalidDataLengthLengthError } from '../src/stream-utils.ts'
+
+describe('lpStream length prefix', () => {
+  it('should stop decoding at the configured prefix size', async () => {
+    const [outgoing, incoming] = await streamPair()
+    const decodeLength = Sinon.spy((data: Uint8ArrayList) => varint.decode(data))
+    const reader = lpStream(incoming, { maxLengthLength: 1, lengthDecoder: decodeLength })
+    const writer = lpStream(outgoing)
+
+    await writer.write(new Uint8Array(128))
+    await expect(reader.read()).to.eventually.be.rejectedWith(InvalidDataLengthLengthError)
+    expect(decodeLength.callCount).to.equal(1)
+  })
+
+  it('should accept a longer fixed-width custom prefix', async () => {
+    const [outgoing, incoming] = await streamPair()
+    const reader = lpStream(incoming, {
+      lengthDecoder (data) {
+        if (data.byteLength < 9) {
+          throw new RangeError('Incomplete header')
+        }
+
+        return data.get(8)
+      }
+    })
+    const writer = lpStream(outgoing, {
+      lengthEncoder (value) {
+        const header = new Uint8Array(9)
+        header[8] = value
+        return header
+      }
+    })
+    const payload = Uint8Array.of(42)
+    await writer.write(payload)
+    const received = await reader.read()
+    expect(received.subarray()).to.equalBytes(payload)
+  })
+})
 
 describe('messageStreamToDuplex', () => {
   it('should source all reads', async () => {
