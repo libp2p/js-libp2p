@@ -7,6 +7,7 @@ import { getNetConfig } from '@libp2p/utils'
 import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
 import { MemoryDatastore } from 'datastore-core'
+import delay from 'delay'
 import { TypedEventEmitter } from 'main-event'
 import { pEvent } from 'p-event'
 import pWaitFor from 'p-wait-for'
@@ -15,7 +16,7 @@ import { stubInterface } from 'sinon-ts'
 import { AddressManager } from '../../src/address-manager/index.ts'
 import { DefaultTransportManager } from '../../src/transport-manager.ts'
 import type { Components } from '../../src/components.ts'
-import type { Connection, Transport, Upgrader, Listener } from '@libp2p/interface'
+import type { Connection, Transport, Upgrader, Listener, ListenerEvents } from '@libp2p/interface'
 import type { Multiaddr } from '@multiformats/multiaddr'
 
 const listenAddr = multiaddr('/ip4/127.0.0.1/tcp/0')
@@ -211,6 +212,132 @@ describe('Transport Manager', () => {
     await connection.close()
   })
 
+  it('should stop listening on an address', async () => {
+    tm.add(transport)
+    await tm.listen(addrs)
+
+    expect(tm.getAddrs()).to.have.lengthOf(addrs.length)
+
+    await tm.unlisten([addrs[0]])
+
+    expect(tm.getListeners()).to.have.lengthOf(addrs.length - 1)
+    expect(tm.getAddrs().map(ma => ma.toString())).to.deep.equal([addrs[1].toString()])
+  })
+
+  it('should ignore addresses that are not being listened on', async () => {
+    tm.add(transport)
+    await tm.listen(addrs)
+
+    await tm.unlisten([multiaddr('/memory/address-3')])
+
+    expect(tm.getListeners()).to.have.lengthOf(addrs.length)
+  })
+
+  it('should stop listening on an address the listener is bound to', async () => {
+    const { transport, listeners } = microtaskTransport({
+      bind: (ma) => multiaddr(ma.toString().replace('address', 'bound'))
+    })
+    tm.add(transport)
+    await tm.listen(addrs)
+
+    await tm.unlisten([multiaddr('/memory/bound-1')])
+
+    expect(listeners.map(l => l.closed)).to.deep.equal([1, 0])
+    expect(tm.getListeners()).to.deep.equal([listeners[1]])
+
+    // the requested address still matches after binding elsewhere
+    await tm.unlisten([addrs[1]])
+
+    expect(listeners.map(l => l.closed)).to.deep.equal([1, 1])
+    expect(tm.getListeners()).to.be.empty()
+  })
+
+  it('should not untrack other listeners when unlisten calls overlap', async () => {
+    const { transport, listeners } = microtaskTransport()
+    tm.add(transport)
+    await tm.listen(addrs)
+
+    const closed = Sinon.stub()
+    components.events.addEventListener('transport:close', closed)
+
+    await Promise.all([
+      tm.unlisten([addrs[0]]),
+      tm.unlisten([addrs[0]])
+    ])
+    await delay(10)
+
+    expect(closed.calledOnce).to.be.true()
+    expect(closed.firstCall.args[0].detail).to.equal(listeners[0])
+    expect(listeners[0].closed).to.equal(1)
+    expect(listeners[1].closed).to.equal(0)
+    expect(tm.getListeners()).to.deep.equal([listeners[1]])
+  })
+
+  it('should close every matching listener when one fails to close', async () => {
+    const { transport, listeners } = microtaskTransport({
+      close: async (listener) => {
+        if (listener.addr?.equals(addrs[0]) === true) {
+          throw new Error('Urk!')
+        }
+      }
+    })
+    tm.add(transport)
+    await tm.listen(addrs)
+
+    await expect(tm.unlisten(addrs)).to.eventually.be.rejected
+      .with.property('name', 'AggregateError')
+
+    expect(listeners.map(l => l.closed)).to.deep.equal([1, 1])
+    expect(tm.getListeners()).to.be.empty()
+  })
+
+  it('should close a listener after it finishes starting up', async () => {
+    const bound = Promise.withResolvers<void>()
+    const { transport, listeners } = microtaskTransport({
+      listen: async () => bound.promise
+    })
+    tm.add(transport)
+
+    const listening = tm.listen([addrs[0]])
+    const closing = tm.unlisten([addrs[0]])
+    bound.resolve()
+    await Promise.all([listening, closing])
+
+    expect(listeners[0].closed).to.equal(1)
+    expect(listeners[0].getAddrs()).to.be.empty()
+    expect(tm.getListeners()).to.be.empty()
+  })
+
+  it('should not track listeners that failed to listen', async () => {
+    const { transport, listeners } = microtaskTransport({
+      listen: async () => {
+        throw new Error('Urk!')
+      }
+    })
+    tm.add(transport)
+
+    await tm.listen([addrs[0]])
+
+    expect(listeners).to.have.lengthOf(1)
+    expect(tm.getListeners()).to.be.empty()
+  })
+
+  it('should not close a listener that fails to listen during unlisten', async () => {
+    const bound = Promise.withResolvers<void>()
+    const { transport, listeners } = microtaskTransport({
+      listen: async () => bound.promise
+    })
+    tm.add(transport)
+
+    const listening = tm.listen([addrs[0]])
+    const closing = tm.unlisten([addrs[0]])
+    bound.reject(new Error('Urk!'))
+    await Promise.all([listening, closing])
+
+    expect(listeners[0].closed).to.equal(0)
+    expect(tm.getListeners()).to.be.empty()
+  })
+
   it('should remove listeners when they stop listening', async () => {
     tm.add(transport)
 
@@ -245,3 +372,66 @@ describe('Transport Manager', () => {
     await tm.stop()
   })
 })
+
+interface MicrotaskListenerInit {
+  bind?(ma: Multiaddr): Multiaddr
+  listen?(listener: MicrotaskListener): Promise<void>
+  close?(listener: MicrotaskListener): Promise<void>
+}
+
+/**
+ * Like the memory transport's listener, dispatches 'close' in a microtask on
+ * every call to close()
+ */
+class MicrotaskListener extends TypedEventEmitter<ListenerEvents> implements Listener {
+  public addr?: Multiaddr
+  public closed = 0
+  private readonly init: MicrotaskListenerInit
+
+  constructor (init: MicrotaskListenerInit) {
+    super()
+    this.init = init
+  }
+
+  async listen (ma: Multiaddr): Promise<void> {
+    await this.init.listen?.(this)
+    this.addr = this.init.bind?.(ma) ?? ma
+  }
+
+  getAddrs (): Multiaddr[] {
+    return this.addr == null ? [] : [this.addr]
+  }
+
+  updateAnnounceAddrs (): void {
+
+  }
+
+  async close (): Promise<void> {
+    this.closed++
+
+    try {
+      await this.init.close?.(this)
+    } finally {
+      this.addr = undefined
+      queueMicrotask(() => {
+        this.safeDispatchEvent('close')
+      })
+    }
+  }
+}
+
+function microtaskTransport (init: MicrotaskListenerInit = {}): { transport: Transport, listeners: MicrotaskListener[] } {
+  const listeners: MicrotaskListener[] = []
+  const transport = stubInterface<Transport>({
+    listenFilter: (addrs) => addrs.filter(ma => ma.toString().startsWith('/memory')),
+    createListener: () => {
+      const listener = new MicrotaskListener(init)
+      listeners.push(listener)
+
+      return listener
+    }
+  })
+  transport[Symbol.toStringTag] = testTransportTag
+
+  return { transport, listeners }
+}
