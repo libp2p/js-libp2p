@@ -12,10 +12,10 @@ export function ipPortToMultiaddr (ip: string, port: number | string): Multiaddr
   }
 
   if (typeof port === 'string') {
-    port = parseInt(port)
+    port = /^[0-9]+$/.test(port) ? Number(port) : NaN
   }
 
-  if (isNaN(port)) {
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new InvalidParametersError(`invalid port provided: ${port}`)
   }
 
