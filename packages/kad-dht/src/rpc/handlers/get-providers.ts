@@ -2,6 +2,8 @@ import { InvalidMessageError } from '@libp2p/interface'
 import all from 'it-all'
 import map from 'it-map'
 import { CID } from 'multiformats/cid'
+import * as raw from 'multiformats/codecs/raw'
+import * as Digest from 'multiformats/hashes/digest'
 import { MessageType } from '../../message/dht.ts'
 import type { PeerInfoMapper } from '../../index.ts'
 import type { Message } from '../../message/dht.ts'
@@ -50,9 +52,10 @@ export class GetProvidersHandler implements DHTMessageHandler {
 
     let cid
     try {
-      cid = CID.decode(msg.key)
+      // the key is a multihash, not a CID, and may use any hash function
+      cid = CID.createV1(raw.code, Digest.decode(msg.key))
     } catch (err: any) {
-      throw new InvalidMessageError('Invalid CID')
+      throw new InvalidMessageError('Invalid multihash')
     }
 
     this.log('%p asking for providers for %s', peerId, cid)

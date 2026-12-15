@@ -5,7 +5,10 @@ import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
 import { MemoryDatastore } from 'datastore-core'
 import { TypedEventEmitter } from 'main-event'
+import { CID } from 'multiformats/cid'
+import * as raw from 'multiformats/codecs/raw'
 import * as Digest from 'multiformats/hashes/digest'
+import { sha512 } from 'multiformats/hashes/sha2'
 import Sinon from 'sinon'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
 import { MessageType } from '../../../src/message/dht.ts'
@@ -81,7 +84,7 @@ describe('rpc - handlers - GetProviders', () => {
     const v = values[0]
     const msg: Message = {
       type: T,
-      key: v.cid.bytes,
+      key: v.cid.multihash.bytes,
       closer: [],
       providers: []
     }
@@ -120,10 +123,33 @@ describe('rpc - handlers - GetProviders', () => {
       throw new Error('No response received from handler')
     }
 
-    expect(response.key).to.be.eql(v.cid.bytes)
+    expect(response.key).to.be.eql(v.cid.multihash.bytes)
     expect(response.providers).to.have.lengthOf(1)
     expect(peerIdFromMultihash(Digest.decode(response.providers[0].id)).toString()).to.equal(provider[0].id.toString())
     expect(response.closer).to.have.lengthOf(1)
     expect(peerIdFromMultihash(Digest.decode(response.closer[0].id)).toString()).to.equal(closer[0].id.toString())
+  })
+
+  it('responds with providers for non sha2-256 multihashes', async () => {
+    const cid = CID.createV1(raw.code, await sha512.digest(values[0].value))
+    const msg: Message = {
+      type: T,
+      key: cid.multihash.bytes,
+      closer: [],
+      providers: []
+    }
+
+    providers.getProviders.withArgs(cid).resolves([providerPeer.peerId])
+    peerRouting.getClosestPeersOffline.withArgs(msg.key).resolves([])
+
+    await peerStore.merge(providerPeer.peerId, {
+      multiaddrs: [multiaddr('/ip4/135.4.67.0/tcp/4002')]
+    })
+
+    const response = await handler.handle(sourcePeer.peerId, msg)
+
+    expect(response.key).to.be.eql(cid.multihash.bytes)
+    expect(response.providers).to.have.lengthOf(1)
+    expect(peerIdFromMultihash(Digest.decode(response.providers[0].id)).toString()).to.equal(providerPeer.peerId.toString())
   })
 })

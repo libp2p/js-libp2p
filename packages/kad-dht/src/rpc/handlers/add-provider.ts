@@ -2,6 +2,7 @@ import { InvalidMessageError } from '@libp2p/interface'
 import { peerIdFromMultihash } from '@libp2p/peer-id'
 import { multiaddr } from '@multiformats/multiaddr'
 import { CID } from 'multiformats/cid'
+import * as raw from 'multiformats/codecs/raw'
 import * as Digest from 'multiformats/hashes/digest'
 import type { Message } from '../../message/dht.ts'
 import type { Providers } from '../../providers.ts'
@@ -39,10 +40,10 @@ export class AddProviderHandler implements DHTMessageHandler {
 
     let cid: CID
     try {
-      // this is actually just the multihash, not the whole CID
-      cid = CID.decode(msg.key)
+      // the key is a multihash, not a CID, and may use any hash function
+      cid = CID.createV1(raw.code, Digest.decode(msg.key))
     } catch (err: any) {
-      throw new InvalidMessageError('Invalid CID')
+      throw new InvalidMessageError('Invalid multihash')
     }
 
     if (msg.providers == null || msg.providers.length === 0) {
