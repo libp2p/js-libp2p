@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.53](https://github.com/libp2p/js-libp2p/compare/transport-interop-libp2p-main-v1.0.52...transport-interop-libp2p-main-v1.0.53) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/noise bumped from ^17.0.13 to ^17.0.14
+    * @libp2p/webrtc bumped from ^8.0.2 to ^8.0.3
+    * @libp2p/webtransport bumped from ^6.0.50 to ^6.0.51
+
 ## [1.0.52](https://github.com/libp2p/js-libp2p/compare/transport-interop-libp2p-main-v1.0.51...transport-interop-libp2p-main-v1.0.52) (2026-12-13)
 
 
