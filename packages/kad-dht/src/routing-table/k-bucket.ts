@@ -1,9 +1,8 @@
+import { InvalidParametersError } from '@libp2p/interface'
 import { PeerMap, trackedPeerMap } from '@libp2p/peer-collections'
-import map from 'it-map'
 import { equals as uint8ArrayEquals } from 'uint8arrays/equals'
 import { toString as uint8ArrayToString } from 'uint8arrays/to-string'
 import { xor as uint8ArrayXor } from 'uint8arrays/xor'
-import { PeerDistanceList } from '../peer-distance-list.ts'
 import { convertPeerId } from '../utils.ts'
 import { KBUCKET_SIZE, LAST_PING_THRESHOLD, PING_OLD_CONTACT_COUNT, PREFIX_LENGTH } from './index.ts'
 import type { PeerId, AbortOptions, Metrics } from '@libp2p/interface'
@@ -317,24 +316,46 @@ export class KBucket {
   }
 
   /**
-   * Get 0-n closest contacts to the provided node id. "Closest" here means:
-   * closest according to the XOR metric of the contact node id.
+   * Get 0-n closest contacts to the provided kad id. "Closest" here means:
+   * closest according to the XOR metric of the contact kad id.
    *
-   * @param {Uint8Array} id - Contact node id
-   * @returns {Generator<Peer, void, undefined>} Array Maximum of n closest contacts to the node id
+   * @param id - The kad id to measure distance from
+   * @returns Up to `count` (default `kBucketSize`) closest peer ids, nearest first
    */
   * closest (id: Uint8Array, options?: GetClosestPeersOptions): Generator<PeerId, void, undefined> {
-    const list = new PeerDistanceList(id, options?.count ?? this.kBucketSize)
+    const count = options?.count ?? this.kBucketSize
+
+    if (!(count > 0)) {
+      return
+    }
+
+    // nearest first. Each peer is in the table once so there is no need to
+    // deduplicate
+    const nearest: Peer[] = []
 
     for (const peer of this.toIterable()) {
       if (options?.exclude?.some(p => p.equals(peer.peerId)) === true) {
         continue
       }
 
-      list.addWithKadId({ id: peer.peerId, multiaddrs: [] }, peer.kadId)
+      if (peer.kadId.byteLength !== id.byteLength) {
+        throw new InvalidParametersError('Kad ID length did not match target length')
+      }
+
+      // the list is full and this peer is no closer than the furthest one in it
+      if (nearest.length === count && !isCloser(id, peer.kadId, nearest[count - 1].kadId)) {
+        continue
+      }
+
+      // before the first peer that is not closer to the target than this one
+      const index = nearest.findIndex(p => !isCloser(id, p.kadId, peer.kadId))
+      nearest.splice(index === -1 ? nearest.length : index, 0, peer)
+      nearest.length = Math.min(nearest.length, count)
     }
 
-    yield * map(list.peers, ({ peer }) => peer.id)
+    for (const peer of nearest) {
+      yield peer.peerId
+    }
   }
 
   /**
@@ -502,6 +523,22 @@ export class KBucket {
     // convert old leaf bucket to internal bucket
     convertToInternalBucket(bucket, left, right)
   }
+}
+
+/**
+ * Returns true if `a` is closer to `target` than `b` by XOR distance
+ */
+function isCloser (target: Uint8Array, a: Uint8Array, b: Uint8Array): boolean {
+  for (let i = 0; i < target.byteLength; i++) {
+    const distanceA = a[i] ^ target[i]
+    const distanceB = b[i] ^ target[i]
+
+    if (distanceA !== distanceB) {
+      return distanceA < distanceB
+    }
+  }
+
+  return false
 }
 
 function convertToInternalBucket (bucket: any, left: any, right: any): bucket is InternalBucket {
