@@ -168,7 +168,9 @@ class WebSockets implements Transport<WebSocketsDialEvents> {
         this.metrics?.dialerEvents.increment({ error: true })
       }
 
-      throw err
+      const error = new ConnectionFailedError(`Could not connect to ${uri}`)
+      error.cause = err
+      throw error
     }
 
     this.log('connected %s', ma)
