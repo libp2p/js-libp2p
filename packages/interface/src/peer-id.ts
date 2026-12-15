@@ -1,4 +1,4 @@
-import type { Ed25519PublicKey, KeyType, RSAPublicKey, Secp256k1PublicKey } from './keys.ts'
+import type { Ed25519PublicKey, KeyType, MLDSAPublicKey, RSAPublicKey, Secp256k1PublicKey } from './keys.ts'
 import type { CID } from 'multiformats/cid'
 import type { MultihashDigest } from 'multiformats/hashes/interface'
 
@@ -24,6 +24,40 @@ export interface RSAPeerId {
    * operations
    */
   readonly publicKey?: RSAPublicKey
+
+  /**
+   * Returns the multihash from `toMultihash()` as a base58btc encoded string
+   */
+  toString(): string
+
+  /**
+   * Returns a multihash, the digest of which is the SHA2-256 hash of the public
+   * key
+   */
+  toMultihash(): MultihashDigest<0x12>
+
+  /**
+   * Returns a CID with the libp2p key code and the same multihash as
+   * `toMultihash()`
+   */
+  toCID(): CID<Uint8Array, 0x72, 0x12, 1>
+
+  /**
+   * Returns true if the passed argument is equivalent to this PeerId
+   */
+  equals(other?: any): boolean
+}
+
+export interface MLDSAPeerId {
+  readonly type: 'MLDSA'
+
+  /**
+   * ML-DSA public keys are too large to embed in the multihash commonly used
+   * to refer to peers, so a PeerId of this type only exists where the public
+   * key is known. A PeerId parsed from a string or a multihash carries no key
+   * and cannot be told apart from an RSA PeerId.
+   */
+  readonly publicKey: MLDSAPublicKey
 
   /**
    * Returns the multihash from `toMultihash()` as a base58btc encoded string
@@ -147,7 +181,7 @@ export interface URLPeerId {
  * This is a union of all known PeerId types - use the `.type` field to
  * disambiguate them
  */
-export type PeerId = RSAPeerId | Ed25519PeerId | Secp256k1PeerId | URLPeerId
+export type PeerId = RSAPeerId | Ed25519PeerId | Secp256k1PeerId | MLDSAPeerId | URLPeerId
 
 /**
  * All PeerId implementations must use this symbol as the name of a property
