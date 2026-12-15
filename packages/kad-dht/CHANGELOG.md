@@ -106,6 +106,13 @@
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
     * @libp2p/peer-store bumped from ^10.0.9 to ^10.0.10
 
+## [16.4.15](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.14...kad-dht-v16.4.15) (2026-12-15)
+
+
+### Bug Fixes
+
+* **kad-dht:** avoid per-peer allocation when finding closest peers ([#3783](https://github.com/libp2p/js-libp2p/issues/3783)) ([d2e5a23](https://github.com/libp2p/js-libp2p/commit/d2e5a23203c07dfc6e2b859e58a41d5bfe2ac02f))
+
 ## [16.4.14](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.13...kad-dht-v16.4.14) (2026-12-10)
 
 

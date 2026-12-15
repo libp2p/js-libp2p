@@ -4,6 +4,16 @@
 
 * update all deps ([#348](https://github.com/libp2p/js-libp2p-daemon/issues/348)) ([44bf148](https://github.com/libp2p/js-libp2p-daemon/commit/44bf148f37b9f4091dc8ed26cf343e196607ebbc))
 
+## [10.0.50](https://github.com/libp2p/js-libp2p/compare/daemon-client-v10.0.49...daemon-client-v10.0.50) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/daemon-server bumped from ^9.0.49 to ^9.0.50
+    * @libp2p/kad-dht bumped from ^16.4.14 to ^16.4.15
+
 ## [10.0.49](https://github.com/libp2p/js-libp2p/compare/daemon-client-v10.0.48...daemon-client-v10.0.49) (2026-12-13)
 
 
