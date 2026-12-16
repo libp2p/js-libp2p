@@ -152,4 +152,30 @@ describe('rpc - handlers - GetProviders', () => {
     expect(response.providers).to.have.lengthOf(1)
     expect(peerIdFromMultihash(Digest.decode(response.providers[0].id)).toString()).to.equal(providerPeer.peerId.toString())
   })
+
+  it('skips providers that are no longer in the peer store', async () => {
+    const v = values[0]
+    const gone = await createPeerIdWithPrivateKey()
+
+    providers.getProviders.resolves([gone.peerId, providerPeer.peerId])
+    peerRouting.getClosestPeersOffline.resolves([{
+      id: closerPeer.peerId,
+      multiaddrs: [multiaddr('/ip4/127.0.0.1/tcp/4002')]
+    }])
+    await peerStore.merge(providerPeer.peerId, {
+      multiaddrs: [multiaddr('/ip4/135.4.67.0/tcp/4002')]
+    })
+
+    const response = await handler.handle(sourcePeer.peerId, {
+      type: T,
+      key: v.cid.multihash.bytes,
+      closer: [],
+      providers: []
+    })
+
+    expect(response.providers).to.have.lengthOf(1)
+    expect(peerIdFromMultihash(Digest.decode(response.providers[0].id)).toString()).to.equal(providerPeer.peerId.toString())
+    expect(response.closer).to.have.lengthOf(1)
+    expect(peerIdFromMultihash(Digest.decode(response.closer[0].id)).toString()).to.equal(closerPeer.peerId.toString())
+  })
 })

@@ -61,14 +61,26 @@ export class GetProvidersHandler implements DHTMessageHandler {
     this.log('%p asking for providers for %s', peerId, cid)
 
     const [providerPeers, closerPeers] = await Promise.all([
-      all(map(await this.providers.getProviders(cid), async (peerId) => {
-        const peer = await this.peerStore.get(peerId)
-        const info: PeerInfo = {
-          id: peer.id,
-          multiaddrs: peer.addresses.map(({ multiaddr }) => multiaddr)
-        }
+      all(map(await this.providers.getProviders(cid), async (peerId): Promise<PeerInfo> => {
+        try {
+          const peer = await this.peerStore.get(peerId)
 
-        return info
+          return {
+            id: peer.id,
+            multiaddrs: peer.addresses.map(({ multiaddr }) => multiaddr)
+          }
+        } catch (err: any) {
+          if (err.name !== 'NotFoundError') {
+            throw err
+          }
+
+          // the peer store can forget a provider before its record expires,
+          // without addresses it is filtered out of the response below
+          return {
+            id: peerId,
+            multiaddrs: []
+          }
+        }
       })),
       this.peerRouting.getClosestPeersOffline(msg.key)
     ])
