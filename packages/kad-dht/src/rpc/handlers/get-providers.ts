@@ -4,6 +4,7 @@ import map from 'it-map'
 import { CID } from 'multiformats/cid'
 import * as raw from 'multiformats/codecs/raw'
 import * as Digest from 'multiformats/hashes/digest'
+import { MAX_PROVIDER_KEY_LENGTH } from '../../constants.ts'
 import { MessageType } from '../../message/dht.ts'
 import type { PeerInfoMapper } from '../../index.ts'
 import type { Message } from '../../message/dht.ts'
@@ -48,6 +49,10 @@ export class GetProvidersHandler implements DHTMessageHandler {
   async handle (peerId: PeerId, msg: Message): Promise<Message> {
     if (msg.key == null) {
       throw new InvalidMessageError('Invalid GET_PROVIDERS message received - key was missing')
+    }
+
+    if (msg.key.byteLength > MAX_PROVIDER_KEY_LENGTH) {
+      throw new InvalidMessageError(`Key was ${msg.key.byteLength} bytes, the maximum is ${MAX_PROVIDER_KEY_LENGTH}`)
     }
 
     let cid

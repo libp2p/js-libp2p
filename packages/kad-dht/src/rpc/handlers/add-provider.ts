@@ -4,6 +4,7 @@ import { multiaddr } from '@multiformats/multiaddr'
 import { CID } from 'multiformats/cid'
 import * as raw from 'multiformats/codecs/raw'
 import * as Digest from 'multiformats/hashes/digest'
+import { MAX_PROVIDER_KEY_LENGTH } from '../../constants.ts'
 import type { Message } from '../../message/dht.ts'
 import type { Providers } from '../../providers.ts'
 import type { DHTMessageHandler } from '../index.ts'
@@ -36,6 +37,10 @@ export class AddProviderHandler implements DHTMessageHandler {
   async handle (peerId: PeerId, msg: Message): Promise<Message | undefined> {
     if (msg.key == null || msg.key.length === 0) {
       throw new InvalidMessageError('Missing key')
+    }
+
+    if (msg.key.byteLength > MAX_PROVIDER_KEY_LENGTH) {
+      throw new InvalidMessageError(`Key was ${msg.key.byteLength} bytes, the maximum is ${MAX_PROVIDER_KEY_LENGTH}`)
     }
 
     let cid: CID

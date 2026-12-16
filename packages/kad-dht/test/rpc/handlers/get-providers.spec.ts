@@ -8,6 +8,7 @@ import { TypedEventEmitter } from 'main-event'
 import { CID } from 'multiformats/cid'
 import * as raw from 'multiformats/codecs/raw'
 import * as Digest from 'multiformats/hashes/digest'
+import { identity } from 'multiformats/hashes/identity'
 import { sha512 } from 'multiformats/hashes/sha2'
 import Sinon from 'sinon'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
@@ -77,6 +78,21 @@ describe('rpc - handlers - GetProviders', () => {
     }
 
     await expect(handler.handle(sourcePeer.peerId, msg)).to.eventually.be.rejected
+      .with.property('name', 'InvalidMessageError')
+  })
+
+  it('rejects a key longer than 80 bytes', async () => {
+    // an 81 byte multihash
+    const key = identity.digest(new Uint8Array(79)).bytes
+    providers.getProviders.resolves([])
+    peerRouting.getClosestPeersOffline.resolves([])
+
+    await expect(handler.handle(sourcePeer.peerId, {
+      type: T,
+      key,
+      closer: [],
+      providers: []
+    })).to.eventually.be.rejected
       .with.property('name', 'InvalidMessageError')
   })
 
