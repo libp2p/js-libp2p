@@ -13,9 +13,7 @@ export class OpenTelemetryMetric implements Metric {
 
   update (value: number): void {
     this.lastValue = value
-    this.gauge.record(value, {
-      attrName: 'attrValue'
-    })
+    this.gauge.record(value)
   }
 
   increment (value: number = 1): void {
