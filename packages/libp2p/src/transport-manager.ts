@@ -25,6 +25,11 @@ interface IPStats {
   attempts: number
 }
 
+interface ListenRequest {
+  addr: Multiaddr
+  listening: Promise<void>
+}
+
 interface ListenStats {
   errors: Map<string, Error>
   ipv4: IPStats
@@ -36,6 +41,7 @@ export class DefaultTransportManager implements TransportManager, Startable {
   private readonly components: DefaultTransportManagerComponents
   private readonly transports: Map<string, Transport>
   private readonly listeners: Map<string, Listener[]>
+  private readonly listenRequests: WeakMap<Listener, ListenRequest>
   private readonly faultTolerance: FaultTolerance
   private started: boolean
 
@@ -51,6 +57,7 @@ export class DefaultTransportManager implements TransportManager, Startable {
       name: 'libp2p_transport_manager_listeners',
       metrics: this.components.metrics
     })
+    this.listenRequests = new WeakMap()
     this.faultTolerance = init.faultTolerance ?? FaultTolerance.FATAL_ALL
   }
 
@@ -254,14 +261,14 @@ export class DefaultTransportManager implements TransportManager, Startable {
           })
         })
         listener.addEventListener('close', () => {
-          const index = listeners.findIndex(l => l === listener)
-
-          // remove the listener
-          listeners.splice(index, 1)
+          untrack(listeners, listener)
 
           this.components.events.safeDispatchEvent('transport:close', {
             detail: listener
           })
+        }, {
+          // some listeners dispatch 'close' on every call to close()
+          once: true
         })
 
         // track IPv4/IPv6 support
@@ -272,24 +279,26 @@ export class DefaultTransportManager implements TransportManager, Startable {
         }
 
         // We need to attempt to listen on everything
-        tasks.push(
-          listener.listen(addr)
-            .then(() => {
-              listenStats.errors.delete(addr.toString())
+        const listening = listener.listen(addr)
+          .then(() => {
+            listenStats.errors.delete(addr.toString())
 
-              if (IP4.matches(addr)) {
-                listenStats.ipv4.success++
-              }
+            if (IP4.matches(addr)) {
+              listenStats.ipv4.success++
+            }
 
-              if (IP6.matches(addr)) {
-                listenStats.ipv6.success++
-              }
-            }, (err) => {
-              this.log.error('transport %s could not listen on address %a - %e', key, addr, err)
-              listenStats.errors.set(addr.toString(), err)
-              throw err
-            })
-        )
+            if (IP6.matches(addr)) {
+              listenStats.ipv6.success++
+            }
+          }, (err) => {
+            this.log.error('transport %s could not listen on address %a - %e', key, addr, err)
+            listenStats.errors.set(addr.toString(), err)
+            untrack(listeners, listener)
+            throw err
+          })
+
+        this.listenRequests.set(listener, { addr, listening })
+        tasks.push(listening)
       }
     }
 
@@ -322,6 +331,53 @@ export class DefaultTransportManager implements TransportManager, Startable {
 `
       }).join('')
     }`)
+  }
+
+  async unlisten (addrs: Multiaddr[]): Promise<void> {
+    const tasks: Array<Promise<void>> = []
+
+    for (const listeners of this.listeners.values()) {
+      for (const listener of [...listeners]) {
+        const request = this.listenRequests.get(listener)
+        const listenerAddrs = request == null ? listener.getAddrs() : [request.addr, ...listener.getAddrs()]
+
+        if (!listenerAddrs.some(la => addrs.some(ma => ma.equals(la)))) {
+          continue
+        }
+
+        // untrack now so overlapping calls do not close the listener twice
+        untrack(listeners, listener)
+
+        tasks.push(this.closeListener(listener, request))
+      }
+    }
+
+    const errors = (await Promise.allSettled(tasks))
+      .filter(result => result.status === 'rejected')
+      .map(result => result.reason)
+
+    if (errors.length > 0) {
+      throw new AggregateError(errors, 'Some listeners failed to close')
+    }
+  }
+
+  private async closeListener (listener: Listener, request?: ListenRequest): Promise<void> {
+    // a listener closed while still starting up can finish binding afterwards
+    try {
+      await request?.listening
+    } catch {
+      // it failed to listen so there is nothing to close
+      return
+    }
+
+    this.log('closing listener for %a', request?.addr)
+
+    try {
+      await listener.close()
+    } catch (err) {
+      this.log.error('could not close listener for %a - %e', request?.addr, err)
+      throw err
+    }
   }
 
   private ipv6Unsupported (listenStats: ListenStats): boolean {
@@ -391,4 +447,12 @@ function getErrorMessage (err: Error): string {
   }
 
   return err.toString()
+}
+
+function untrack (listeners: Listener[], listener: Listener): void {
+  const index = listeners.indexOf(listener)
+
+  if (index !== -1) {
+    listeners.splice(index, 1)
+  }
 }
