@@ -4,6 +4,19 @@
 
 * make sendReset synchronous to avoid unhandled rejections ([#113](https://github.com/ChainSafe/js-libp2p-yamux/issues/113)) ([232fb1b](https://github.com/ChainSafe/js-libp2p-yamux/commit/232fb1b6aec679d61a31f4b97deeed135ef6f5c4))
 
+## [8.0.14](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.13...yamux-v8.0.14) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.41 to ^7.0.42
+    * @libp2p/mplex bumped from ^12.0.41 to ^12.0.42
+
 ## [8.0.13](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.12...yamux-v8.0.13) (2026-12-13)
 
 

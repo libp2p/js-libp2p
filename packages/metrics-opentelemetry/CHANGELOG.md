@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.0.36](https://github.com/libp2p/js-libp2p/compare/opentelemetry-metrics-v2.0.35...opentelemetry-metrics-v2.0.36) (2026-12-19)
+
+
+### Bug Fixes
+
+* **metrics-opentelemetry:** remove unintended gauge attributes ([#3782](https://github.com/libp2p/js-libp2p/issues/3782)) ([71ec8b1](https://github.com/libp2p/js-libp2p/commit/71ec8b1562179a62e36f07f91760fc493edab45a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+
 ## [2.0.35](https://github.com/libp2p/js-libp2p/compare/opentelemetry-metrics-v2.0.34...opentelemetry-metrics-v2.0.35) (2026-11-29)
 
 

@@ -17,6 +17,15 @@
   * dependencies
     * @libp2p/interface bumped from ^1.0.2 to ^1.1.0
 
+## [5.2.2](https://github.com/libp2p/js-libp2p/compare/crypto-v5.2.1...crypto-v5.2.2) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+
 ## [5.2.1](https://github.com/libp2p/js-libp2p/compare/crypto-v5.2.0...crypto-v5.2.1) (2026-11-29)
 
 

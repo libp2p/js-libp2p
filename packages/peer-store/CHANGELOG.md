@@ -68,6 +68,21 @@
   * dependencies
     * @libp2p/peer-record bumped from ^7.0.8 to ^7.0.9
 
+## [12.0.38](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.37...peer-store-v12.0.38) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/peer-collections bumped from ^7.0.35 to ^7.0.36
+    * @libp2p/peer-id bumped from ^6.0.19 to ^6.0.20
+    * @libp2p/peer-record bumped from ^9.0.20 to ^9.0.21
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+
 ## [12.0.37](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.36...peer-store-v12.0.37) (2026-12-10)
 
 

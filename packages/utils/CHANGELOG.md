@@ -36,6 +36,19 @@
     * @libp2p/logger bumped from ^4.0.2 to ^4.0.3
     * @libp2p/peer-id-factory bumped from ^4.0.1 to ^4.0.2
 
+## [7.4.8](https://github.com/libp2p/js-libp2p/compare/utils-v7.4.7...utils-v7.4.8) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/peer-id bumped from ^6.0.19 to ^6.0.20
+
 ## [7.4.7](https://github.com/libp2p/js-libp2p/compare/utils-v7.4.6...utils-v7.4.7) (2026-11-29)
 
 

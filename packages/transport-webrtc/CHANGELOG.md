@@ -111,6 +111,23 @@
     * @libp2p/websockets bumped from ^8.0.14 to ^8.0.15
     * libp2p bumped from ^1.2.2 to ^1.2.3
 
+## [8.0.3](https://github.com/libp2p/js-libp2p/compare/webrtc-v8.0.2...webrtc-v8.0.3) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/interface-internal bumped from ^3.2.5 to ^3.3.0
+    * @libp2p/keychain bumped from ^6.1.11 to ^6.1.12
+    * @libp2p/noise bumped from ^17.0.13 to ^17.0.14
+    * @libp2p/peer-id bumped from ^6.0.19 to ^6.0.20
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+
 ## [8.0.2](https://github.com/libp2p/js-libp2p/compare/webrtc-v8.0.1...webrtc-v8.0.2) (2026-12-13)
 
 

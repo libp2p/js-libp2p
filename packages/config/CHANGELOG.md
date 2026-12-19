@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.42](https://github.com/libp2p/js-libp2p/compare/config-v1.1.41...config-v1.1.42) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/keychain bumped from ^6.1.11 to ^6.1.12
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+
 ## [1.1.41](https://github.com/libp2p/js-libp2p/compare/config-v1.1.40...config-v1.1.41) (2026-11-29)
 
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.0.36](https://github.com/libp2p/js-libp2p/compare/pnet-v3.0.35...pnet-v3.0.36) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+
 ## [3.0.35](https://github.com/libp2p/js-libp2p/compare/pnet-v3.0.34...pnet-v3.0.35) (2026-11-29)
 
 

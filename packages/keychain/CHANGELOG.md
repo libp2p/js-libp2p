@@ -47,6 +47,18 @@
   * devDependencies
     * @libp2p/peer-id-factory bumped from ^4.0.3 to ^4.0.4
 
+## [6.1.12](https://github.com/libp2p/js-libp2p/compare/keychain-v6.1.11...keychain-v6.1.12) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+
 ## [6.1.11](https://github.com/libp2p/js-libp2p/compare/keychain-v6.1.10...keychain-v6.1.11) (2026-11-29)
 
 
