@@ -1,5 +1,46 @@
 # Changelog
 
+## [1.2.36](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.35...integration-tests-v1.2.36) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/bootstrap bumped from ^12.0.41 to ^12.0.42
+    * @libp2p/circuit-relay-v2 bumped from ^4.2.20 to ^4.2.21
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/daemon-client bumped from ^10.0.49 to ^10.0.50
+    * @libp2p/daemon-server bumped from ^9.0.49 to ^9.0.50
+    * @libp2p/dcutr bumped from ^3.0.35 to ^3.0.36
+    * @libp2p/echo bumped from ^3.1.21 to ^3.1.22
+    * @libp2p/fetch bumped from ^4.1.20 to ^4.1.21
+    * @libp2p/floodsub bumped from ^11.1.4 to ^11.1.5
+    * @libp2p/gossipsub bumped from ^17.2.7 to ^17.2.8
+    * @libp2p/identify bumped from ^4.1.21 to ^4.1.22
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/interface-compliance-tests bumped from ^7.0.41 to ^7.0.42
+    * @libp2p/interface-internal bumped from ^3.2.5 to ^3.3.0
+    * @libp2p/interop bumped from ^14.0.49 to ^14.0.50
+    * @libp2p/kad-dht bumped from ^16.4.14 to ^16.4.15
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+    * @libp2p/mdns bumped from ^12.0.41 to ^12.0.42
+    * @libp2p/memory bumped from ^2.0.34 to ^2.0.35
+    * @libp2p/mplex bumped from ^12.0.41 to ^12.0.42
+    * @libp2p/noise bumped from ^17.0.13 to ^17.0.14
+    * @libp2p/peer-collections bumped from ^7.0.35 to ^7.0.36
+    * @libp2p/peer-id bumped from ^6.0.19 to ^6.0.20
+    * @libp2p/ping bumped from ^3.1.20 to ^3.1.21
+    * @libp2p/plaintext bumped from ^3.0.34 to ^3.0.35
+    * @libp2p/tcp bumped from ^11.0.35 to ^11.0.36
+    * @libp2p/tls bumped from ^3.1.17 to ^3.1.18
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+    * @libp2p/webrtc bumped from ^8.0.2 to ^8.0.3
+    * @libp2p/websockets bumped from ^10.1.29 to ^10.1.30
+    * @libp2p/webtransport bumped from ^6.0.50 to ^6.0.51
+    * @libp2p/yamux bumped from ^8.0.13 to ^8.0.14
+    * libp2p bumped from ^3.5.6 to ^3.6.0
+
 ## [1.2.35](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.34...integration-tests-v1.2.35) (2026-12-13)
 
 

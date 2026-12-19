@@ -110,6 +110,28 @@
     * @libp2p/tcp bumped from ^9.0.14 to ^9.0.15
     * @libp2p/websockets bumped from ^8.0.14 to ^8.0.15
 
+## [3.6.0](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.5.6...libp2p-v3.6.0) (2026-12-19)
+
+
+### Features
+
+* add listen and unlisten to libp2p ([#3679](https://github.com/libp2p/js-libp2p/issues/3679)) ([9ed85d5](https://github.com/libp2p/js-libp2p/commit/9ed85d5fc13dfa6ba8dea98ab9669e7392069ca9))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/interface-internal bumped from ^3.2.5 to ^3.3.0
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+    * @libp2p/multistream-select bumped from ^7.0.34 to ^7.0.35
+    * @libp2p/peer-collections bumped from ^7.0.35 to ^7.0.36
+    * @libp2p/peer-id bumped from ^6.0.19 to ^6.0.20
+    * @libp2p/peer-store bumped from ^12.0.37 to ^12.0.38
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+
 ## [3.5.6](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.5.5...libp2p-v3.5.6) (2026-12-10)
 
 

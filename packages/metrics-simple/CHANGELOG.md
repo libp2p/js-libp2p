@@ -5,6 +5,16 @@
 
 * track stream metrics ([#2](https://github.com/libp2p/js-libp2p-simple-metrics/issues/2)) ([caafb3d](https://github.com/libp2p/js-libp2p-simple-metrics/commit/caafb3d103fd7df0a2a4e6b3e800f4bc9c35c58f))
 
+## [2.0.26](https://github.com/libp2p/js-libp2p/compare/simple-metrics-v2.0.25...simple-metrics-v2.0.26) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+
 ## [2.0.25](https://github.com/libp2p/js-libp2p/compare/simple-metrics-v2.0.24...simple-metrics-v2.0.25) (2026-11-29)
 
 

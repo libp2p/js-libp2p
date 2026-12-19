@@ -106,6 +106,29 @@
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
     * @libp2p/peer-store bumped from ^10.0.9 to ^10.0.10
 
+## [16.4.15](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.14...kad-dht-v16.4.15) (2026-12-19)
+
+
+### Bug Fixes
+
+* **kad-dht:** avoid per-peer allocation when finding closest peers ([#3783](https://github.com/libp2p/js-libp2p/issues/3783)) ([d2e5a23](https://github.com/libp2p/js-libp2p/commit/d2e5a23203c07dfc6e2b859e58a41d5bfe2ac02f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/interface-internal bumped from ^3.2.5 to ^3.3.0
+    * @libp2p/peer-collections bumped from ^7.0.35 to ^7.0.36
+    * @libp2p/peer-id bumped from ^6.0.19 to ^6.0.20
+    * @libp2p/ping bumped from ^3.1.20 to ^3.1.21
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+    * @libp2p/peer-store bumped from ^12.0.37 to ^12.0.38
+
 ## [16.4.14](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.13...kad-dht-v16.4.14) (2026-12-10)
 
 

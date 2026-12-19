@@ -6,6 +6,20 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [3.1.18](https://github.com/libp2p/js-libp2p/compare/tls-v3.1.17...tls-v3.1.18) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/peer-id bumped from ^6.0.19 to ^6.0.20
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+
 ## [3.1.17](https://github.com/libp2p/js-libp2p/compare/tls-v3.1.16...tls-v3.1.17) (2026-11-30)
 
 

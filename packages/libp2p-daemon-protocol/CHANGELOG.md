@@ -4,6 +4,15 @@
 
 * bump aegir from 46.0.5 to 47.0.21 ([#343](https://github.com/libp2p/js-libp2p-daemon/issues/343)) ([704c22f](https://github.com/libp2p/js-libp2p-daemon/commit/704c22f102362c6036642a73979d262e1214baa5))
 
+## [8.0.14](https://github.com/libp2p/js-libp2p/compare/daemon-protocol-v8.0.13...daemon-protocol-v8.0.14) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+
 ## [8.0.13](https://github.com/libp2p/js-libp2p/compare/daemon-protocol-v8.0.12...daemon-protocol-v8.0.13) (2026-10-16)
 
 

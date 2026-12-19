@@ -11,6 +11,16 @@
   * dependencies
     * @libp2p/interface bumped from ^1.0.1 to ^1.0.2
 
+## [6.0.20](https://github.com/libp2p/js-libp2p/compare/peer-id-v6.0.19...peer-id-v6.0.20) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+
 ## [6.0.19](https://github.com/libp2p/js-libp2p/compare/peer-id-v6.0.18...peer-id-v6.0.19) (2026-11-29)
 
 
