@@ -321,6 +321,64 @@ describe('stream', () => {
     expect(s1.readBufferLength).to.equal(credit)
   })
 
+  it('keeps a reader that pauses in its message listener within the read buffer limit', async () => {
+    const [
+      s1, c1
+    ] = await Promise.all([
+      pEvent<'stream', CustomEvent<YamuxStream>>(server, 'stream').then(evt => evt.detail),
+      client.createStream()
+    ])
+
+    const maxReadBufferLength = defaultConfig.streamOptions.initialStreamWindowSize * 2
+    s1.maxReadBufferLength = maxReadBufferLength
+
+    let closeError: Error | undefined
+    s1.addEventListener('close', (evt) => {
+      closeError = evt.error
+    })
+
+    const total = maxReadBufferLength * 4
+    let received = 0
+    const receivedAll = Promise.withResolvers<void>()
+
+    s1.addEventListener('message', (evt) => {
+      received += evt.data.byteLength
+
+      if (received === total) {
+        receivedAll.resolve()
+        return
+      }
+
+      s1.pause()
+      setTimeout(() => {
+        if (s1.status === 'open') {
+          s1.resume()
+        }
+      }, 10)
+    })
+    s1.addEventListener('close', () => {
+      receivedAll.resolve()
+    })
+
+    for (let sent = 0; sent < total; sent += 64 * 1024) {
+      if (!c1.send(new Uint8Array(64 * 1024))) {
+        await Promise.race([
+          pEvent(c1, 'drain'),
+          receivedAll.promise
+        ])
+      }
+
+      if (closeError != null) {
+        break
+      }
+    }
+
+    await receivedAll.promise
+
+    expect(closeError, closeError?.message).to.be.undefined()
+    expect(received).to.equal(total)
+  })
+
   describe('window updates', () => {
     const windowSize = defaultConfig.streamOptions.initialStreamWindowSize
     const frameSize = 1024
@@ -489,6 +547,27 @@ describe('stream', () => {
         length: 0
       }])
       expect(s1['recvWindowCapacity']).to.equal(windowSize - frameSize)
+    })
+
+    it('does not send an update on resume when a message listener pauses again', () => {
+      receive()
+      sent = []
+
+      s1.pause()
+
+      for (let i = 0; i < windowSize / frameSize; i++) {
+        receive()
+      }
+
+      s1.addEventListener('message', () => {
+        s1.pause()
+      })
+
+      s1.resume()
+
+      expect(s1.readStatus).to.equal('paused')
+      expect(windowUpdates()).to.be.empty()
+      expect(s1['recvWindowCapacity']).to.equal(0)
     })
 
     it('does not send an update on resume when less than half the window is used', () => {
