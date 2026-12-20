@@ -179,22 +179,26 @@ export async function initiateConnection ({ rtcConfiguration, dataChannel, maxEa
 
     log.trace('initiator connected')
 
-    if (channel.readyState !== 'open') {
-      log.trace('wait for init channel to open')
-      await pEvent(channel, 'open', {
+    // the init channel can close before it opens
+    if (channel.readyState === 'connecting') {
+      log.trace('wait for init channel to open or close')
+      await pEvent(channel, ['open', 'close'], {
         signal
       })
     }
 
-    log.trace('closing init channel')
-    channel.close()
+    // the recipient may already have closed the init channel
+    if (channel.readyState !== 'closed') {
+      log.trace('closing init channel')
+      channel.close()
 
-    // wait for init channel to close before proceeding, otherwise the channel
-    // id can be reused before both sides have seen the channel close
-    log.trace('waiting for init channel to close')
-    await pEvent(channel, 'close', {
-      signal
-    })
+      // wait for init channel to close before proceeding, otherwise the channel
+      // id can be reused before both sides have seen the channel close
+      log.trace('waiting for init channel to close')
+      await pEvent(channel, 'close', {
+        signal
+      })
+    }
 
     onProgress?.(new CustomProgressEvent('webrtc:close-signaling-stream'))
 
