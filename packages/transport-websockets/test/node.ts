@@ -84,7 +84,8 @@ describe('WebSocket abort cleanup', () => {
     const socketClosed = pEvent(socket, 'close', { rejectionEvents: [], timeout: 2000 })
     expect(socket.destroyed).to.equal(false)
     controller.abort()
-    await rejected
+    const err = await rejected
+    expect(err).to.have.property('cause', controller.signal.reason)
 
     // a rejected dial must not leave the socket open if the server completes the handshake
     if (!socket.destroyed) {

@@ -163,7 +163,6 @@ class WebSockets implements Transport<WebSocketsDialEvents> {
 
       if (options.signal?.aborted) {
         this.metrics?.dialerEvents.increment({ abort: true })
-        throw new ConnectionFailedError(`Could not connect to ${uri}`)
       } else {
         this.metrics?.dialerEvents.increment({ error: true })
       }
