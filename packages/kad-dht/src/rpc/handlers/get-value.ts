@@ -109,7 +109,7 @@ export class GetValueHandler implements DHTMessageHandler {
         multiaddrs: peerInfo.multiaddrs.map(ma => ma.bytes)
       }))
 
-    this.log('had %s closer peers in routing table', response.closer.length)
+    this.log('returning %d closer peers', response.closer.length)
 
     return response
   }
