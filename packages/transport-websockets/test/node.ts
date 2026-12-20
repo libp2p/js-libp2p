@@ -24,7 +24,7 @@ import { webSockets } from '../src/index.ts'
 import { webSocketToMaConn } from '../src/websocket-to-conn.ts'
 import type { WebSocketsInit } from '../src/index.ts'
 import type { Connection, Libp2pEvents, Listener, MetricGroup, Metrics, Transport, Upgrader, TLSCertificate } from '@libp2p/interface'
-import type { Socket } from 'node:net'
+import type { AddressInfo, Socket } from 'node:net'
 import type { StubbedInstance } from 'sinon-ts'
 
 // allow connecting to self-signed certificates
@@ -711,7 +711,14 @@ describe('dial', () => {
     })
 
     it('failed dial rejects with an Error, not a raw ErrorEvent', async () => {
-      const ma = multiaddr('/ip4/127.0.0.1/tcp/48322/ws')
+      // find a free port, then close it so the dial is refused
+      const server = net.createServer()
+      server.listen(0, '127.0.0.1')
+      await once(server, 'listening')
+      const { port } = server.address() as AddressInfo
+      await new Promise<void>(resolve => server.close(() => { resolve() }))
+
+      const ma = multiaddr(`/ip4/127.0.0.1/tcp/${port}/ws`)
 
       const err = await expect(ws.dial(ma, {
         upgrader,
