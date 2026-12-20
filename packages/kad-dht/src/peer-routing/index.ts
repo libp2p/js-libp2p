@@ -341,11 +341,13 @@ export class PeerRouting {
    */
   async getClosestPeersOffline (key: Uint8Array, options?: GetClosestPeersOptions): Promise<PeerInfo[]> {
     const output: PeerInfo[] = []
+    let targetPeerId: PeerId | undefined
+    let targetAdded = false
 
     // try getting the peer directly
     try {
       const multihash = Digest.decode(key)
-      const targetPeerId = peerIdFromMultihash(multihash)
+      targetPeerId = peerIdFromMultihash(multihash)
 
       const peer = await this.components.peerStore.get(targetPeerId, options)
 
@@ -353,12 +355,18 @@ export class PeerRouting {
         id: peer.id,
         multiaddrs: peer.addresses.map(({ multiaddr }) => multiaddr)
       })
+      targetAdded = true
     } catch {}
 
     const keyKadId = await convertBuffer(key, options)
     const ids = this.routingTable.closestPeers(keyKadId, options)
 
     for (const peerId of ids) {
+      // the target was already added above
+      if (targetAdded && targetPeerId?.equals(peerId) === true) {
+        continue
+      }
+
       try {
         output.push(await this.components.peerStore.getInfo(peerId, options))
       } catch (err: any) {

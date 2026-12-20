@@ -102,6 +102,40 @@ describe('rpc - handlers - PutValue', () => {
     expect(rec.timeReceived.getTime()).to.be.lessThan(Date.now())
   })
 
+  it('rejects a record whose key does not match the message key', async () => {
+    const msg: Message = {
+      type: T,
+      key: uint8ArrayFromString('/val/hello'),
+      closer: [],
+      providers: [],
+      record: new Libp2pRecord(
+        uint8ArrayFromString('/val/other'),
+        uint8ArrayFromString('world'),
+        new Date()
+      ).serialize()
+    }
+    validators.val = async () => {}
+
+    await expect(handler.handle(sourcePeer.peerId, msg)).to.eventually.be.rejected
+      .with.property('name', 'InvalidMessageError')
+    expect(await datastore.has(utils.bufferToRecordKey('/dht/record', uint8ArrayFromString('/val/other')))).to.be.false()
+  })
+
+  it('rejects a record when the message has no key', async () => {
+    const recordKey = uint8ArrayFromString('/val/hello')
+    const msg: Message = {
+      type: T,
+      closer: [],
+      providers: [],
+      record: new Libp2pRecord(recordKey, uint8ArrayFromString('world'), new Date()).serialize()
+    }
+    validators.val = async () => {}
+
+    await expect(handler.handle(sourcePeer.peerId, msg)).to.eventually.be.rejected
+      .with.property('name', 'InvalidMessageError')
+    expect(await datastore.has(utils.bufferToRecordKey('/dht/record', recordKey))).to.be.false()
+  })
+
   it('does not store records whose key has no namespace', async () => {
     const craftedKey = new Uint8Array([0x01, 0x02, 0x03])
     const record = new Libp2pRecord(

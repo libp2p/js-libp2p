@@ -48,17 +48,18 @@ export class FindNodeHandler implements DHTMessageHandler {
         throw new InvalidMessageError('Invalid FIND_NODE message received - key was missing')
       }
 
-      const closer: PeerInfo[] = await this.peerRouting.getClosestPeersOffline(msg.key, {
+      let closer: PeerInfo[] = await this.peerRouting.getClosestPeersOffline(msg.key, {
+        // the requester and the server are not among the closest peers, but
+        // either is still returned when it is the target
         exclude: [
-        // never tell a peer about itself
           peerId,
-
-          // do not include the server in the results
           this.peerId
         ]
       })
 
       if (uint8ArrayEquals(this.peerId.toMultihash().bytes, msg.key)) {
+        // replace our peer store entry with our current addresses
+        closer = closer.filter(({ id }) => !id.equals(this.peerId))
         closer.push({
           id: this.peerId,
           multiaddrs: this.addressManager.getAddresses().map(ma => ma.decapsulateCode(CODE_P2P))
