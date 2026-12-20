@@ -47,6 +47,7 @@ describe('rpc - handlers - GetValue', () => {
     })
 
     const components: GetValueHandlerComponents = {
+      peerId: peerId.peerId,
       datastore,
       peerStore,
       logger: defaultLogger()
@@ -130,6 +131,24 @@ describe('rpc - handlers - GetValue', () => {
     }
 
     expect(response).to.have.nested.property('closer[0].id').that.deep.equals(closerPeer.peerId.toMultihash().bytes)
+  })
+
+  it('does not return the requester or the server as closer peers', async () => {
+    const key = uint8ArrayFromString('hello')
+
+    peerRouting.getClosestPeersOffline.resolves([])
+
+    await handler.handle(sourcePeer.peerId, {
+      type: T,
+      key,
+      closer: [],
+      providers: []
+    })
+
+    expect(peerRouting.getClosestPeersOffline.getCall(0).args[1]?.exclude)
+      .to.include(peerId.peerId, 'did not exclude server PeerId from results')
+    expect(peerRouting.getClosestPeersOffline.getCall(0).args[1]?.exclude)
+      .to.include(sourcePeer.peerId, 'did not exclude requesting peer id from results')
   })
 
   describe('public key', () => {

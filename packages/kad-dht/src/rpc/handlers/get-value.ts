@@ -19,12 +19,14 @@ export interface GetValueHandlerInit {
 }
 
 export interface GetValueHandlerComponents {
+  peerId: PeerId
   peerStore: PeerStore
   datastore: Datastore
   logger: ComponentLogger
 }
 
 export class GetValueHandler implements DHTMessageHandler {
+  private readonly peerId: PeerId
   private readonly peerStore: PeerStore
   private readonly datastore: Datastore
   private readonly peerRouting: PeerRouting
@@ -34,6 +36,7 @@ export class GetValueHandler implements DHTMessageHandler {
   constructor (components: GetValueHandlerComponents, init: GetValueHandlerInit) {
     this.log = components.logger.forComponent(`${init.logPrefix}:rpc:handlers:get-value`)
     this.datastorePrefix = `${init.datastorePrefix}/record`
+    this.peerId = components.peerId
     this.peerStore = components.peerStore
     this.datastore = components.datastore
     this.peerRouting = init.peerRouting
@@ -84,7 +87,9 @@ export class GetValueHandler implements DHTMessageHandler {
 
     const [record, closer] = await Promise.all([
       this._checkLocalDatastore(key),
-      this.peerRouting.getClosestPeersOffline(key)
+      this.peerRouting.getClosestPeersOffline(key, {
+        exclude: [peerId, this.peerId]
+      })
     ])
 
     if (record != null) {

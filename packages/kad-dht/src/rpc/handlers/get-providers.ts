@@ -70,7 +70,9 @@ export class GetProvidersHandler implements DHTMessageHandler {
 
         return info
       })),
-      this.peerRouting.getClosestPeersOffline(msg.key)
+      this.peerRouting.getClosestPeersOffline(msg.key, {
+        exclude: [peerId, this.peerId]
+      })
     ])
 
     const response: Message = {

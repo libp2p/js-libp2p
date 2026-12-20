@@ -80,6 +80,25 @@ describe('rpc - handlers - GetProviders', () => {
       .with.property('name', 'InvalidMessageError')
   })
 
+  it('does not return the requester or the server as closer peers', async () => {
+    const key = values[0].cid.multihash.bytes
+
+    providers.getProviders.resolves([])
+    peerRouting.getClosestPeersOffline.resolves([])
+
+    await handler.handle(sourcePeer.peerId, {
+      type: T,
+      key,
+      closer: [],
+      providers: []
+    })
+
+    expect(peerRouting.getClosestPeersOffline.getCall(0).args[1]?.exclude)
+      .to.include(peerId.peerId, 'did not exclude server PeerId from results')
+    expect(peerRouting.getClosestPeersOffline.getCall(0).args[1]?.exclude)
+      .to.include(sourcePeer.peerId, 'did not exclude requesting peer id from results')
+  })
+
   it('responds with providers and closer peers', async () => {
     const v = values[0]
     const msg: Message = {
