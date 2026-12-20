@@ -530,6 +530,47 @@ describe('stream', () => {
       expect(s1['recvWindowCapacity']).to.equal(windowSize)
     })
 
+    it('sends a held back update when a paused stream closes its readable end with an aborted signal', async () => {
+      receive()
+      sent = []
+
+      s1.pause()
+
+      for (let i = 0; i < windowSize / frameSize; i++) {
+        receive()
+      }
+
+      await expect(s1.closeRead({
+        signal: AbortSignal.abort()
+      })).to.eventually.be.rejected()
+
+      expect(windowUpdates()).to.have.lengthOf(1)
+      expect(s1['recvWindowCapacity']).to.equal(windowSize)
+    })
+
+    it('closes the readable end of a paused stream after the connection closed', async () => {
+      receive()
+
+      s1.pause()
+
+      for (let i = 0; i < windowSize / frameSize; i++) {
+        receive()
+      }
+
+      await Promise.all([
+        inboundConnection.close(),
+        outboundConnection.close()
+      ])
+      expect(s1.status).to.equal('closed')
+      expect(s1.readStatus).to.equal('paused')
+
+      sent = []
+      await s1.closeRead()
+
+      expect(windowUpdates()).to.be.empty()
+      expect(s1.readStatus).to.equal('closed')
+    })
+
     it('sends the ACK flag without extra window while paused', () => {
       s1.pause()
       receive()
