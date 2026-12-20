@@ -344,19 +344,28 @@ export class PeerRouting {
     let targetPeerId: PeerId | undefined
     let targetAdded = false
 
-    // try getting the peer directly
     try {
-      const multihash = Digest.decode(key)
-      targetPeerId = peerIdFromMultihash(multihash)
+      targetPeerId = peerIdFromMultihash(Digest.decode(key))
+    } catch {
+      // the key is not a peer id
+    }
 
-      const peer = await this.components.peerStore.get(targetPeerId, options)
+    // try getting the peer directly
+    if (targetPeerId != null) {
+      try {
+        const peer = await this.components.peerStore.get(targetPeerId, options)
 
-      output.push({
-        id: peer.id,
-        multiaddrs: peer.addresses.map(({ multiaddr }) => multiaddr)
-      })
-      targetAdded = true
-    } catch {}
+        output.push({
+          id: peer.id,
+          multiaddrs: peer.addresses.map(({ multiaddr }) => multiaddr)
+        })
+        targetAdded = true
+      } catch (err: any) {
+        if (err.name !== 'NotFoundError') {
+          throw err
+        }
+      }
+    }
 
     const keyKadId = await convertBuffer(key, options)
     const ids = this.routingTable.closestPeers(keyKadId, options)

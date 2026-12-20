@@ -158,6 +158,16 @@ describe('peer-routing', () => {
 
       expect(closer.map(p => p.id.toString())).to.deep.equal([requesterPeerId.toString()])
     })
+
+    it('should fail when looking up the target peer fails for a reason other than not finding it', async () => {
+      const targetPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+
+      init.routingTable.closestPeers.returns([])
+      components.peerStore.get.withArgs(targetPeerId).rejects(new Error('datastore failure'))
+
+      await expect(peerRouting.getClosestPeersOffline(targetPeerId.toMultihash().bytes))
+        .to.eventually.be.rejectedWith('datastore failure')
+    })
   })
 
   describe('getClosestPeersOffline duplicates', () => {
