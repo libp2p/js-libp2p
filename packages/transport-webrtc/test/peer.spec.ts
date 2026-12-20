@@ -16,7 +16,7 @@ import { Message } from '../src/private-to-private/pb/message.ts'
 import { handleIncomingStream } from '../src/private-to-private/signaling-stream-handler.ts'
 import { WebRTCTransport, splitAddr } from '../src/private-to-private/transport.ts'
 import { RTCPeerConnection, RTCSessionDescription } from '../src/webrtc/index.ts'
-import type { Logger, Connection, Stream, ComponentLogger, Upgrader } from '@libp2p/interface'
+import type { Logger, Connection, Stream, ComponentLogger, Upgrader, MultiaddrConnection } from '@libp2p/interface'
 import type { ConnectionManager, Registrar, TransportManager } from '@libp2p/interface-internal'
 import type { Multiaddr } from '@multiformats/multiaddr'
 import type { StubbedInstance } from 'sinon-ts'
@@ -330,6 +330,176 @@ describe('webrtc dialer', () => {
     await expect(initiatorPeerConnectionPromise).to.be.rejectedWith(/Remote should send an SDP answer/)
 
     pc.close()
+  })
+})
+
+describe('webrtc shutdown', () => {
+  let initiator: Initiator
+  let recipient: Recipient
+  let maConns: MultiaddrConnection[]
+  let onUpgrade: (maConn: MultiaddrConnection) => Promise<void>
+  let upgrader: Upgrader
+  let dialer: WebRTCTransport
+  let listener: WebRTCTransport
+
+  beforeEach(async () => {
+    ({ initiator, recipient } = await getComponents())
+    maConns = []
+    onUpgrade = async () => {}
+
+    // no existing connection
+    initiator.connectionManager.getConnections.returns([])
+
+    // transport manager dials recipient
+    initiator.transportManager.dial.resolves(initiator.connection)
+
+    // signaling stream opens successfully
+    initiator.connection.newStream.withArgs(SIGNALING_PROTOCOL).resolves(initiator.stream)
+
+    upgrader = stubInterface<Upgrader>({
+      upgradeOutbound: async (maConn: MultiaddrConnection) => {
+        maConns[0] = maConn
+        await onUpgrade(maConn)
+        return stubInterface<Connection>()
+      },
+      upgradeInbound: async (maConn: MultiaddrConnection) => {
+        maConns[1] = maConn
+        await onUpgrade(maConn)
+      }
+    })
+
+    dialer = createTransport()
+    listener = createTransport()
+  })
+
+  afterEach(async () => {
+    Sinon.restore()
+    await Promise.all(maConns.map(async maConn => maConn.close()))
+    recipient?.peerConnection?.close()
+  })
+
+  function createTransport (): WebRTCTransport {
+    return new WebRTCTransport({
+      transportManager: initiator.transportManager,
+      connectionManager: initiator.connectionManager,
+      peerId: Sinon.stub() as any,
+      registrar: stubInterface<Registrar>(),
+      upgrader,
+      logger: defaultLogger(),
+      events: new TypedEventEmitter()
+    })
+  }
+
+  /**
+   * Returns a function that counts the abort listeners added to the
+   * transport's shutdown signal that have not been removed
+   */
+  function trackShutdownListeners (transport: WebRTCTransport): () => number {
+    const signal: AbortSignal = (transport as any).shutdownController.signal
+    const listeners = new Set<unknown>()
+    const addEventListener = signal.addEventListener.bind(signal)
+    const removeEventListener = signal.removeEventListener.bind(signal)
+
+    Sinon.stub(signal, 'addEventListener').callsFake((type: string, listener: any, options?: any) => {
+      if (type === 'abort') {
+        listeners.add(listener)
+      }
+
+      addEventListener(type, listener, options)
+    })
+    Sinon.stub(signal, 'removeEventListener').callsFake((type: string, listener: any, options?: any) => {
+      if (type === 'abort') {
+        listeners.delete(listener)
+      }
+
+      removeEventListener(type, listener, options)
+    })
+
+    return () => listeners.size
+  }
+
+  /**
+   * Dials the listener and returns the multiaddr connection each side upgraded
+   */
+  async function connect (): Promise<{ outbound: MultiaddrConnection, inbound: MultiaddrConnection }> {
+    const signal = AbortSignal.timeout(10_000)
+
+    await Promise.all([
+      dialer.dial(initiator.multiaddr, {
+        upgrader,
+        signal
+      }),
+      listener._onProtocol(recipient.stream, recipient.connection, signal)
+    ])
+
+    const [outbound, inbound] = maConns
+
+    return { outbound, inbound }
+  }
+
+  it('should remove the shutdown listener when a connection closes', async () => {
+    const dialerListeners = trackShutdownListeners(dialer)
+    const listenerListeners = trackShutdownListeners(listener)
+
+    const { outbound, inbound } = await connect()
+
+    expect(dialerListeners()).to.equal(1)
+    expect(listenerListeners()).to.equal(1)
+
+    await outbound.close()
+    await inbound.close()
+
+    expect(dialerListeners()).to.equal(0, 'dialer leaked a shutdown listener')
+    expect(listenerListeners()).to.equal(0, 'listener leaked a shutdown listener')
+  })
+
+  const endings: Record<string, (maConn: MultiaddrConnection) => Promise<void>> = {
+    closed: async maConn => maConn.close(),
+    aborted: async maConn => { maConn.abort(new Error('test')) }
+  }
+
+  Object.entries(endings).forEach(([ending, end]) => {
+    it(`should not add a shutdown listener for a connection ${ending} during the upgrade`, async () => {
+      // end each side once both have finished signaling, or one side would
+      // close the peer connection while the other is still connecting
+      let upgrading = 0
+      let releaseUpgrades: () => void = () => {}
+      const bothUpgrading = new Promise<void>(resolve => { releaseUpgrades = resolve })
+
+      onUpgrade = async (maConn) => {
+        if (++upgrading === 2) {
+          releaseUpgrades()
+        }
+
+        await bothUpgrading
+        await end(maConn)
+      }
+
+      const dialerListeners = trackShutdownListeners(dialer)
+      const listenerListeners = trackShutdownListeners(listener)
+
+      await connect()
+
+      expect(dialerListeners()).to.equal(0, 'dialer leaked a shutdown listener')
+      expect(listenerListeners()).to.equal(0, 'listener leaked a shutdown listener')
+    })
+  })
+
+  const sides = ['dialer', 'listener'] as const
+
+  sides.forEach(side => {
+    it(`should close an open connection when the ${side} shuts down`, async () => {
+      const { outbound, inbound } = await connect()
+      const [transport, maConn] = side === 'dialer' ? [dialer, outbound] : [listener, inbound]
+      const close = Sinon.spy(maConn, 'close')
+
+      // closing a listener aborts the transport's shutdown signal
+      await transport.createListener({ upgrader }).close()
+
+      expect(close.calledOnce).to.be.true(`${side} did not close its connection on shutdown`)
+      await close.firstCall.returnValue
+      expect(maConn.status).to.equal('closed')
+    })
   })
 })
 
