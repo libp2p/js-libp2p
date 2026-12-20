@@ -270,9 +270,7 @@ export class ReservationStore extends TypedEventEmitter<ReservationStoreEvents> 
           signal
         })
 
-        // the store may have been stopped while the reservation was being made.
-        // stop() has already cleared the store, so do not arm a refresh timer or
-        // keep a reservation that nothing would clear
+        // stopped while reserving, so don't keep the reservation or arm a refresh timer
         if (!this.started) {
           throw new NotStartedError('Made reservation on relay but the reservation store is not started')
         }
