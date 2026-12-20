@@ -185,9 +185,7 @@ export async function initiateConnection ({ rtcConfiguration, dataChannel, maxEa
 
     log.trace('initiator connected')
 
-    // the init channel can also close before it opens, for example when a
-    // remote close arrives first, so wait for whichever happens and continue
-    // based on the readyState
+    // the init channel can close before it opens
     if (channel.readyState === 'connecting') {
       log.trace('wait for init channel to open or close')
       await pEvent(channel, ['open', 'close'], {
@@ -195,9 +193,7 @@ export async function initiateConnection ({ rtcConfiguration, dataChannel, maxEa
       })
     }
 
-    // the recipient closes the init channel once its side is connected, which
-    // can happen before this side sees the peer connection connected, and then
-    // neither the open nor the close event will fire again
+    // the recipient may already have closed the init channel
     if (channel.readyState !== 'closed') {
       log.trace('closing init channel')
       channel.close()
