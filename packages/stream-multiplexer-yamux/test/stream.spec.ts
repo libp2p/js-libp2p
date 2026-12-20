@@ -213,6 +213,35 @@ describe('stream', () => {
     expect(s1.writeStatus).to.equal('writable')
   })
 
+  it('lets the remote finish writing after a paused stream closes its readable end', async () => {
+    const [
+      s1, c1
+    ] = await Promise.all([
+      pEvent<'stream', CustomEvent<YamuxStream>>(server, 'stream').then(evt => evt.detail),
+      client.createStream()
+    ])
+
+    s1.pause()
+    await s1.closeRead()
+
+    const windowSize = defaultConfig.streamOptions.initialStreamWindowSize
+
+    for (let sent = 0; sent < windowSize * 2; sent += 64 * 1024) {
+      if (!c1.send(new Uint8Array(64 * 1024))) {
+        await pEvent(c1, 'drain', {
+          signal: AbortSignal.timeout(5_000)
+        })
+      }
+    }
+
+    await c1.close({
+      signal: AbortSignal.timeout(5_000)
+    })
+
+    expect(c1.writeStatus).to.equal('closed')
+    expect(s1.readBufferLength).to.equal(0)
+  })
+
   it('test stream close write', async () => {
     const c1 = await client.createStream()
     await c1.close()
@@ -319,6 +348,64 @@ describe('stream', () => {
     expect(closeError, closeError?.message).to.be.undefined()
     expect(s1.status).to.equal('open')
     expect(s1.readBufferLength).to.equal(credit)
+  })
+
+  it('keeps a reader that pauses in its message listener within the read buffer limit', async () => {
+    const [
+      s1, c1
+    ] = await Promise.all([
+      pEvent<'stream', CustomEvent<YamuxStream>>(server, 'stream').then(evt => evt.detail),
+      client.createStream()
+    ])
+
+    const maxReadBufferLength = defaultConfig.streamOptions.initialStreamWindowSize * 2
+    s1.maxReadBufferLength = maxReadBufferLength
+
+    let closeError: Error | undefined
+    s1.addEventListener('close', (evt) => {
+      closeError = evt.error
+    })
+
+    const total = maxReadBufferLength * 4
+    let received = 0
+    const receivedAll = Promise.withResolvers<void>()
+
+    s1.addEventListener('message', (evt) => {
+      received += evt.data.byteLength
+
+      if (received === total) {
+        receivedAll.resolve()
+        return
+      }
+
+      s1.pause()
+      setTimeout(() => {
+        if (s1.status === 'open') {
+          s1.resume()
+        }
+      }, 10)
+    })
+    s1.addEventListener('close', () => {
+      receivedAll.resolve()
+    })
+
+    for (let sent = 0; sent < total; sent += 64 * 1024) {
+      if (!c1.send(new Uint8Array(64 * 1024))) {
+        await Promise.race([
+          pEvent(c1, 'drain'),
+          receivedAll.promise
+        ])
+      }
+
+      if (closeError != null) {
+        break
+      }
+    }
+
+    await receivedAll.promise
+
+    expect(closeError, closeError?.message).to.be.undefined()
+    expect(received).to.equal(total)
   })
 
   describe('window updates', () => {
@@ -478,6 +565,70 @@ describe('stream', () => {
       expect(s1['recvWindowCapacity']).to.equal(windowSize)
     })
 
+    it('sends a held back update when a paused stream closes its readable end', async () => {
+      receive()
+      sent = []
+
+      s1.pause()
+
+      for (let i = 0; i < windowSize / frameSize; i++) {
+        receive()
+      }
+
+      expect(windowUpdates()).to.be.empty()
+
+      await s1.closeRead()
+
+      expect(windowUpdates()).to.deep.equal([{
+        type: FrameType.WindowUpdate,
+        flag: 0,
+        streamID: s1.streamId,
+        length: windowSize
+      }])
+      expect(s1['recvWindowCapacity']).to.equal(windowSize)
+    })
+
+    it('sends a held back update when a paused stream closes its readable end with an aborted signal', async () => {
+      receive()
+      sent = []
+
+      s1.pause()
+
+      for (let i = 0; i < windowSize / frameSize; i++) {
+        receive()
+      }
+
+      await expect(s1.closeRead({
+        signal: AbortSignal.abort()
+      })).to.eventually.be.rejected()
+
+      expect(windowUpdates()).to.have.lengthOf(1)
+      expect(s1['recvWindowCapacity']).to.equal(windowSize)
+    })
+
+    it('closes the readable end of a paused stream after the connection closed', async () => {
+      receive()
+
+      s1.pause()
+
+      for (let i = 0; i < windowSize / frameSize; i++) {
+        receive()
+      }
+
+      await Promise.all([
+        inboundConnection.close(),
+        outboundConnection.close()
+      ])
+      expect(s1.status).to.equal('closed')
+      expect(s1.readStatus).to.equal('paused')
+
+      sent = []
+      await s1.closeRead()
+
+      expect(windowUpdates()).to.be.empty()
+      expect(s1.readStatus).to.equal('closed')
+    })
+
     it('sends the ACK flag without extra window while paused', () => {
       s1.pause()
       receive()
@@ -489,6 +640,27 @@ describe('stream', () => {
         length: 0
       }])
       expect(s1['recvWindowCapacity']).to.equal(windowSize - frameSize)
+    })
+
+    it('does not send an update on resume when a message listener pauses again', () => {
+      receive()
+      sent = []
+
+      s1.pause()
+
+      for (let i = 0; i < windowSize / frameSize; i++) {
+        receive()
+      }
+
+      s1.addEventListener('message', () => {
+        s1.pause()
+      })
+
+      s1.resume()
+
+      expect(s1.readStatus).to.equal('paused')
+      expect(windowUpdates()).to.be.empty()
+      expect(s1['recvWindowCapacity']).to.equal(0)
     })
 
     it('does not send an update on resume when less than half the window is used', () => {

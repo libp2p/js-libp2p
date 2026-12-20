@@ -6,6 +6,7 @@ import { MemoryDatastore } from 'datastore-core'
 import { TypedEventEmitter } from 'main-event'
 import { CID } from 'multiformats/cid'
 import * as raw from 'multiformats/codecs/raw'
+import { identity } from 'multiformats/hashes/identity'
 import { sha512 } from 'multiformats/hashes/sha2'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
 import { MessageType } from '../../../src/message/dht.ts'
@@ -90,6 +91,41 @@ describe('rpc - handlers - AddProvider', () => {
         throw new Error()
       })
     })
+  })
+
+  it('rejects a key longer than 80 bytes', async () => {
+    // an 81 byte multihash
+    const key = identity.digest(new Uint8Array(79)).bytes
+
+    await expect(handler.handle(peerIds[1].peerId, {
+      type: MessageType.ADD_PROVIDER,
+      key,
+      closer: [],
+      providers: [{
+        id: peerIds[1].peerId.toMultihash().bytes,
+        multiaddrs: [multiaddr('/ip4/127.0.0.1/tcp/1234').bytes]
+      }]
+    })).to.eventually.be.rejectedWith(/maximum is 80/)
+      .and.have.property('name', 'InvalidMessageError')
+  })
+
+  it('accepts a key of exactly 80 bytes', async () => {
+    // an 80 byte multihash
+    const digest = identity.digest(new Uint8Array(78))
+    expect(digest.bytes).to.have.lengthOf(80)
+
+    await handler.handle(peerIds[1].peerId, {
+      type: MessageType.ADD_PROVIDER,
+      key: digest.bytes,
+      closer: [],
+      providers: [{
+        id: peerIds[1].peerId.toMultihash().bytes,
+        multiaddrs: [multiaddr('/ip4/127.0.0.1/tcp/1234').bytes]
+      }]
+    })
+
+    const provs = await providers.getProviders(CID.createV1(raw.code, digest))
+    expect(provs.map(p => p.toString())).to.deep.equal([peerIds[1].peerId.toString()])
   })
 
   it('ignore providers that do not match the sender', async () => {

@@ -157,10 +157,14 @@ export class YamuxStream extends AbstractStream {
   }
 
   /**
-   * Send a message to the remote muxer, informing them no more data messages
-   * will be read by this end of the stream - this is a no-op on Yamux streams
+   * Yamux has no close-read frame. Incoming data is now discarded, so clear any
+   * pause or a remote that keeps writing would stall waiting for window
    */
   async sendCloseRead (options?: AbortOptions): Promise<void> {
+    if (this.paused && this.status === 'open') {
+      this.sendResume()
+    }
+
     options?.signal?.throwIfAborted()
   }
 
