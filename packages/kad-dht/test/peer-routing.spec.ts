@@ -5,6 +5,7 @@ import { peerIdFromPrivateKey } from '@libp2p/peer-id'
 import { Libp2pRecord } from '@libp2p/record'
 import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
+import * as Digest from 'multiformats/hashes/digest'
 import { stubInterface } from 'sinon-ts'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
 import { K } from '../src/constants.ts'
@@ -157,6 +158,26 @@ describe('peer-routing', () => {
       })
 
       expect(closer.map(p => p.id.toString())).to.deep.equal([requesterPeerId.toString()])
+    })
+
+    it('should not look up a key that is not a peer id in the peer store', async () => {
+      // a blake2b-256 multihash cannot be a peer id
+      const key = Digest.create(0xb220, new Uint8Array(32)).bytes
+
+      init.routingTable.closestPeers.returns([])
+
+      await expect(peerRouting.getClosestPeersOffline(key)).to.eventually.deep.equal([])
+      expect(components.peerStore.get.called).to.be.false()
+    })
+
+    it('should fail when looking up the target peer fails for a reason other than not finding it', async () => {
+      const targetPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+
+      init.routingTable.closestPeers.returns([])
+      components.peerStore.get.withArgs(targetPeerId).rejects(new Error('datastore failure'))
+
+      await expect(peerRouting.getClosestPeersOffline(targetPeerId.toMultihash().bytes))
+        .to.eventually.be.rejectedWith('datastore failure')
     })
   })
 

@@ -344,19 +344,28 @@ export class PeerRouting {
     let targetPeerId: PeerId | undefined
     let targetAdded = false
 
-    // try getting the peer directly
     try {
-      const multihash = Digest.decode(key)
-      targetPeerId = peerIdFromMultihash(multihash)
+      targetPeerId = peerIdFromMultihash(Digest.decode(key))
+    } catch {
+      // the key is not a peer id
+    }
 
-      const peer = await this.components.peerStore.get(targetPeerId, options)
+    // try getting the peer directly
+    if (targetPeerId != null) {
+      try {
+        const peer = await this.components.peerStore.get(targetPeerId, options)
 
-      output.push({
-        id: peer.id,
-        multiaddrs: peer.addresses.map(({ multiaddr }) => multiaddr)
-      })
-      targetAdded = true
-    } catch {}
+        output.push({
+          id: peer.id,
+          multiaddrs: peer.addresses.map(({ multiaddr }) => multiaddr)
+        })
+        targetAdded = true
+      } catch (err: any) {
+        if (err.name !== 'NotFoundError') {
+          throw err
+        }
+      }
+    }
 
     const keyKadId = await convertBuffer(key, options)
     const ids = this.routingTable.closestPeers(keyKadId, options)
@@ -379,7 +388,7 @@ export class PeerRouting {
     if (output.length > 0) {
       this.log('getClosestPeersOffline returning the %d closest peer(s) we know to %b', output.length, key)
     } else {
-      this.log('getClosestPeersOffline could not any peers close to %b with %d peers in the routing table', key, this.routingTable.size)
+      this.log('getClosestPeersOffline could not find any peers close to %b with %d peers in the routing table', key, this.routingTable.size)
     }
 
     return output

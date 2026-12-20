@@ -6,6 +6,7 @@ import {
 } from '../../constants.ts'
 import { MessageType } from '../../message/dht.ts'
 import { bufferToRecordKey, isPublicKeyKey, fromPublicKeyKey } from '../../utils.ts'
+import type { PeerInfoMapper } from '../../index.ts'
 import type { Message } from '../../message/dht.ts'
 import type { PeerRouting } from '../../peer-routing/index.ts'
 import type { DHTMessageHandler } from '../index.ts'
@@ -14,29 +15,35 @@ import type { Datastore } from 'interface-datastore'
 
 export interface GetValueHandlerInit {
   peerRouting: PeerRouting
+  peerInfoMapper: PeerInfoMapper
   logPrefix: string
   datastorePrefix: string
 }
 
 export interface GetValueHandlerComponents {
+  peerId: PeerId
   peerStore: PeerStore
   datastore: Datastore
   logger: ComponentLogger
 }
 
 export class GetValueHandler implements DHTMessageHandler {
+  private readonly peerId: PeerId
   private readonly peerStore: PeerStore
   private readonly datastore: Datastore
   private readonly peerRouting: PeerRouting
+  private readonly peerInfoMapper: PeerInfoMapper
   private readonly log: Logger
   private readonly datastorePrefix: string
 
   constructor (components: GetValueHandlerComponents, init: GetValueHandlerInit) {
     this.log = components.logger.forComponent(`${init.logPrefix}:rpc:handlers:get-value`)
     this.datastorePrefix = `${init.datastorePrefix}/record`
+    this.peerId = components.peerId
     this.peerStore = components.peerStore
     this.datastore = components.datastore
     this.peerRouting = init.peerRouting
+    this.peerInfoMapper = init.peerInfoMapper
   }
 
   async handle (peerId: PeerId, msg: Message): Promise<Message> {
@@ -84,7 +91,9 @@ export class GetValueHandler implements DHTMessageHandler {
 
     const [record, closer] = await Promise.all([
       this._checkLocalDatastore(key),
-      this.peerRouting.getClosestPeersOffline(key)
+      this.peerRouting.getClosestPeersOffline(key, {
+        exclude: [peerId, this.peerId]
+      })
     ])
 
     if (record != null) {
@@ -92,13 +101,15 @@ export class GetValueHandler implements DHTMessageHandler {
       response.record = record.serialize()
     }
 
-    if (closer.length > 0) {
-      this.log('had %s closer peers in routing table', closer.length)
-      response.closer = closer.map(peerInfo => ({
+    response.closer = closer
+      .map(this.peerInfoMapper)
+      .filter(({ multiaddrs }) => multiaddrs.length > 0)
+      .map(peerInfo => ({
         id: peerInfo.id.toMultihash().bytes,
         multiaddrs: peerInfo.multiaddrs.map(ma => ma.bytes)
       }))
-    }
+
+    this.log('returning %d closer peers', response.closer.length)
 
     return response
   }

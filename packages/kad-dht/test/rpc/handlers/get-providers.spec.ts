@@ -81,6 +81,25 @@ describe('rpc - handlers - GetProviders', () => {
       .with.property('name', 'InvalidMessageError')
   })
 
+  it('excludes the requester and the server from the routing table peers', async () => {
+    const key = values[0].cid.multihash.bytes
+
+    providers.getProviders.resolves([])
+    peerRouting.getClosestPeersOffline.resolves([])
+
+    await handler.handle(sourcePeer.peerId, {
+      type: T,
+      key,
+      closer: [],
+      providers: []
+    })
+
+    expect(peerRouting.getClosestPeersOffline.getCall(0).args[1]?.exclude)
+      .to.include(peerId.peerId, 'did not exclude server PeerId from results')
+    expect(peerRouting.getClosestPeersOffline.getCall(0).args[1]?.exclude)
+      .to.include(sourcePeer.peerId, 'did not exclude requesting peer id from results')
+  })
+
   it('rejects a key longer than 80 bytes', async () => {
     // an 81 byte multihash
     const key = identity.digest(new Uint8Array(79)).bytes
