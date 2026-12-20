@@ -52,7 +52,7 @@ export class GetProvidersHandler implements DHTMessageHandler {
     }
 
     if (msg.key.byteLength > MAX_PROVIDER_KEY_LENGTH) {
-      throw new InvalidMessageError(`Key was ${msg.key.byteLength} bytes, the maximum is ${MAX_PROVIDER_KEY_LENGTH}`)
+      throw new InvalidMessageError(`Invalid GET_PROVIDERS message received - key was ${msg.key.byteLength} bytes, the maximum is ${MAX_PROVIDER_KEY_LENGTH}`)
     }
 
     let cid
@@ -78,6 +78,8 @@ export class GetProvidersHandler implements DHTMessageHandler {
           if (err.name !== 'NotFoundError') {
             throw err
           }
+
+          this.log('no peer store entry for provider %p of %s', peerId, cid)
 
           // the peer store can forget a provider before its record expires,
           // without addresses it is filtered out of the response below

@@ -40,7 +40,7 @@ export class AddProviderHandler implements DHTMessageHandler {
     }
 
     if (msg.key.byteLength > MAX_PROVIDER_KEY_LENGTH) {
-      throw new InvalidMessageError(`Key was ${msg.key.byteLength} bytes, the maximum is ${MAX_PROVIDER_KEY_LENGTH}`)
+      throw new InvalidMessageError(`Invalid ADD_PROVIDER message received - key was ${msg.key.byteLength} bytes, the maximum is ${MAX_PROVIDER_KEY_LENGTH}`)
     }
 
     let cid: CID

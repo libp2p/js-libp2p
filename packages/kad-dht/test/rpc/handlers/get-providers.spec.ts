@@ -92,8 +92,8 @@ describe('rpc - handlers - GetProviders', () => {
       key,
       closer: [],
       providers: []
-    })).to.eventually.be.rejected
-      .with.property('name', 'InvalidMessageError')
+    })).to.eventually.be.rejectedWith(/maximum is 80/)
+      .and.have.property('name', 'InvalidMessageError')
   })
 
   it('responds with providers and closer peers', async () => {
@@ -193,5 +193,20 @@ describe('rpc - handlers - GetProviders', () => {
     expect(peerIdFromMultihash(Digest.decode(response.providers[0].id)).toString()).to.equal(providerPeer.peerId.toString())
     expect(response.closer).to.have.lengthOf(1)
     expect(peerIdFromMultihash(Digest.decode(response.closer[0].id)).toString()).to.equal(closerPeer.peerId.toString())
+  })
+
+  it('fails when the peer store fails for another reason', async () => {
+    const v = values[0]
+
+    providers.getProviders.resolves([providerPeer.peerId])
+    peerRouting.getClosestPeersOffline.resolves([])
+    Sinon.stub(peerStore, 'get').rejects(new Error('datastore failure'))
+
+    await expect(handler.handle(sourcePeer.peerId, {
+      type: T,
+      key: v.cid.multihash.bytes,
+      closer: [],
+      providers: []
+    })).to.eventually.be.rejectedWith('datastore failure')
   })
 })
