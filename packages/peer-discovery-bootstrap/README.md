@@ -50,7 +50,7 @@ const libp2p = await createLibp2p({
 })
 
 libp2p.addEventListener('peer:discovery', (evt) => {
-  console.log('found peer: ', evt.detail.toString())
+  console.log('found peer: ', evt.detail.id.toString())
 })
 ```
 

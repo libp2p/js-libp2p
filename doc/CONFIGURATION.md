@@ -302,7 +302,9 @@ const node = await createLibp2p({
 
 node.addEventListener('peer:discovery', (event) => {
   console.log('Discovered new peer:', event.detail.id.toString())
-  node.dial(event.detail.id)
+  node.dial(event.detail.id).catch(err => {
+    console.error('dial failed', err)
+  })
 })
 ```
 
