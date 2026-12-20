@@ -458,7 +458,7 @@ describe('webrtc shutdown', () => {
     aborted: async maConn => { maConn.abort(new Error('test')) }
   }
 
-  for (const [ending, end] of Object.entries(endings)) {
+  Object.entries(endings).forEach(([ending, end]) => {
     it(`should not add a shutdown listener for a connection ${ending} during the upgrade`, async () => {
       // end each side once both have finished signaling, or one side would
       // close the peer connection while the other is still connecting
@@ -483,9 +483,11 @@ describe('webrtc shutdown', () => {
       expect(dialerListeners()).to.equal(0, 'dialer leaked a shutdown listener')
       expect(listenerListeners()).to.equal(0, 'listener leaked a shutdown listener')
     })
-  }
+  })
 
-  for (const side of ['dialer', 'listener'] as const) {
+  const sides = ['dialer', 'listener'] as const
+
+  sides.forEach(side => {
     it(`should close an open connection when the ${side} shuts down`, async () => {
       const { outbound, inbound } = await connect()
       const [transport, maConn] = side === 'dialer' ? [dialer, outbound] : [listener, inbound]
@@ -498,7 +500,7 @@ describe('webrtc shutdown', () => {
       await close.firstCall.returnValue
       expect(maConn.status).to.equal('closed')
     })
-  }
+  })
 })
 
 describe('webrtc filter', () => {
