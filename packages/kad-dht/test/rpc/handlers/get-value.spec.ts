@@ -2,6 +2,7 @@ import { publicKeyToProtobuf } from '@libp2p/crypto/keys'
 import { defaultLogger } from '@libp2p/logger'
 import { persistentPeerStore } from '@libp2p/peer-store'
 import { Libp2pRecord } from '@libp2p/record'
+import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
 import { MemoryDatastore } from 'datastore-core'
 import { TypedEventEmitter } from 'main-event'
@@ -56,7 +57,8 @@ describe('rpc - handlers - GetValue', () => {
     handler = new GetValueHandler(components, {
       peerRouting,
       logPrefix: 'dht',
-      datastorePrefix: '/dht'
+      datastorePrefix: '/dht',
+      peerInfoMapper: utils.passthroughMapper
     })
   })
 
@@ -115,7 +117,7 @@ describe('rpc - handlers - GetValue', () => {
     peerRouting.getClosestPeersOffline.withArgs(key)
       .resolves([{
         id: closerPeer.peerId,
-        multiaddrs: []
+        multiaddrs: [multiaddr('/ip4/135.4.67.0/tcp/4002')]
       }])
 
     const msg: Message = {
@@ -149,6 +151,45 @@ describe('rpc - handlers - GetValue', () => {
       .to.include(peerId.peerId, 'did not exclude server PeerId from results')
     expect(peerRouting.getClosestPeersOffline.getCall(0).args[1]?.exclude)
       .to.include(sourcePeer.peerId, 'did not exclude requesting peer id from results')
+  })
+
+  it('maps closer peers and drops those left without addresses', async () => {
+    const key = uint8ArrayFromString('hello')
+
+    handler = new GetValueHandler({
+      peerId: peerId.peerId,
+      datastore,
+      peerStore,
+      logger: defaultLogger()
+    }, {
+      peerRouting,
+      logPrefix: 'dht',
+      datastorePrefix: '/dht',
+      peerInfoMapper: utils.removePrivateAddressesMapper
+    })
+
+    peerRouting.getClosestPeersOffline.resolves([{
+      id: closerPeer.peerId,
+      multiaddrs: [multiaddr('/ip4/192.168.1.5/tcp/4002'), multiaddr('/ip4/135.4.67.0/tcp/4002')]
+    }, {
+      id: targetPeer.peerId,
+      multiaddrs: [multiaddr('/ip4/127.0.0.1/tcp/4002')]
+    }])
+
+    const response = await handler.handle(sourcePeer.peerId, {
+      type: T,
+      key,
+      closer: [],
+      providers: []
+    })
+
+    if (response == null) {
+      throw new Error('No response received from handler')
+    }
+
+    expect(response.closer).to.have.lengthOf(1)
+    expect(response.closer[0].id).to.equalBytes(closerPeer.peerId.toMultihash().bytes)
+    expect(response.closer[0].multiaddrs.map(ma => multiaddr(ma).toString())).to.deep.equal(['/ip4/135.4.67.0/tcp/4002'])
   })
 
   describe('public key', () => {
