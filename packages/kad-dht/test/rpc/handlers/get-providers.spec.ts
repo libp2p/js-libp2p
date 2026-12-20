@@ -80,7 +80,7 @@ describe('rpc - handlers - GetProviders', () => {
       .with.property('name', 'InvalidMessageError')
   })
 
-  it('does not return the requester or the server as closer peers', async () => {
+  it('excludes the requester and the server from the routing table peers', async () => {
     const key = values[0].cid.multihash.bytes
 
     providers.getProviders.resolves([])

@@ -135,7 +135,7 @@ describe('rpc - handlers - GetValue', () => {
     expect(response).to.have.nested.property('closer[0].id').that.deep.equals(closerPeer.peerId.toMultihash().bytes)
   })
 
-  it('does not return the requester or the server as closer peers', async () => {
+  it('excludes the requester and the server from the routing table peers', async () => {
     const key = uint8ArrayFromString('hello')
 
     peerRouting.getClosestPeersOffline.resolves([])
