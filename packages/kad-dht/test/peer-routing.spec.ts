@@ -140,6 +140,24 @@ describe('peer-routing', () => {
       expect(closer[0].id).to.equal(clientPeer.id)
       expect(closer[1].id).to.equal(serverPeer.id)
     })
+
+    it('should include an excluded target peer that is in the peer store', async () => {
+      // a peer looking up its own id is told its own addresses
+      const requesterPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      const key = requesterPeerId.toMultihash().bytes
+
+      init.routingTable.closestPeers.returns([])
+      components.peerStore.get.withArgs(requesterPeerId).resolves(stubInterface<Peer>({
+        id: requesterPeerId,
+        addresses: [{ isCertified: true, multiaddr: multiaddr('/ip4/127.0.0.1/tcp/4001') }]
+      }))
+
+      const closer = await peerRouting.getClosestPeersOffline(key, {
+        exclude: [requesterPeerId]
+      })
+
+      expect(closer.map(p => p.id.toString())).to.deep.equal([requesterPeerId.toString()])
+    })
   })
 
   describe('getClosestPeersOffline duplicates', () => {
@@ -185,24 +203,6 @@ describe('peer-routing', () => {
       const closer = await peerRouting.getClosestPeersOffline(key)
 
       expect(closer.map(p => p.id.toString())).to.deep.equal([otherPeerId.toString(), targetPeerId.toString()])
-    })
-
-    it('should include an excluded target peer that is in the peer store', async () => {
-      // a peer looking up its own id is told its own addresses
-      const requesterPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
-      const key = requesterPeerId.toMultihash().bytes
-
-      init.routingTable.closestPeers.returns([])
-      components.peerStore.get.withArgs(requesterPeerId).resolves(stubInterface<Peer>({
-        id: requesterPeerId,
-        addresses: [{ isCertified: true, multiaddr: multiaddr('/ip4/127.0.0.1/tcp/4001') }]
-      }))
-
-      const closer = await peerRouting.getClosestPeersOffline(key, {
-        exclude: [requesterPeerId]
-      })
-
-      expect(closer.map(p => p.id.toString())).to.deep.equal([requesterPeerId.toString()])
     })
   })
 
