@@ -280,8 +280,8 @@ export class WebRTCTransport implements Transport<WebRTCDialEvents>, Startable {
   }
 
   private _closeOnShutdown (webRTCConn: MultiaddrConnection): void {
-    // a closed connection will not emit another 'close' event to remove the
-    // listener
+    // the upgrade may have ended the connection already, so no 'close' event
+    // would remove the listener
     if (webRTCConn.status === 'closed' || webRTCConn.status === 'aborted' || webRTCConn.status === 'reset') {
       return
     }
