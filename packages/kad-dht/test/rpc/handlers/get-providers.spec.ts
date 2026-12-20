@@ -8,6 +8,7 @@ import { TypedEventEmitter } from 'main-event'
 import { CID } from 'multiformats/cid'
 import * as raw from 'multiformats/codecs/raw'
 import * as Digest from 'multiformats/hashes/digest'
+import { identity } from 'multiformats/hashes/identity'
 import { sha512 } from 'multiformats/hashes/sha2'
 import Sinon from 'sinon'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
@@ -78,6 +79,21 @@ describe('rpc - handlers - GetProviders', () => {
 
     await expect(handler.handle(sourcePeer.peerId, msg)).to.eventually.be.rejected
       .with.property('name', 'InvalidMessageError')
+  })
+
+  it('rejects a key longer than 80 bytes', async () => {
+    // an 81 byte multihash
+    const key = identity.digest(new Uint8Array(79)).bytes
+    providers.getProviders.resolves([])
+    peerRouting.getClosestPeersOffline.resolves([])
+
+    await expect(handler.handle(sourcePeer.peerId, {
+      type: T,
+      key,
+      closer: [],
+      providers: []
+    })).to.eventually.be.rejectedWith(/maximum is 80/)
+      .and.have.property('name', 'InvalidMessageError')
   })
 
   it('responds with providers and closer peers', async () => {
@@ -151,5 +167,46 @@ describe('rpc - handlers - GetProviders', () => {
     expect(response.key).to.be.eql(cid.multihash.bytes)
     expect(response.providers).to.have.lengthOf(1)
     expect(peerIdFromMultihash(Digest.decode(response.providers[0].id)).toString()).to.equal(providerPeer.peerId.toString())
+  })
+
+  it('skips providers that are no longer in the peer store', async () => {
+    const v = values[0]
+    const gone = await createPeerIdWithPrivateKey()
+
+    providers.getProviders.resolves([gone.peerId, providerPeer.peerId])
+    peerRouting.getClosestPeersOffline.resolves([{
+      id: closerPeer.peerId,
+      multiaddrs: [multiaddr('/ip4/127.0.0.1/tcp/4002')]
+    }])
+    await peerStore.merge(providerPeer.peerId, {
+      multiaddrs: [multiaddr('/ip4/135.4.67.0/tcp/4002')]
+    })
+
+    const response = await handler.handle(sourcePeer.peerId, {
+      type: T,
+      key: v.cid.multihash.bytes,
+      closer: [],
+      providers: []
+    })
+
+    expect(response.providers).to.have.lengthOf(1)
+    expect(peerIdFromMultihash(Digest.decode(response.providers[0].id)).toString()).to.equal(providerPeer.peerId.toString())
+    expect(response.closer).to.have.lengthOf(1)
+    expect(peerIdFromMultihash(Digest.decode(response.closer[0].id)).toString()).to.equal(closerPeer.peerId.toString())
+  })
+
+  it('fails when the peer store fails for another reason', async () => {
+    const v = values[0]
+
+    providers.getProviders.resolves([providerPeer.peerId])
+    peerRouting.getClosestPeersOffline.resolves([])
+    Sinon.stub(peerStore, 'get').rejects(new Error('datastore failure'))
+
+    await expect(handler.handle(sourcePeer.peerId, {
+      type: T,
+      key: v.cid.multihash.bytes,
+      closer: [],
+      providers: []
+    })).to.eventually.be.rejectedWith('datastore failure')
   })
 })

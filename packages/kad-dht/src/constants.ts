@@ -36,6 +36,9 @@ export const ON_PEER_CONNECT_TIMEOUT = 10 * second
 // The number of records that will be retrieved on a call to getMany()
 export const GET_MANY_RECORD_COUNT = 16
 
+// The longest provider record key accepted, as go-libp2p-kad-dht
+export const MAX_PROVIDER_KEY_LENGTH = 80
+
 // K is the maximum number of requests to perform before returning failure
 export const K = 20
 
