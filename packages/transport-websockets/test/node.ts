@@ -713,17 +713,11 @@ describe('dial', () => {
     it('failed dial rejects with an Error, not a raw ErrorEvent', async () => {
       const ma = multiaddr('/ip4/127.0.0.1/tcp/48322/ws')
 
-      try {
-        await ws.dial(ma, {
-          upgrader,
-          signal: AbortSignal.timeout(5_000)
-        })
-        expect.fail('should have thrown')
-      } catch (err) {
-        expect(err).to.be.an.instanceOf(Error)
-        expect(err).to.be.an.instanceOf(ConnectionFailedError)
-        expect(err).to.have.property('message').that.includes('Could not connect')
-      }
+      const err = await expect(ws.dial(ma, {
+        upgrader,
+        signal: AbortSignal.timeout(5_000)
+      })).to.eventually.be.rejectedWith(ConnectionFailedError, 'Could not connect')
+      expect(err).to.have.property('cause').that.is.an.instanceOf(Event)
     })
 
     it('should resolve port 0', async () => {
