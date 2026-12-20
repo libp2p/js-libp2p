@@ -213,6 +213,35 @@ describe('stream', () => {
     expect(s1.writeStatus).to.equal('writable')
   })
 
+  it('lets the remote finish writing after a paused stream closes its readable end', async () => {
+    const [
+      s1, c1
+    ] = await Promise.all([
+      pEvent<'stream', CustomEvent<YamuxStream>>(server, 'stream').then(evt => evt.detail),
+      client.createStream()
+    ])
+
+    s1.pause()
+    await s1.closeRead()
+
+    const windowSize = defaultConfig.streamOptions.initialStreamWindowSize
+
+    for (let sent = 0; sent < windowSize * 2; sent += 64 * 1024) {
+      if (!c1.send(new Uint8Array(64 * 1024))) {
+        await pEvent(c1, 'drain', {
+          signal: AbortSignal.timeout(5_000)
+        })
+      }
+    }
+
+    await c1.close({
+      signal: AbortSignal.timeout(5_000)
+    })
+
+    expect(c1.writeStatus).to.equal('closed')
+    expect(s1.readBufferLength).to.equal(0)
+  })
+
   it('test stream close write', async () => {
     const c1 = await client.createStream()
     await c1.close()
@@ -468,6 +497,29 @@ describe('stream', () => {
       expect(s1['recvWindowCapacity']).to.equal(0)
 
       s1.resume()
+
+      expect(windowUpdates()).to.deep.equal([{
+        type: FrameType.WindowUpdate,
+        flag: 0,
+        streamID: s1.streamId,
+        length: windowSize
+      }])
+      expect(s1['recvWindowCapacity']).to.equal(windowSize)
+    })
+
+    it('sends a held back update when a paused stream closes its readable end', async () => {
+      receive()
+      sent = []
+
+      s1.pause()
+
+      for (let i = 0; i < windowSize / frameSize; i++) {
+        receive()
+      }
+
+      expect(windowUpdates()).to.be.empty()
+
+      await s1.closeRead()
 
       expect(windowUpdates()).to.deep.equal([{
         type: FrameType.WindowUpdate,
