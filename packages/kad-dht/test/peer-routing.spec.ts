@@ -1,4 +1,5 @@
 import { generateKeyPair } from '@libp2p/crypto/keys'
+import { NotFoundError } from '@libp2p/interface'
 import { defaultLogger } from '@libp2p/logger'
 import { peerIdFromPrivateKey } from '@libp2p/peer-id'
 import { Libp2pRecord } from '@libp2p/record'
@@ -164,6 +165,44 @@ describe('peer-routing', () => {
       const closer = await peerRouting.getClosestPeersOffline(key)
 
       expect(closer.map(p => p.id.toString())).to.deep.equal([targetPeerId.toString()])
+    })
+
+    it('should not skip a routing table target that the peer store lookup missed', async () => {
+      const targetPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      const otherPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      const key = targetPeerId.toMultihash().bytes
+
+      init.routingTable.closestPeers.returns([otherPeerId, targetPeerId])
+      components.peerStore.get.withArgs(targetPeerId).rejects(new NotFoundError())
+
+      for (const peerId of [targetPeerId, otherPeerId]) {
+        components.peerStore.getInfo.withArgs(peerId).resolves({
+          id: peerId,
+          multiaddrs: [multiaddr('/ip4/127.0.0.1/tcp/4002')]
+        })
+      }
+
+      const closer = await peerRouting.getClosestPeersOffline(key)
+
+      expect(closer.map(p => p.id.toString())).to.deep.equal([otherPeerId.toString(), targetPeerId.toString()])
+    })
+
+    it('should include an excluded target peer that is in the peer store', async () => {
+      // a peer looking up its own id is told its own addresses
+      const requesterPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      const key = requesterPeerId.toMultihash().bytes
+
+      init.routingTable.closestPeers.returns([])
+      components.peerStore.get.withArgs(requesterPeerId).resolves(stubInterface<Peer>({
+        id: requesterPeerId,
+        addresses: [{ isCertified: true, multiaddr: multiaddr('/ip4/127.0.0.1/tcp/4001') }]
+      }))
+
+      const closer = await peerRouting.getClosestPeersOffline(key, {
+        exclude: [requesterPeerId]
+      })
+
+      expect(closer.map(p => p.id.toString())).to.deep.equal([requesterPeerId.toString()])
     })
   })
 

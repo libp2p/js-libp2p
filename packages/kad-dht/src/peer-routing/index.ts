@@ -342,6 +342,7 @@ export class PeerRouting {
   async getClosestPeersOffline (key: Uint8Array, options?: GetClosestPeersOptions): Promise<PeerInfo[]> {
     const output: PeerInfo[] = []
     let targetPeerId: PeerId | undefined
+    let targetAdded = false
 
     // try getting the peer directly
     try {
@@ -354,6 +355,7 @@ export class PeerRouting {
         id: peer.id,
         multiaddrs: peer.addresses.map(({ multiaddr }) => multiaddr)
       })
+      targetAdded = true
     } catch {}
 
     const keyKadId = await convertBuffer(key, options)
@@ -361,7 +363,7 @@ export class PeerRouting {
 
     for (const peerId of ids) {
       // the target was already added above
-      if (output.length > 0 && targetPeerId?.equals(peerId) === true) {
+      if (targetAdded && targetPeerId?.equals(peerId) === true) {
         continue
       }
 
