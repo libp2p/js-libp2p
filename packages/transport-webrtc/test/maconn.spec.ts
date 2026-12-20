@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-expressions */
-
 import { defaultLogger } from '@libp2p/logger'
 import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
@@ -27,12 +25,12 @@ describe('Multiaddr Connection', () => {
       log: defaultLogger().forComponent('libp2p:webrtc:connection')
     })
 
-    expect(maConn.timeline.close).to.be.undefined
+    expect(maConn.timeline.close).to.be.undefined()
 
     await maConn.close()
 
-    expect(maConn.timeline.close).to.not.be.undefined
-    expect(metrics.increment.calledWith({ close: true })).to.be.true
+    expect(maConn.timeline.close).to.not.be.undefined()
+    expect(metrics.increment.calledWith({ end: true })).to.be.true()
   })
 
   it('closes immediately when peer connection is already in failed state at construction time', async () => {
@@ -55,7 +53,7 @@ describe('Multiaddr Connection', () => {
     // Give any microtasks or synchronous operations a chance to complete
     await delay(0)
 
-    expect(maConn.timeline.close).to.not.be.undefined
+    expect(maConn.timeline.close).to.not.be.undefined()
   })
 
   it('closes when peer connection transitions to failed state after construction', async () => {
@@ -74,7 +72,7 @@ describe('Multiaddr Connection', () => {
       log: defaultLogger().forComponent('libp2p:webrtc:connection')
     })
 
-    expect(maConn.timeline.close).to.be.undefined
+    expect(maConn.timeline.close).to.be.undefined()
 
     // Simulate peerConnection going to 'failed' after construction
     peerConnection.connectionState = 'failed'
@@ -82,6 +80,6 @@ describe('Multiaddr Connection', () => {
 
     await delay(0)
 
-    expect(maConn.timeline.close).to.not.be.undefined
+    expect(maConn.timeline.close).to.not.be.undefined()
   })
 })
