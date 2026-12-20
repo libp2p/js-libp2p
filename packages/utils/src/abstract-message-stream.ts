@@ -301,9 +301,7 @@ export abstract class AbstractMessageStream<Timeline extends MessageStreamTimeli
     // emit any data that accumulated while we were paused
     this.dispatchReadBuffer()
 
-    // a message handler may have paused, closed or aborted the stream while the
-    // read buffer was being dispatched - if so the muxer must be left as it is
-    // or it will keep sending data the stream is not reading
+    // a message listener may have paused or closed the stream during dispatch
     if (this.readStatus === 'readable') {
       this.sendResume()
     }
