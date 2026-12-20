@@ -210,7 +210,7 @@ export class WebRTCTransport implements Transport<WebRTCDialEvents>, Startable {
     }
 
     // close the connection on shut down
-    this._closeOnShutdown(peerConnection, webRTCConn)
+    this._closeOnShutdown(webRTCConn)
 
     return connection
   }
@@ -268,8 +268,7 @@ export class WebRTCTransport implements Transport<WebRTCDialEvents>, Startable {
       })
 
       // close the connection on shut down
-      // @ts-expect-error https://github.com/murat-dogan/node-datachannel/pull/370
-      this._closeOnShutdown(peerConnection, webRTCConn)
+      this._closeOnShutdown(webRTCConn)
     } catch (err: any) {
       this.log.error('incoming signaling error - %e', err)
 
@@ -280,8 +279,13 @@ export class WebRTCTransport implements Transport<WebRTCDialEvents>, Startable {
     }
   }
 
-  private _closeOnShutdown (pc: globalThis.RTCPeerConnection, webRTCConn: MultiaddrConnection): void {
-    // close the connection on shut down
+  private _closeOnShutdown (webRTCConn: MultiaddrConnection): void {
+    // a closed connection will not emit another 'close' event to remove the
+    // listener
+    if (webRTCConn.status === 'closed' || webRTCConn.status === 'aborted' || webRTCConn.status === 'reset') {
+      return
+    }
+
     const shutDownListener = (): void => {
       webRTCConn.close()
         .catch(err => {
@@ -291,8 +295,10 @@ export class WebRTCTransport implements Transport<WebRTCDialEvents>, Startable {
 
     this.shutdownController.signal.addEventListener('abort', shutDownListener)
 
-    pc.addEventListener('close', () => {
+    webRTCConn.addEventListener('close', () => {
       this.shutdownController.signal.removeEventListener('abort', shutDownListener)
+    }, {
+      once: true
     })
   }
 }
