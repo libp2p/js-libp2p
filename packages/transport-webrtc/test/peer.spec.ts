@@ -337,10 +337,15 @@ describe('webrtc shutdown', () => {
   let initiator: Initiator
   let recipient: Recipient
   let maConns: MultiaddrConnection[]
+  let onUpgrade: (maConn: MultiaddrConnection) => Promise<void>
+  let upgrader: Upgrader
+  let dialer: WebRTCTransport
+  let listener: WebRTCTransport
 
   beforeEach(async () => {
     ({ initiator, recipient } = await getComponents())
     maConns = []
+    onUpgrade = async () => {}
 
     // no existing connection
     initiator.connectionManager.getConnections.returns([])
@@ -350,14 +355,30 @@ describe('webrtc shutdown', () => {
 
     // signaling stream opens successfully
     initiator.connection.newStream.withArgs(SIGNALING_PROTOCOL).resolves(initiator.stream)
+
+    upgrader = stubInterface<Upgrader>({
+      upgradeOutbound: async (maConn: MultiaddrConnection) => {
+        maConns[0] = maConn
+        await onUpgrade(maConn)
+        return stubInterface<Connection>()
+      },
+      upgradeInbound: async (maConn: MultiaddrConnection) => {
+        maConns[1] = maConn
+        await onUpgrade(maConn)
+      }
+    })
+
+    dialer = createTransport()
+    listener = createTransport()
   })
 
   afterEach(async () => {
     Sinon.restore()
     await Promise.all(maConns.map(async maConn => maConn.close()))
+    recipient?.peerConnection?.close()
   })
 
-  function createTransport (upgrader: Upgrader): WebRTCTransport {
+  function createTransport (): WebRTCTransport {
     return new WebRTCTransport({
       transportManager: initiator.transportManager,
       connectionManager: initiator.connectionManager,
@@ -398,15 +419,14 @@ describe('webrtc shutdown', () => {
   }
 
   /**
-   * Connects a dialing and a listening transport and returns the
-   * multiaddr connections each side upgraded
+   * Dials the listener and returns the multiaddr connection each side upgraded
    */
-  async function connect (dialer: WebRTCTransport, dialUpgrader: Upgrader, listener: WebRTCTransport): Promise<{ outbound: MultiaddrConnection, inbound: MultiaddrConnection }> {
+  async function connect (): Promise<{ outbound: MultiaddrConnection, inbound: MultiaddrConnection }> {
     const signal = AbortSignal.timeout(10_000)
 
     await Promise.all([
       dialer.dial(initiator.multiaddr, {
-        upgrader: dialUpgrader,
+        upgrader,
         signal
       }),
       listener._onProtocol(recipient.stream, recipient.connection, signal)
@@ -417,27 +437,11 @@ describe('webrtc shutdown', () => {
     return { outbound, inbound }
   }
 
-  function upgrader (onUpgrade: (maConn: MultiaddrConnection) => Promise<void> = async () => {}): Upgrader {
-    return stubInterface<Upgrader>({
-      upgradeOutbound: async (maConn: MultiaddrConnection) => {
-        maConns[0] = maConn
-        await onUpgrade(maConn)
-        return stubInterface<Connection>()
-      },
-      upgradeInbound: async (maConn: MultiaddrConnection) => {
-        maConns[1] = maConn
-        await onUpgrade(maConn)
-      }
-    })
-  }
-
   it('should remove the shutdown listener when a connection closes', async () => {
-    const dialer = createTransport(stubInterface<Upgrader>())
-    const listener = createTransport(upgrader())
     const dialerListeners = trackShutdownListeners(dialer)
     const listenerListeners = trackShutdownListeners(listener)
 
-    const { outbound, inbound } = await connect(dialer, upgrader(), listener)
+    const { outbound, inbound } = await connect()
 
     expect(dialerListeners()).to.equal(1)
     expect(listenerListeners()).to.equal(1)
@@ -449,51 +453,52 @@ describe('webrtc shutdown', () => {
     expect(listenerListeners()).to.equal(0, 'listener leaked a shutdown listener')
   })
 
-  it('should not add a shutdown listener for a connection that closed during the upgrade', async () => {
-    // close each side once both have finished signaling, or one side would
-    // close the peer connection while the other is still connecting
-    let upgrading = 0
-    let bothUpgrading: () => void = () => {}
-    const upgraded = new Promise<void>(resolve => { bothUpgrading = resolve })
-    const closeDuringUpgrade = async (maConn: MultiaddrConnection): Promise<void> => {
-      if (++upgrading === 2) {
-        bothUpgrading()
+  const endings: Record<string, (maConn: MultiaddrConnection) => Promise<void>> = {
+    closed: async maConn => maConn.close(),
+    aborted: async maConn => { maConn.abort(new Error('test')) }
+  }
+
+  for (const [ending, end] of Object.entries(endings)) {
+    it(`should not add a shutdown listener for a connection ${ending} during the upgrade`, async () => {
+      // end each side once both have finished signaling, or one side would
+      // close the peer connection while the other is still connecting
+      let upgrading = 0
+      let releaseUpgrades: () => void = () => {}
+      const bothUpgrading = new Promise<void>(resolve => { releaseUpgrades = resolve })
+
+      onUpgrade = async (maConn) => {
+        if (++upgrading === 2) {
+          releaseUpgrades()
+        }
+
+        await bothUpgrading
+        await end(maConn)
       }
 
-      await upgraded
-      await maConn.close()
-    }
+      const dialerListeners = trackShutdownListeners(dialer)
+      const listenerListeners = trackShutdownListeners(listener)
 
-    const dialer = createTransport(stubInterface<Upgrader>())
-    const listener = createTransport(upgrader(closeDuringUpgrade))
-    const dialerListeners = trackShutdownListeners(dialer)
-    const listenerListeners = trackShutdownListeners(listener)
+      await connect()
 
-    await connect(dialer, upgrader(closeDuringUpgrade), listener)
+      expect(dialerListeners()).to.equal(0, 'dialer leaked a shutdown listener')
+      expect(listenerListeners()).to.equal(0, 'listener leaked a shutdown listener')
+    })
+  }
 
-    expect(dialerListeners()).to.equal(0, 'dialer leaked a shutdown listener')
-    expect(listenerListeners()).to.equal(0, 'listener leaked a shutdown listener')
-  })
+  for (const side of ['dialer', 'listener'] as const) {
+    it(`should close an open connection when the ${side} shuts down`, async () => {
+      const { outbound, inbound } = await connect()
+      const [transport, maConn] = side === 'dialer' ? [dialer, outbound] : [listener, inbound]
+      const close = Sinon.spy(maConn, 'close')
 
-  it('should close open connections on shutdown', async () => {
-    const dialer = createTransport(stubInterface<Upgrader>())
-    const listener = createTransport(upgrader())
+      // closing a listener aborts the transport's shutdown signal
+      await transport.createListener({ upgrader }).close()
 
-    const { outbound, inbound } = await connect(dialer, upgrader(), listener)
-
-    expect(outbound.status).to.equal('open')
-    expect(inbound.status).to.equal('open')
-
-    await Promise.all([
-      pEvent(outbound, 'close'),
-      pEvent(inbound, 'close'),
-      dialer.createListener({ upgrader: stubInterface<Upgrader>() }).close(),
-      listener.createListener({ upgrader: stubInterface<Upgrader>() }).close()
-    ])
-
-    expect(outbound.status).to.equal('closed')
-    expect(inbound.status).to.equal('closed')
-  })
+      expect(close.calledOnce).to.be.true(`${side} did not close its connection on shutdown`)
+      await close.firstCall.returnValue
+      expect(maConn.status).to.equal('closed')
+    })
+  }
 })
 
 describe('webrtc filter', () => {
