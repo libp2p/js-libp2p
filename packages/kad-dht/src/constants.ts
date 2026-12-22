@@ -49,7 +49,7 @@ export const MAX_MESSAGE_LENGTH = 4_194_304
 export const MAX_REQUEST_PEERS = 1
 
 // The most multiaddrs accepted for a single peer in a request
-export const MAX_REQUEST_MULTIADDRS = 1_000
+export const MAX_REQUEST_MULTIADDRS = 2_000
 
 // The most closer peers accepted in a response
 export const MAX_RESPONSE_CLOSER = 1_000
