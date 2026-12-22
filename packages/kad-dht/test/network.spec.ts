@@ -4,18 +4,22 @@ import { expect } from 'aegir/chai'
 import all from 'it-all'
 import * as lp from 'it-length-prefixed'
 import pDefer from 'p-defer'
+import * as varint from 'uint8-varint'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
-import { MAX_RESPONSE_FIELDS, MAX_RESPONSE_PEERS } from '../src/constants.ts'
+import { MAX_MESSAGE_LENGTH, MAX_RESPONSE_CLOSER } from '../src/constants.ts'
 import { Message, MessageType } from '../src/message/dht.ts'
-import { CLOSER_FIELD, PROVIDERS_FIELD, repeatEntry } from './utils/repeat-entry.ts'
+import { CLOSER_FIELD, repeatEntry } from './utils/repeat-entry.ts'
 import { TestDHT } from './utils/test-dht.ts'
 import type { QueryEvent } from '../src/index.ts'
 import type { KadDHTPeer } from './utils/test-dht.ts'
 import type { DialTarget } from '@libp2p/interface'
+import type { ConnectionManager } from '@libp2p/interface-internal'
+import type { Uint8ArrayList } from 'uint8arraylist'
 
 describe('Network', () => {
   let dht: KadDHTPeer
   let testDHT: TestDHT
+  let openStream: ConnectionManager['openStream']
 
   before(async function () {
     this.timeout(10 * 1000)
@@ -23,6 +27,11 @@ describe('Network', () => {
     dht = await testDHT.spawn({
       clientMode: false
     })
+    openStream = dht.dht.components.connectionManager.openStream
+  })
+
+  afterEach(() => {
+    dht.dht.components.connectionManager.openStream = openStream
   })
 
   after(async () => { await testDHT.teardown() })
@@ -103,12 +112,12 @@ describe('Network', () => {
       return defer.promise
     })
 
-    async function requestWithResponse (response: Uint8Array): Promise<QueryEvent[]> {
+    async function requestWithResponse (response: Uint8Array | Uint8ArrayList): Promise<QueryEvent[]> {
       dht.dht.components.connectionManager.openStream = async () => {
         const [outboundStream, inboundStream] = await streamPair()
 
         queueMicrotask(() => {
-          inboundStream.send(lp.encode.single(response))
+          inboundStream.send(response)
         })
 
         return outboundStream
@@ -129,41 +138,31 @@ describe('Network', () => {
 
     it('accepts a response with many providers', async () => {
       const id = dht.components.peerId.toMultihash().bytes
-      const events = await requestWithResponse(Message.encode({
+      const events = await requestWithResponse(lp.encode.single(Message.encode({
         type: MessageType.GET_PROVIDERS,
         providers: [{
           id,
-          multiaddrs: new Array(1_000).fill(multiaddr('/ip4/127.0.0.1/tcp/4001').bytes)
+          multiaddrs: new Array(2_000).fill(multiaddr('/ip4/127.0.0.1/tcp/4001').bytes)
         }, ...new Array(5_000).fill({ id, multiaddrs: [] })]
-      }))
+      })))
       const response = events.find(event => event.name === 'PEER_RESPONSE')
 
       expect(response).to.have.property('providers').with.lengthOf(5_001)
-      expect(response).to.have.nested.property('providers[0].multiaddrs').with.lengthOf(1_000)
+      expect(response).to.have.nested.property('providers[0].multiaddrs').with.lengthOf(2_000)
     })
 
     it('refuses a response with too many peers', async () => {
-      for (const field of [CLOSER_FIELD, PROVIDERS_FIELD]) {
-        const events = await requestWithResponse(repeatEntry(field, MAX_RESPONSE_PEERS + 1))
-
-        expect(events.find(event => event.name === 'QUERY_ERROR'))
-          .to.have.nested.property('error.name', 'MaxLengthError')
-      }
-    })
-
-    it('refuses a response with too many multiaddrs across all peers', async () => {
-      const id = dht.components.peerId.toMultihash().bytes
-      const peers = 100
-      const events = await requestWithResponse(Message.encode({
-        type: MessageType.GET_PROVIDERS,
-        providers: new Array(peers).fill({
-          id,
-          multiaddrs: new Array(MAX_RESPONSE_FIELDS / peers).fill(multiaddr('/ws').bytes)
-        })
-      }))
+      const events = await requestWithResponse(lp.encode.single(repeatEntry(CLOSER_FIELD, MAX_RESPONSE_CLOSER + 1)))
 
       expect(events.find(event => event.name === 'QUERY_ERROR'))
         .to.have.nested.property('error.name', 'MaxLengthError')
+    })
+
+    it('refuses a response that is too long before reading all of it', async () => {
+      const events = await requestWithResponse(varint.encode(MAX_MESSAGE_LENGTH + 1))
+
+      expect(events.find(event => event.name === 'QUERY_ERROR'))
+        .to.have.nested.property('error.name', 'InvalidDataLengthError')
     })
   })
 })

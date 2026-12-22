@@ -1,5 +1,5 @@
 import { MaxLengthError } from 'protons-runtime'
-import { K, MAX_REQUEST_MULTIADDRS, MAX_RESPONSE_FIELDS, MAX_RESPONSE_PEERS } from '../constants.ts'
+import { K, MAX_REQUEST_MULTIADDRS, MAX_RESPONSE_CLOSER, MAX_RESPONSE_FIELDS, MAX_RESPONSE_PROVIDERS } from '../constants.ts'
 import { Message } from './dht.ts'
 import type { DecodeOptions } from 'protons-runtime'
 import type { Uint8ArrayList } from 'uint8arraylist'
@@ -24,8 +24,8 @@ export const REQUEST_LIMITS: DecodeOptions<Message>['limits'] = {
  */
 export function decodeResponse (buf: Uint8Array | Uint8ArrayList): Message {
   const limits = {
-    closer: MAX_RESPONSE_PEERS,
-    providers: MAX_RESPONSE_PEERS
+    closer: MAX_RESPONSE_CLOSER,
+    providers: MAX_RESPONSE_PROVIDERS
   }
   const fields = Message.stream(buf, { limits })
   let count = 0
