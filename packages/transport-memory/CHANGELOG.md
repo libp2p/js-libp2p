@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.36](https://github.com/libp2p/js-libp2p/compare/memory-v2.0.35...memory-v2.0.36) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
 ## [2.0.35](https://github.com/libp2p/js-libp2p/compare/memory-v2.0.34...memory-v2.0.35) (2026-12-19)
 
 

@@ -78,6 +78,17 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [12.0.43](https://github.com/libp2p/js-libp2p/compare/mplex-v12.0.42...mplex-v12.0.43) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.42 to ^7.0.43
+
 ## [12.0.42](https://github.com/libp2p/js-libp2p/compare/mplex-v12.0.41...mplex-v12.0.42) (2026-12-19)
 
 

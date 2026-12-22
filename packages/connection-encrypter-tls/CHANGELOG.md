@@ -6,6 +6,15 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [3.1.19](https://github.com/libp2p/js-libp2p/compare/tls-v3.1.18...tls-v3.1.19) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
 ## [3.1.18](https://github.com/libp2p/js-libp2p/compare/tls-v3.1.17...tls-v3.1.18) (2026-12-19)
 
 

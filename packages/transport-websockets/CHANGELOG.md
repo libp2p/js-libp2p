@@ -70,6 +70,20 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [10.1.31](https://github.com/libp2p/js-libp2p/compare/websockets-v10.1.30...websockets-v10.1.31) (2026-12-22)
+
+
+### Bug Fixes
+
+* **websockets:** wrap ErrorEvent in ConnectionFailedError on failed dial ([#3701](https://github.com/libp2p/js-libp2p/issues/3701)) ([ae18f97](https://github.com/libp2p/js-libp2p/commit/ae18f9734714f2926dfcae6c0f7ccacc240403f0))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
 ## [10.1.30](https://github.com/libp2p/js-libp2p/compare/websockets-v10.1.29...websockets-v10.1.30) (2026-12-19)
 
 

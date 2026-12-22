@@ -4,6 +4,24 @@
 
 * make sendReset synchronous to avoid unhandled rejections ([#113](https://github.com/ChainSafe/js-libp2p-yamux/issues/113)) ([232fb1b](https://github.com/ChainSafe/js-libp2p-yamux/commit/232fb1b6aec679d61a31f4b97deeed135ef6f5c4))
 
+## [8.0.15](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.14...yamux-v8.0.15) (2026-12-22)
+
+
+### Bug Fixes
+
+* **utils:** do not resume the muxer when a handler pauses the stream ([#3785](https://github.com/libp2p/js-libp2p/issues/3785)) ([47d7e64](https://github.com/libp2p/js-libp2p/commit/47d7e64737106fe4c3fc1777ed48ea21dc94c593))
+* **yamux:** grant receive window after closing a paused readable end ([#3791](https://github.com/libp2p/js-libp2p/issues/3791)) ([de13c26](https://github.com/libp2p/js-libp2p/commit/de13c26a4bf6783eba4ffabfd4e2ea88c3d639de))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.42 to ^7.0.43
+    * @libp2p/mplex bumped from ^12.0.42 to ^12.0.43
+
 ## [8.0.14](https://github.com/libp2p/js-libp2p/compare/yamux-v8.0.13...yamux-v8.0.14) (2026-12-19)
 
 

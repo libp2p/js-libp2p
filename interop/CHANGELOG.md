@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.0.54](https://github.com/libp2p/js-libp2p/compare/transport-interop-libp2p-main-v1.0.53...transport-interop-libp2p-main-v1.0.54) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/circuit-relay-v2 bumped from ^4.2.21 to ^4.2.22
+    * @libp2p/identify bumped from ^4.1.22 to ^4.1.23
+    * @libp2p/mplex bumped from ^12.0.42 to ^12.0.43
+    * @libp2p/noise bumped from ^17.0.14 to ^17.0.15
+    * @libp2p/ping bumped from ^3.1.21 to ^3.1.22
+    * @libp2p/tcp bumped from ^11.0.36 to ^11.0.37
+    * @libp2p/tls bumped from ^3.1.18 to ^3.1.19
+    * @libp2p/webrtc bumped from ^8.0.3 to ^8.0.4
+    * @libp2p/websockets bumped from ^10.1.30 to ^10.1.31
+    * @libp2p/webtransport bumped from ^6.0.51 to ^6.0.52
+    * @libp2p/yamux bumped from ^8.0.14 to ^8.0.15
+    * libp2p bumped from ^3.6.0 to ^3.6.1
+
 ## [1.0.53](https://github.com/libp2p/js-libp2p/compare/transport-interop-libp2p-main-v1.0.52...transport-interop-libp2p-main-v1.0.53) (2026-12-19)
 
 

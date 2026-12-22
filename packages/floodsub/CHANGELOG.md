@@ -98,6 +98,22 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [11.1.6](https://github.com/libp2p/js-libp2p/compare/floodsub-v11.1.5...floodsub-v11.1.6) (2026-12-22)
+
+
+### Bug Fixes
+
+* **floodsub:** bound subscribed topic bytes per peer ([#3798](https://github.com/libp2p/js-libp2p/issues/3798)) ([d725375](https://github.com/libp2p/js-libp2p/commit/d7253754cb45e4e90b2bf12c867262f81e5b8f8b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/peer-collections bumped from ^7.0.36 to ^7.0.37
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
 ## [11.1.5](https://github.com/libp2p/js-libp2p/compare/floodsub-v11.1.4...floodsub-v11.1.5) (2026-12-19)
 
 

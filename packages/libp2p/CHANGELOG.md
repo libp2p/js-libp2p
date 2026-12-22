@@ -110,6 +110,19 @@
     * @libp2p/tcp bumped from ^9.0.14 to ^9.0.15
     * @libp2p/websockets bumped from ^8.0.14 to ^8.0.15
 
+## [3.6.1](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.6.0...libp2p-v3.6.1) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/multistream-select bumped from ^7.0.35 to ^7.0.36
+    * @libp2p/peer-collections bumped from ^7.0.36 to ^7.0.37
+    * @libp2p/peer-store bumped from ^12.0.38 to ^12.0.39
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
 ## [3.6.0](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.5.6...libp2p-v3.6.0) (2026-12-19)
 
 

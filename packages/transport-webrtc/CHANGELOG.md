@@ -111,6 +111,24 @@
     * @libp2p/websockets bumped from ^8.0.14 to ^8.0.15
     * libp2p bumped from ^1.2.2 to ^1.2.3
 
+## [8.0.4](https://github.com/libp2p/js-libp2p/compare/webrtc-v8.0.3...webrtc-v8.0.4) (2026-12-22)
+
+
+### Bug Fixes
+
+* **transport-webrtc:** detect terminal state at construction time ([#3459](https://github.com/libp2p/js-libp2p/issues/3459)) ([8ca4e75](https://github.com/libp2p/js-libp2p/commit/8ca4e75fafc33e6b17a2535e73806b56f2733d1e))
+* **webrtc:** do not wait for an init channel the recipient has closed ([#3705](https://github.com/libp2p/js-libp2p/issues/3705)) ([a8a050b](https://github.com/libp2p/js-libp2p/commit/a8a050b751d5d61879f0981027a167059b23ac27))
+* **webrtc:** remove shutdown listener when a connection closes ([#3794](https://github.com/libp2p/js-libp2p/issues/3794)) ([0d726c0](https://github.com/libp2p/js-libp2p/commit/0d726c0c32484db1250bf9d442946e7a22066fd6))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/noise bumped from ^17.0.14 to ^17.0.15
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
 ## [8.0.3](https://github.com/libp2p/js-libp2p/compare/webrtc-v8.0.2...webrtc-v8.0.3) (2026-12-19)
 
 

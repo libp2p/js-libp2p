@@ -105,6 +105,23 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [12.0.43](https://github.com/libp2p/js-libp2p/compare/mdns-v12.0.42...mdns-v12.0.43) (2026-12-22)
+
+
+### Documentation
+
+* dial discovered peers by peer id ([#3546](https://github.com/libp2p/js-libp2p/issues/3546)) ([df5d336](https://github.com/libp2p/js-libp2p/commit/df5d33655ea6aed4156298d5ee44025b43c2099f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.42 to ^7.0.43
+
 ## [12.0.42](https://github.com/libp2p/js-libp2p/compare/mdns-v12.0.41...mdns-v12.0.42) (2026-12-19)
 
 

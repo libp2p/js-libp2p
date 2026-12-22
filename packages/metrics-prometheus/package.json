@@ -1,6 +1,6 @@
 {
   "name": "@libp2p/prometheus-metrics",
-  "version": "5.0.37",
+  "version": "5.0.38",
   "description": "Collect libp2p metrics for scraping by Prometheus or Graphana",
   "author": "",
   "license": "Apache-2.0 OR MIT",
@@ -47,7 +47,7 @@
   },
   "devDependencies": {
     "@libp2p/logger": "^6.2.18",
-    "@libp2p/utils": "^7.4.8",
+    "@libp2p/utils": "^7.4.9",
     "aegir": "^48.1.1",
     "p-event": "^8.0.1"
   },
