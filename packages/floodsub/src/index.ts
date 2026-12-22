@@ -300,11 +300,8 @@ export interface FloodSubInit {
   decodeRpcLimits?: DecodeRPCLimits
 
   /**
-   * A per-peer budget for tracking topic subscriptions. Each subscribed topic
-   * costs its string length plus a fixed 1 KiB, which bounds both the size and
-   * number of topics. Subscriptions beyond the budget are ignored and the peer
-   * will not be sent messages for those topics, so set this well above what
-   * peers are expected to need.
+   * How many bytes of topic subscriptions to track per peer, counting each
+   * topic as its length plus 1 KiB. Subscriptions over the limit are ignored.
    *
    * @default 1048576 (1 MiB, up to ~1000 topics)
    */
