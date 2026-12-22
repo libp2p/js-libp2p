@@ -298,6 +298,18 @@ export interface FloodSubInit {
    * elements a single frame can decode into
    */
   decodeRpcLimits?: DecodeRPCLimits
+
+  /**
+   * A per-peer budget for tracking that peer's topic subscriptions. Each
+   * subscribed topic costs its string length plus a fixed per-entry overhead
+   * of 1 KiB, so this bounds both the size and the number of topics tracked for
+   * a single peer. Subscriptions beyond the budget are ignored and the peer
+   * will not be sent messages for those topics, so keep this well above any
+   * legitimate peer's needs.
+   *
+   * @default 1048576 (1 MiB, ~1000 topics)
+   */
+  maxTopicBytesPerPeer?: number
 }
 
 export function floodsub (init: FloodSubInit = {}): (components: FloodSubComponents) => FloodSub {
