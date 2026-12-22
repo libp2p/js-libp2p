@@ -1,7 +1,7 @@
 import { InvalidParametersError } from '@libp2p/interface'
 import * as varint from 'uint8-varint'
 import { Uint8ArrayList } from 'uint8arraylist'
-import { InvalidMessageLengthError } from './stream-utils.ts'
+import { InvalidDataLengthLengthError, InvalidMessageLengthError } from './stream-utils.ts'
 
 const DEFAULT_MAX_BUFFER_SIZE = 1024 * 1024 * 4
 const DEFAULT_MAX_DATA_LENGTH = 1024 * 1024 * 4
@@ -20,7 +20,15 @@ export interface LengthPrefixedDecoderInit {
   maxDataLength?: number
 
   /**
-   * Read a varint from the buffer
+   * Throw an error if the length prefix is longer than this many bytes
+   *
+   * @default the encoding length of `maxDataLength`
+   */
+  maxLengthLength?: number
+
+  /**
+   * Read the length prefix from the buffer, throwing a RangeError if more bytes
+   * are needed
    */
   lengthDecoder?(data: Uint8ArrayList | Uint8Array): number
 
@@ -38,7 +46,9 @@ export class LengthPrefixedDecoder {
   private readonly maxBufferSize: number
   private readonly lengthDecoder: (data: Uint8ArrayList | Uint8Array) => number
   private readonly maxDataLength: number
+  private readonly maxLengthLength: number
   private readonly encodingLength: (length: number) => number
+  private readonly varintPrefix: boolean
 
   constructor (init: LengthPrefixedDecoderInit = {}) {
     this.buffer = new Uint8ArrayList()
@@ -46,6 +56,8 @@ export class LengthPrefixedDecoder {
     this.maxDataLength = init.maxDataLength ?? DEFAULT_MAX_DATA_LENGTH
     this.lengthDecoder = init.lengthDecoder ?? varint.decode
     this.encodingLength = init.encodingLength ?? varint.encodingLength
+    this.maxLengthLength = init.maxLengthLength ?? this.encodingLength(this.maxDataLength)
+    this.varintPrefix = init.lengthDecoder == null
   }
 
   /**
@@ -67,6 +79,10 @@ export class LengthPrefixedDecoder {
         dataLength = this.lengthDecoder(this.buffer)
       } catch (err) {
         if (err instanceof RangeError) {
+          if (this.buffer.byteLength >= this.maxLengthLength) {
+            throw new InvalidDataLengthLengthError(`Message length length too long - more than ${this.maxLengthLength} bytes`)
+          }
+
           // ignore errors where we don't have enough data to read the length
           // prefix
           break
@@ -79,7 +95,13 @@ export class LengthPrefixedDecoder {
         throw new InvalidMessageLengthError('Invalid message length')
       }
 
-      const lengthLength = this.encodingLength(dataLength)
+      // a varint may use more bytes than it needs, so count the bytes it used
+      const lengthLength = this.varintPrefix ? varintByteLength(this.buffer) : this.encodingLength(dataLength)
+
+      if (lengthLength > this.maxLengthLength) {
+        throw new InvalidDataLengthLengthError(`Message length length too long - ${lengthLength} > ${this.maxLengthLength}`)
+      }
+
       const chunkLength = lengthLength + dataLength
 
       if (this.buffer.byteLength >= chunkLength) {
@@ -95,4 +117,17 @@ export class LengthPrefixedDecoder {
       }
     }
   }
+}
+
+/**
+ * The number of bytes used by the varint at the start of the buffer
+ */
+function varintByteLength (buf: Uint8ArrayList): number {
+  let i = 0
+
+  while (buf.get(i) >= 0x80) {
+    i++
+  }
+
+  return i + 1
 }
