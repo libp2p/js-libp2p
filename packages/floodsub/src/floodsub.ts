@@ -271,8 +271,8 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
         })
       }
 
-      // a frame may already have been read when the peer was removed, ignore its
-      // subscriptions as they would not be cleaned up
+      // a frame may already have been read when the peer was removed, its
+      // subscriptions would never be cleaned up so ignore them
       const subscriptions = this.peers.get(peerId) === peerStreams ? rpcMsg.subscriptions ?? [] : []
 
       // Since processRpc may be overridden entirely in unsafe ways,
@@ -373,8 +373,8 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
   }
 
   /**
-   * Handles a subscription change from a peer. Returns false if the change was
-   * ignored, e.g. because the peer has used up its topic budget.
+   * Handles a subscription change from a peer. Returns false if the topic is
+   * missing or would exceed the peer's topic budget.
    */
   processRpcSubOpt (id: PeerId, subOpt: PubSubRPCSubscription): boolean {
     const t = subOpt.topic

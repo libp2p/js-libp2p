@@ -5,9 +5,8 @@
 export const pubSubSymbol = Symbol.for('@libp2p/pubsub')
 
 /**
- * The default per-peer budget for tracking a peer's topic subscriptions. Each
- * topic costs its string length plus TOPIC_ENTRY_OVERHEAD, so this bounds the
- * number of topics as well as their size (~1000 topics at the 1 MiB default).
+ * The default per-peer topic budget. Each topic costs its string length plus
+ * TOPIC_ENTRY_OVERHEAD, allowing up to ~1000 topics
  */
 export const MAX_TOPIC_BYTES_PER_PEER = 1024 * 1024
 

@@ -98,16 +98,25 @@ describe('topic budget', () => {
     expect(pubsub.topics.size).to.equal(2)
   })
 
-  it('charges for joining a topic another peer is subscribed to', async () => {
+  it('charges and refunds topics shared with another peer', async () => {
     const other = await createPeer()
-    subscribe(2, other)
+    subscribe(0, other)
+    subscribe(3, other)
 
+    // shared, still charged
     subscribe(0)
     subscribe(1)
     subscribe(2)
+    expect(pubsub.topics.has(topic(2))).to.be.false()
 
-    expect(pubsub.topics.get(topic(2))?.has(other)).to.be.true()
-    expect(pubsub.topics.get(topic(2))?.has(peer)).to.be.false()
+    // refunded although the other peer remains
+    unsubscribe(0)
+    subscribe(2)
+    expect(pubsub.topics.has(topic(2))).to.be.true()
+
+    // shared, but over budget
+    subscribe(3)
+    expect(pubsub.topics.get(topic(3))?.has(peer)).to.be.false()
   })
 
   it('does not charge twice for a repeated subscription', () => {
@@ -151,17 +160,25 @@ describe('topic budget', () => {
     expect(pubsub.topics.get(topic(2))?.has(other)).to.be.true()
   })
 
-  it('resets the budget when the peer disconnects', () => {
-    connect()
-    subscribe(0)
-    subscribe(1)
-    disconnect()
-    expect(pubsub.topics.size).to.equal(0)
+  it('resets the budget when the peer disconnects', async () => {
+    const other = await createPeer()
+    subscribe(0, other)
+    subscribe(1, other)
 
     connect()
     subscribe(2)
     subscribe(3)
-    expect(pubsub.topics.size).to.equal(2)
+    disconnect()
+    expect([...pubsub.topics.keys()]).to.deep.equal([topic(0), topic(1)])
+
+    // the other peer is still at its limit
+    subscribe(2, other)
+    expect(pubsub.topics.has(topic(2))).to.be.false()
+
+    connect()
+    subscribe(2)
+    subscribe(3)
+    expect(pubsub.topics.size).to.equal(4)
   })
 
   it('ignores subscriptions that arrive after the peer was removed', async () => {
@@ -174,9 +191,12 @@ describe('topic budget', () => {
     peerStreams.dispatchEvent(rpc(0))
     expect(pubsub.topics.has(topic(0))).to.be.true()
 
-    // a frame can already have been read when the peer is removed, nothing
-    // would clean up the topics it adds
     disconnect()
+    peerStreams.dispatchEvent(rpc(1))
+    expect(pubsub.topics.size).to.equal(0)
+
+    // the peer reconnected with new streams
+    connect()
     peerStreams.dispatchEvent(rpc(1))
     expect(pubsub.topics.size).to.equal(0)
   })
