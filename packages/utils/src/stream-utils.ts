@@ -12,7 +12,7 @@ import type { DecodeOptions } from 'protons-runtime'
 
 const DEFAULT_MAX_BUFFER_SIZE = 4_194_304
 
-// uint8-varint decodes lengths of at most 8 bytes
+// the longest varint uint8-varint can decode
 const DEFAULT_MAX_LENGTH_LENGTH = 8
 
 export class UnwrappedError extends Error {
@@ -39,7 +39,7 @@ export class InvalidDataLengthError extends Error {
 
 /**
  * The varint used to specify the length of the next data message contained more
- * bytes than the configured max allowable value
+ * bytes than the max allowable value
  */
 export class InvalidDataLengthLengthError extends Error {
   name = 'InvalidDataLengthLengthError'
@@ -307,16 +307,30 @@ export interface LengthPrefixedStream<S extends MessageStream = MessageStream> {
 
 export interface LengthPrefixedStreamOpts extends ByteStreamOpts {
   lengthEncoder (value: number): Uint8ArrayList | Uint8Array
+
+  /**
+   * Decode the length prefix, throwing a RangeError if more bytes are needed
+   */
   lengthDecoder (data: Uint8ArrayList): number
+
+  /**
+   * Throw if the length prefix is longer than this many bytes
+   *
+   * @default the bytes needed to encode `maxDataLength`, otherwise 8
+   */
   maxLengthLength: number
+
+  /**
+   * Throw if a message is longer than this many bytes
+   */
   maxDataLength: number
 }
 
 export function lpStream <T extends MessageStream> (stream: T, opts: Partial<LengthPrefixedStreamOpts> = {}): LengthPrefixedStream<T> {
   const bytes = byteStream(stream, opts)
 
-  // if max data length is set but max length length is not, calculate the max
-  // length length needed to encode max data length
+  // default to the bytes needed to encode max data length, else the longest
+  // varint
   const maxLengthLength = opts.maxLengthLength ?? (opts.maxDataLength != null ? varint.encodingLength(opts.maxDataLength) : DEFAULT_MAX_LENGTH_LENGTH)
 
   const decodeLength = opts?.lengthDecoder ?? varint.decode
@@ -339,7 +353,7 @@ export function lpStream <T extends MessageStream> (stream: T, opts: Partial<Len
           break
         }
 
-        // append byte and try to decode
+        // append byte, check the length prefix size, then try to decode
         lengthBuffer.append(buf)
 
         if (lengthBuffer.byteLength > maxLengthLength) {

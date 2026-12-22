@@ -684,12 +684,23 @@ describe('lp-stream', () => {
       .with.property('name', 'InvalidDataLengthLengthError')
   })
 
-  it('should reject a length prefix longer than a varint length without a limit', async () => {
+  it('should reject a length prefix longer than the bytes needed for maxDataLength', async () => {
+    const [outgoing, incoming] = await streamPair()
+    const lp = lpStream(incoming, { maxDataLength: 100 })
+    const read = readWithin(lp.read())
+
+    outgoing.send(new Uint8Array(2).fill(0x80))
+
+    await expect(read).to.eventually.be.rejected
+      .with.property('name', 'InvalidDataLengthLengthError')
+  })
+
+  it('should reject a length prefix longer than 8 bytes by default', async () => {
     const [outgoing, incoming] = await streamPair()
     const lp = lpStream(incoming)
     const read = readWithin(lp.read())
 
-    outgoing.send(new Uint8Array(16).fill(0x80))
+    outgoing.send(new Uint8Array(9).fill(0x80))
 
     await expect(read).to.eventually.be.rejected
       .with.property('name', 'InvalidDataLengthLengthError')
@@ -706,5 +717,16 @@ describe('lp-stream', () => {
     ])
 
     expect(read.subarray()).to.equalBytes(data)
+  })
+
+  it('should read a message whose length prefix is 8 bytes long by default', async () => {
+    const [outgoing, incoming] = await streamPair()
+    const lp = lpStream(incoming)
+    const read = readWithin(lp.read())
+
+    // an 8 byte varint encoding of 1, followed by one byte of data
+    outgoing.send(Uint8Array.from([0x81, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00, 0x01]))
+
+    expect((await read).subarray()).to.equalBytes(Uint8Array.from([0x01]))
   })
 })
