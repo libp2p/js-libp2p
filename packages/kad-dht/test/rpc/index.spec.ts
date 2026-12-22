@@ -13,7 +13,7 @@ import { stubInterface } from 'sinon-ts'
 import * as varint from 'uint8-varint'
 import { Uint8ArrayList } from 'uint8arraylist'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
-import { K, MAX_MESSAGE_LENGTH, MAX_REQUEST_MULTIADDRS } from '../../src/constants.ts'
+import { MAX_MESSAGE_LENGTH, MAX_REQUEST_MULTIADDRS, MAX_REQUEST_PEERS } from '../../src/constants.ts'
 import { Message, MessageType } from '../../src/message/dht.ts'
 import { PeerRouting } from '../../src/peer-routing/index.ts'
 import { Providers } from '../../src/providers.ts'
@@ -150,7 +150,7 @@ describe('rpc', () => {
       const [outboundStream, incomingStream] = await streamPair()
 
       queueMicrotask(() => {
-        outboundStream.send(lp.encode.single(repeatEntry(field, K + 1)))
+        outboundStream.send(lp.encode.single(repeatEntry(field, MAX_REQUEST_PEERS + 1)))
       })
 
       await expect(rpc.onIncomingStream(incomingStream, stubInterface<Connection>()))

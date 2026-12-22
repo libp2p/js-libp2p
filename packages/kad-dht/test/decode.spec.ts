@@ -1,5 +1,5 @@
 import { expect } from 'aegir/chai'
-import { K, MAX_REQUEST_MULTIADDRS, MAX_RESPONSE_CLOSER, MAX_RESPONSE_FIELDS, MAX_RESPONSE_PROVIDERS } from '../src/constants.ts'
+import { MAX_REQUEST_MULTIADDRS, MAX_REQUEST_PEERS, MAX_RESPONSE_CLOSER, MAX_RESPONSE_FIELDS, MAX_RESPONSE_PROVIDERS } from '../src/constants.ts'
 import { decodeResponse, REQUEST_LIMITS } from '../src/message/decode.ts'
 import { Message } from '../src/message/dht.ts'
 import { CLOSER_FIELD, PROVIDERS_FIELD, repeatEntry } from './utils/repeat-entry.ts'
@@ -16,12 +16,12 @@ describe('decode', () => {
   describe('requests', () => {
     it('accepts the maximum number of peers and multiaddrs', () => {
       const message = Message.decode(Message.encode({
-        closer: peers(K, MAX_REQUEST_MULTIADDRS),
-        providers: peers(K, MAX_REQUEST_MULTIADDRS)
+        closer: peers(MAX_REQUEST_PEERS, MAX_REQUEST_MULTIADDRS),
+        providers: peers(MAX_REQUEST_PEERS, MAX_REQUEST_MULTIADDRS)
       }), { limits: REQUEST_LIMITS })
 
-      expect(message.closer).to.have.lengthOf(K)
-      expect(message.providers).to.have.lengthOf(K)
+      expect(message.closer).to.have.lengthOf(MAX_REQUEST_PEERS)
+      expect(message.providers).to.have.lengthOf(MAX_REQUEST_PEERS)
     })
   })
 

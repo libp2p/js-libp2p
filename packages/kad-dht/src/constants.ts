@@ -45,6 +45,9 @@ export const K = 20
 // The longest message accepted, as go-libp2p-kad-dht
 export const MAX_MESSAGE_LENGTH = 4_194_304
 
+// The most closer peers or providers accepted in a request
+export const MAX_REQUEST_PEERS = 1
+
 // The most multiaddrs accepted for a single peer in a request
 export const MAX_REQUEST_MULTIADDRS = 1_000
 

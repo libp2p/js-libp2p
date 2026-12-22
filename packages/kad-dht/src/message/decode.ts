@@ -1,5 +1,5 @@
 import { MaxLengthError } from 'protons-runtime'
-import { K, MAX_REQUEST_MULTIADDRS, MAX_RESPONSE_CLOSER, MAX_RESPONSE_FIELDS, MAX_RESPONSE_PROVIDERS } from '../constants.ts'
+import { MAX_REQUEST_MULTIADDRS, MAX_REQUEST_PEERS, MAX_RESPONSE_CLOSER, MAX_RESPONSE_FIELDS, MAX_RESPONSE_PROVIDERS } from '../constants.ts'
 import { Message } from './dht.ts'
 import type { DecodeOptions } from 'protons-runtime'
 import type { Uint8ArrayList } from 'uint8arraylist'
@@ -8,11 +8,11 @@ import type { Uint8ArrayList } from 'uint8arraylist'
  * Requests only ever need to contain the sender, as a provider
  */
 export const REQUEST_LIMITS: DecodeOptions<Message>['limits'] = {
-  closer: K,
+  closer: MAX_REQUEST_PEERS,
   closer$: {
     multiaddrs: MAX_REQUEST_MULTIADDRS
   },
-  providers: K,
+  providers: MAX_REQUEST_PEERS,
   providers$: {
     multiaddrs: MAX_REQUEST_MULTIADDRS
   }
