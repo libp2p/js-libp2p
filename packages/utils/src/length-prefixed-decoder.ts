@@ -56,8 +56,8 @@ export class LengthPrefixedDecoder {
     this.maxDataLength = init.maxDataLength ?? DEFAULT_MAX_DATA_LENGTH
     this.lengthDecoder = init.lengthDecoder ?? varint.decode
     this.encodingLength = init.encodingLength ?? varint.encodingLength
-    this.maxLengthLength = init.maxLengthLength ?? this.encodingLength(this.maxDataLength)
-    this.varintPrefix = init.lengthDecoder == null
+    this.maxLengthLength = init.maxLengthLength ?? this.encodingLength(Math.min(this.maxDataLength, Number.MAX_SAFE_INTEGER))
+    this.varintPrefix = this.lengthDecoder === varint.decode
   }
 
   /**
