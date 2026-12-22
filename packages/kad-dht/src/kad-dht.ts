@@ -318,6 +318,13 @@ export class KadDHT extends TypedEventEmitter<PeerDiscoveryEvents> implements Ka
       }))
     })
 
+    // providers may not be DHT servers so are not added to the routing table
+    this.network.addEventListener('provider', (evt) => {
+      this.dispatchEvent(new CustomEvent('peer', {
+        detail: evt.detail
+      }))
+    })
+
     // handle peers being discovered via other peer discovery mechanisms
     this.topologyListener.addEventListener('peer', (evt) => {
       const peerId = evt.detail

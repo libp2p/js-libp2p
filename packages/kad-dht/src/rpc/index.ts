@@ -1,5 +1,7 @@
 import { InvalidMessageError, TimeoutError } from '@libp2p/interface'
 import { pbStream } from '@libp2p/utils'
+import { MAX_MESSAGE_LENGTH } from '../constants.ts'
+import { REQUEST_LIMITS } from '../message/decode.ts'
 import { Message, MessageType } from '../message/dht.ts'
 import { AddProviderHandler } from './handlers/add-provider.ts'
 import { FindNodeHandler } from './handlers/find-node.ts'
@@ -107,7 +109,9 @@ export class RPC {
     let signal = AbortSignal.timeout(this.incomingMessageTimeout)
     signal.addEventListener('abort', abortListener)
 
-    const messages = pbStream(stream).pb(Message)
+    const messages = pbStream(stream, {
+      maxDataLength: MAX_MESSAGE_LENGTH
+    }).pb(Message)
 
     while (true) {
       // the remote will not send any more data
@@ -120,7 +124,8 @@ export class RPC {
       }
 
       const message = await messages.read({
-        signal
+        signal,
+        limits: REQUEST_LIMITS
       })
 
       const stopSuccessTimer = this.metrics?.rpcTime?.timer(message.type.toString())
