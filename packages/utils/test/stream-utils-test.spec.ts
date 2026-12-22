@@ -719,6 +719,17 @@ describe('lp-stream', () => {
     expect(read.subarray()).to.equalBytes(data)
   })
 
+  it('should prefer maxLengthLength over the limit derived from maxDataLength', async () => {
+    const [outgoing, incoming] = await streamPair()
+    const lp = lpStream(incoming, { maxDataLength: 100, maxLengthLength: 2 })
+    const read = readWithin(lp.read())
+
+    // a 2 byte varint encoding of 1, followed by one byte of data
+    outgoing.send(Uint8Array.from([0x81, 0x00, 0x01]))
+
+    expect((await read).subarray()).to.equalBytes(Uint8Array.from([0x01]))
+  })
+
   it('should read a message whose length prefix is 8 bytes long by default', async () => {
     const [outgoing, incoming] = await streamPair()
     const lp = lpStream(incoming)

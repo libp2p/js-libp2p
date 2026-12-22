@@ -316,7 +316,7 @@ export interface LengthPrefixedStreamOpts extends ByteStreamOpts {
   /**
    * Throw if the length prefix is longer than this many bytes
    *
-   * @default the bytes needed to encode `maxDataLength`, otherwise 8
+   * @default the varint encoding length of `maxDataLength`, otherwise 8
    */
   maxLengthLength: number
 
