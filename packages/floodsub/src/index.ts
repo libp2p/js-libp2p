@@ -298,6 +298,14 @@ export interface FloodSubInit {
    * elements a single frame can decode into
    */
   decodeRpcLimits?: DecodeRPCLimits
+
+  /**
+   * How many bytes of topic subscriptions to track per peer, counting each
+   * topic as its length plus 1 KiB. Subscriptions over the limit are ignored.
+   *
+   * @default 1048576 (1 MiB, up to ~1000 topics)
+   */
+  maxTopicBytesPerPeer?: number
 }
 
 export function floodsub (init: FloodSubInit = {}): (components: FloodSubComponents) => FloodSub {
