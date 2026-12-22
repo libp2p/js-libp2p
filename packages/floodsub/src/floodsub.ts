@@ -83,9 +83,6 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
   public seenCache: SimpleTimeCache<boolean>
   private readonly decodeRpcLimits: RPCDecodeLimits
   private readonly maxTopicBytesPerPeer: number
-  /**
-   * How much of the topic budget each peer has used
-   */
   private readonly peerTopicBytes: PeerMap<number>
 
   constructor (components: FloodSubComponents, init: FloodSubInit) {
@@ -252,6 +249,11 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
 
     this.peers.set(peerId, peerStreams)
     peerStreams.addEventListener('message', (evt) => {
+      // the peer was removed after this frame was read
+      if (this.peers.get(peerId) !== peerStreams) {
+        return
+      }
+
       const rpcMsg = evt.detail
       const messages: PubSubRPCMessage[] = []
 
@@ -271,16 +273,12 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
         })
       }
 
-      // a frame may already have been read when the peer was removed, its
-      // subscriptions would never be cleaned up so ignore them
-      const subscriptions = this.peers.get(peerId) === peerStreams ? rpcMsg.subscriptions ?? [] : []
-
       // Since processRpc may be overridden entirely in unsafe ways,
       // the simplest/safest option here is to wrap in a function and capture all errors
       // to prevent a top-level unhandled exception
       // This processing of rpc messages should happen without awaiting full validation/execution of prior messages
       this.processRpc(peerStreams, {
-        subscriptions: subscriptions.map(sub => ({
+        subscriptions: (rpcMsg.subscriptions ?? []).map(sub => ({
           subscribe: Boolean(sub.subscribe),
           topic: sub.topic ?? ''
         })),

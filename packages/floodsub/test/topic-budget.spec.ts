@@ -181,7 +181,7 @@ describe('topic budget', () => {
     expect(pubsub.topics.size).to.equal(4)
   })
 
-  it('ignores subscriptions that arrive after the peer was removed', async () => {
+  it('ignores frames that arrive after the peer was removed', async () => {
     const [, inbound] = await streamPair()
     const peerStreams = pubsub.addPeer(peer, inbound)
     const rpc = (i: number): CustomEvent<PubSubRPC> => new CustomEvent('message', {
