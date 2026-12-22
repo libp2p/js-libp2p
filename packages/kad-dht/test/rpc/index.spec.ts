@@ -10,8 +10,10 @@ import { TypedEventEmitter } from 'main-event'
 import pDefer from 'p-defer'
 import Sinon from 'sinon'
 import { stubInterface } from 'sinon-ts'
+import * as varint from 'uint8-varint'
 import { Uint8ArrayList } from 'uint8arraylist'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
+import { K, MAX_MESSAGE_LENGTH, MAX_REQUEST_MULTIADDRS } from '../../src/constants.ts'
 import { Message, MessageType } from '../../src/message/dht.ts'
 import { PeerRouting } from '../../src/peer-routing/index.ts'
 import { Providers } from '../../src/providers.ts'
@@ -20,6 +22,7 @@ import { RoutingTable } from '../../src/routing-table/index.ts'
 import { RPC } from '../../src/rpc/index.ts'
 import { bufferToRecordKey, passthroughMapper } from '../../src/utils.ts'
 import { createPeerIdWithPrivateKey } from '../utils/create-peer-id.ts'
+import { CLOSER_FIELD, PROVIDERS_FIELD, repeatEntry } from '../utils/repeat-entry.ts'
 import type { Selectors, Validators } from '../../src/index.ts'
 import type { RPCComponents } from '../../src/rpc/index.ts'
 import type { PeerAndKey } from '../utils/create-peer-id.ts'
@@ -140,6 +143,50 @@ describe('rpc', () => {
     )
 
     expect(incomingStream.status).to.equal('aborted')
+  })
+
+  it('refuses a request with too many peers', async () => {
+    for (const field of [CLOSER_FIELD, PROVIDERS_FIELD]) {
+      const [outboundStream, incomingStream] = await streamPair()
+
+      queueMicrotask(() => {
+        outboundStream.send(lp.encode.single(repeatEntry(field, K + 1)))
+      })
+
+      await expect(rpc.onIncomingStream(incomingStream, stubInterface<Connection>()))
+        .to.eventually.be.rejected.with.property('name', 'MaxLengthError')
+    }
+  })
+
+  it('refuses a request with too many multiaddrs for a peer', async () => {
+    for (const field of ['closer', 'providers']) {
+      const [outboundStream, incomingStream] = await streamPair()
+      const msg: Partial<Message> = {
+        type: MessageType.PING,
+        [field]: [{
+          id: peerId.peerId.toMultihash().bytes,
+          multiaddrs: new Array(MAX_REQUEST_MULTIADDRS + 1).fill(new Uint8Array())
+        }]
+      }
+
+      queueMicrotask(() => {
+        outboundStream.send(lp.encode.single(Message.encode(msg)))
+      })
+
+      await expect(rpc.onIncomingStream(incomingStream, stubInterface<Connection>()))
+        .to.eventually.be.rejected.with.property('name', 'MaxLengthError')
+    }
+  })
+
+  it('refuses a request that is too long before reading all of it', async () => {
+    const [outboundStream, incomingStream] = await streamPair()
+
+    queueMicrotask(() => {
+      outboundStream.send(varint.encode(MAX_MESSAGE_LENGTH + 1))
+    })
+
+    await expect(rpc.onIncomingStream(incomingStream, stubInterface<Connection>()))
+      .to.eventually.be.rejected.with.property('name', 'InvalidDataLengthError')
   })
 
   it('stops an incoming put waiting for a record lock when the message times out', async function () {

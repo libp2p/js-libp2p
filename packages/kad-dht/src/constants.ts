@@ -42,6 +42,19 @@ export const MAX_PROVIDER_KEY_LENGTH = 80
 // K is the maximum number of requests to perform before returning failure
 export const K = 20
 
+// The longest message accepted, as go-libp2p-kad-dht
+export const MAX_MESSAGE_LENGTH = 4_194_304
+
+// The most multiaddrs accepted for a single peer in a request
+export const MAX_REQUEST_MULTIADDRS = 1_000
+
+// The most closer peers or providers accepted in a response. Servers return
+// every provider they know, which is tens of thousands for some keys
+export const MAX_RESPONSE_PEERS = 100_000
+
+// The most fields accepted across all the peers in a response
+export const MAX_RESPONSE_FIELDS = 200_000
+
 // Alpha is the concurrency for asynchronous requests
 export const ALPHA = 10
 
