@@ -19,15 +19,19 @@ export const REQUEST_LIMITS: DecodeOptions<Message>['limits'] = {
 }
 
 /**
- * Responses vary widely in how many peers they contain and how many multiaddrs
- * each peer has, so limit the total instead of the multiaddrs of each peer
+ * The multiaddrs of each peer are not limited here because they vary widely,
+ * `decodeResponse` limits the total number of fields instead
+ */
+export const RESPONSE_LIMITS: DecodeOptions<Message>['limits'] = {
+  closer: MAX_RESPONSE_CLOSER,
+  providers: MAX_RESPONSE_PROVIDERS
+}
+
+/**
+ * Decode a response, limiting the total number of fields across all peers
  */
 export function decodeResponse (buf: Uint8Array | Uint8ArrayList): Message {
-  const limits = {
-    closer: MAX_RESPONSE_CLOSER,
-    providers: MAX_RESPONSE_PROVIDERS
-  }
-  const fields = Message.stream(buf, { limits })
+  const fields = Message.stream(buf, { limits: RESPONSE_LIMITS })
   let count = 0
 
   while (fields.next().done !== true) {
@@ -38,5 +42,5 @@ export function decodeResponse (buf: Uint8Array | Uint8ArrayList): Message {
     }
   }
 
-  return Message.decode(buf, { limits })
+  return Message.decode(buf, { limits: RESPONSE_LIMITS })
 }
