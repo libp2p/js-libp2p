@@ -2,7 +2,7 @@ import { InvalidParametersError } from '@libp2p/interface'
 import { Libp2pRecord } from '@libp2p/record'
 import { AdaptiveTimeout, pbStream } from '@libp2p/utils'
 import { TypedEventEmitter } from 'main-event'
-import { MAX_MESSAGE_LENGTH } from './constants.ts'
+import { K, MAX_MESSAGE_LENGTH } from './constants.ts'
 import { decodeResponse } from './message/decode.ts'
 import { Message } from './message/dht.ts'
 import { fromPbPeerInfo } from './message/utils.ts'
@@ -25,6 +25,7 @@ export interface NetworkInit {
 
 interface NetworkEvents {
   peer: CustomEvent<PeerInfo>
+  provider: CustomEvent<PeerInfo>
 }
 
 export interface SendMessageOptions extends RoutingOptions {
@@ -295,8 +296,9 @@ export class Network extends TypedEventEmitter<NetworkEvents> implements Startab
         detail: fromPbPeerInfo(peerData)
       })
     })
-    message.providers.forEach(peerData => {
-      this.safeDispatchEvent<PeerInfo>('peer', {
+    // responses can contain thousands of providers but lookups only need a few
+    message.providers.slice(0, K).forEach(peerData => {
+      this.safeDispatchEvent<PeerInfo>('provider', {
         detail: fromPbPeerInfo(peerData)
       })
     })

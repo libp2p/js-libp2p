@@ -4,15 +4,17 @@ import { expect } from 'aegir/chai'
 import all from 'it-all'
 import * as lp from 'it-length-prefixed'
 import pDefer from 'p-defer'
+import Sinon from 'sinon'
 import * as varint from 'uint8-varint'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
-import { MAX_MESSAGE_LENGTH, MAX_RESPONSE_CLOSER } from '../src/constants.ts'
+import { K, MAX_MESSAGE_LENGTH, MAX_RESPONSE_CLOSER } from '../src/constants.ts'
 import { Message, MessageType } from '../src/message/dht.ts'
+import { createPeerIdsWithPrivateKey } from './utils/create-peer-id.ts'
 import { CLOSER_FIELD, repeatEntry } from './utils/repeat-entry.ts'
 import { TestDHT } from './utils/test-dht.ts'
 import type { QueryEvent } from '../src/index.ts'
 import type { KadDHTPeer } from './utils/test-dht.ts'
-import type { DialTarget } from '@libp2p/interface'
+import type { DialTarget, PeerInfo } from '@libp2p/interface'
 import type { ConnectionManager } from '@libp2p/interface-internal'
 import type { Uint8ArrayList } from 'uint8arraylist'
 
@@ -149,6 +151,53 @@ describe('Network', () => {
 
       expect(response).to.have.property('providers').with.lengthOf(5_001)
       expect(response).to.have.nested.property('providers[0].multiaddrs').with.lengthOf(2_000)
+    })
+
+    it('adds closer peers to the routing table but not providers', async () => {
+      const [closer, provider] = await createPeerIdsWithPrivateKey(2)
+      const multiaddrs = [multiaddr('/ip4/127.0.0.1/tcp/4001').bytes]
+      const queueUpdate = Sinon.stub(dht.dht.routingTable, 'queueRoutingTableUpdate')
+      const discovered: string[] = []
+      const onPeer = (evt: CustomEvent<PeerInfo>): void => {
+        discovered.push(evt.detail.id.toString())
+      }
+      dht.dht.addEventListener('peer', onPeer)
+
+      try {
+        await requestWithResponse(lp.encode.single(Message.encode({
+          type: MessageType.GET_PROVIDERS,
+          closer: [{ id: closer.peerId.toMultihash().bytes, multiaddrs }],
+          providers: [{ id: provider.peerId.toMultihash().bytes, multiaddrs }]
+        })))
+
+        expect(queueUpdate.args.map(([peerId]) => peerId.toString())).to.deep.equal([closer.peerId.toString()])
+        expect(discovered).to.deep.equal([closer.peerId.toString(), provider.peerId.toString()])
+      } finally {
+        queueUpdate.restore()
+        dht.dht.removeEventListener('peer', onPeer)
+      }
+    })
+
+    it('announces a limited number of providers', async () => {
+      const provider = {
+        id: dht.components.peerId.toMultihash().bytes,
+        multiaddrs: [multiaddr('/ip4/127.0.0.1/tcp/4001').bytes]
+      }
+      const onProvider = Sinon.stub()
+      dht.dht.network.addEventListener('provider', onProvider)
+
+      try {
+        const events = await requestWithResponse(lp.encode.single(Message.encode({
+          type: MessageType.GET_PROVIDERS,
+          providers: new Array(K + 1).fill(provider)
+        })))
+
+        expect(onProvider.callCount).to.equal(K)
+        expect(events.find(event => event.name === 'PEER_RESPONSE'))
+          .to.have.property('providers').with.lengthOf(K + 1)
+      } finally {
+        dht.dht.network.removeEventListener('provider', onProvider)
+      }
     })
 
     it('refuses a response with too many peers', async () => {
