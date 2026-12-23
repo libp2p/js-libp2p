@@ -577,38 +577,35 @@ export class DefaultConnectionManager implements ConnectionManager, Startable {
         priority: options.priority ?? DEFAULT_DIAL_PRIORITY
       })
 
-      if (connection.status !== 'open') {
-        throw new ConnectionClosedError('Remote closed connection during opening')
+      const peerConnections = this.connections.get(connection.remotePeer) ?? []
+
+      if (options.force !== true) {
+        // make sure we don't already have a connection to this multiaddr - do
+        // this before checking the connection status as the dial may have been
+        // shared with a caller that already aborted the duplicate connection
+        const existingConnection = peerConnections.find(conn => {
+          return conn.id !== connection.id && conn.status === 'open' && conn.remoteAddr.equals(connection.remoteAddr)
+        })
+
+        if (existingConnection != null) {
+          if (connection.status === 'open') {
+            connection.abort(new InvalidMultiaddrError('Duplicate multiaddr connection'))
+          }
+
+          return existingConnection
+        }
       }
 
-      let peerConnections = this.connections.get(connection.remotePeer)
-
-      if (peerConnections == null) {
-        peerConnections = []
-        this.connections.set(connection.remotePeer, peerConnections)
+      if (connection.status !== 'open') {
+        throw new ConnectionClosedError('Remote closed connection during opening')
       }
 
       // we get notified of connections via the Upgrader emitting "connection"
       // events, double check we aren't already tracking this connection before
       // storing it
-      let trackedConnection = false
-
-      for (const conn of peerConnections) {
-        if (conn.id === connection.id) {
-          trackedConnection = true
-        }
-
-        // make sure we don't already have a connection to this multiaddr
-        if (options.force !== true && conn.id !== connection.id && conn.remoteAddr.equals(connection.remoteAddr)) {
-          connection.abort(new InvalidMultiaddrError('Duplicate multiaddr connection'))
-
-          // return the existing connection
-          return conn
-        }
-      }
-
-      if (!trackedConnection) {
+      if (!peerConnections.some(conn => conn.id === connection.id)) {
         peerConnections.push(connection)
+        this.connections.set(connection.remotePeer, peerConnections)
       }
 
       options.onProgress?.(new CustomProgressEvent('connection:opened', connection))

@@ -421,6 +421,51 @@ describe('Connection Manager', () => {
     expect(conn).to.equal(newConnection)
   })
 
+  it('should return the existing connection to all callers when a shared dial opens a duplicate', async () => {
+    connectionManager = new DefaultConnectionManager(components, defaultOptions)
+    await connectionManager.start()
+
+    const targetPeer = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    const addr = multiaddr(`/ip4/123.123.123.123/tcp/123/p2p/${targetPeer}`)
+
+    const existingConnection = stubInterface<Connection>({
+      id: 'existing',
+      remotePeer: targetPeer,
+      remoteAddr: addr,
+      status: 'open'
+    })
+    const newConnection = stubInterface<Connection>({
+      id: 'new',
+      remotePeer: targetPeer,
+      remoteAddr: addr,
+      status: 'open'
+    })
+    newConnection.abort.callsFake(() => {
+      newConnection.status = 'aborted'
+    })
+
+    // both dials resolve to the same connection
+    const deferred = pDefer<Connection>()
+    sinon.stub(connectionManager.dialQueue, 'dial').returns(deferred.promise)
+
+    const conns = Promise.all([
+      connectionManager.openConnection(addr),
+      connectionManager.openConnection(addr)
+    ])
+
+    // another connection to the same address opens while the dial is pending
+    connectionManager.getConnectionsMap().set(targetPeer, [
+      existingConnection
+    ])
+    deferred.resolve(newConnection)
+
+    await expect(conns).to.eventually.deep.equal([
+      existingConnection,
+      existingConnection
+    ])
+    expect(newConnection.abort.callCount).to.equal(1)
+  })
+
   it('should throw when setMaxConnections is less than 1', async () => {
     connectionManager = new DefaultConnectionManager(components, {
       ...defaultOptions,
