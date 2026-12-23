@@ -467,7 +467,8 @@ describe('dial queue', () => {
       })
 
       const [, conn, forcedConn] = await Promise.all([
-        // occupy the only dial slot so the next dial stays queued
+        // occupy the only dial slot - without a peer id only queued dials are
+        // joined
         dialer.dial(addr2),
         dialer.dial(ma),
         dialer.dial(ma, { force: true })
@@ -481,7 +482,7 @@ describe('dial queue', () => {
       const [forcedConn, conn, joinedConn] = await Promise.all([
         dialer.dial(addr1, { force: true }),
         dialer.dial(addr1),
-        dialer.dial(addr1)
+        dialer.dial(addr1, { force: false })
       ])
 
       expect(conn).to.not.equal(forcedConn)
@@ -497,6 +498,12 @@ describe('dial queue', () => {
 
       expect(conn1).to.not.equal(conn2)
       expect(components.transportManager.dial.callCount).to.equal(2)
+    })
+
+    it('should not pass force to transports', async () => {
+      await dialer.dial(addr1, { force: true })
+
+      expect(components.transportManager.dial.getCall(0).args[1]).to.not.have.property('force')
     })
   })
 

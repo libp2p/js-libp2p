@@ -40,8 +40,8 @@ interface DialQueueJobOptions extends PriorityQueueJobOptions, ProgressOptions<O
   multiaddrs: Set<string>
 
   /**
-   * False if the dial was forced. This is not called `force` because job options
-   * are passed on to transports, which may open other connections with them.
+   * False if the dial was forced. Not named `force` because transports receive
+   * the job options and may open other connections with them, forcing those too.
    */
   joinable: boolean
 }
@@ -145,8 +145,8 @@ export class DialQueue {
    * The dial to the first address that is successfully able to upgrade a
    * connection will be used, all other dials will be aborted when that happens.
    *
-   * If a dial to the same peer or multiaddr is already pending it will be joined,
-   * unless either dial is forced.
+   * If a dial to the same peer is in the queue, or one to the same multiaddr has
+   * yet to start, it will be joined unless either dial has `force` set.
    */
   async dial (peerIdOrMultiaddr: DialTarget, options: OpenConnectionOptions = {}): Promise<Connection> {
     const { peerId, multiaddrs } = getPeerAddress(peerIdOrMultiaddr)
