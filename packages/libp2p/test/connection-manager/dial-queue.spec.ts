@@ -430,6 +430,76 @@ describe('dial queue', () => {
     expect(components.transportManager.dial.callCount).to.equal(1, 'should have coalesced multiple dials to same dial')
   })
 
+  describe('force', () => {
+    const peer = 'QmbLHAnMoJPWSCR5Zhtx6BHJX9KiKNN6tpvbUcqanj75Nb'
+    const addr1 = multiaddr(`/ip4/123.123.123.123/tcp/1234/p2p/${peer}`)
+    const addr2 = multiaddr(`/ip4/123.123.123.123/tcp/1235/p2p/${peer}`)
+
+    beforeEach(() => {
+      components.transportManager.dialTransportForMultiaddr.returns(stubInterface<Transport>())
+      components.transportManager.dial.callsFake(async (ma) => {
+        await delay(100)
+
+        return stubInterface<Connection>({
+          remoteAddr: ma
+        })
+      })
+
+      dialer = new DialQueue(components)
+    })
+
+    it('should not join a pending dial to the same peer when forced', async () => {
+      const [conn, forcedConn] = await Promise.all([
+        dialer.dial(addr1),
+        dialer.dial(addr2, { force: true })
+      ])
+
+      expect(conn.remoteAddr.toString()).to.equal(addr1.toString())
+      expect(forcedConn.remoteAddr.toString()).to.equal(addr2.toString())
+      expect(components.transportManager.dial.callCount).to.equal(2)
+    })
+
+    it('should not join a queued dial to the same multiaddr when forced', async () => {
+      const ma = multiaddr('/ip4/123.123.123.123/tcp/1234')
+
+      dialer = new DialQueue(components, {
+        maxParallelDials: 1
+      })
+
+      const [, conn, forcedConn] = await Promise.all([
+        // occupy the only dial slot so the next dial stays queued
+        dialer.dial(addr2),
+        dialer.dial(ma),
+        dialer.dial(ma, { force: true })
+      ])
+
+      expect(forcedConn).to.not.equal(conn)
+      expect(components.transportManager.dial.callCount).to.equal(3)
+    })
+
+    it('should not join a pending forced dial', async () => {
+      const [forcedConn, conn, joinedConn] = await Promise.all([
+        dialer.dial(addr1, { force: true }),
+        dialer.dial(addr1),
+        dialer.dial(addr1)
+      ])
+
+      expect(conn).to.not.equal(forcedConn)
+      expect(joinedConn).to.equal(conn, 'did not join pending unforced dial')
+      expect(components.transportManager.dial.callCount).to.equal(2)
+    })
+
+    it('should open a connection for every forced dial', async () => {
+      const [conn1, conn2] = await Promise.all([
+        dialer.dial(addr1, { force: true }),
+        dialer.dial(addr1, { force: true })
+      ])
+
+      expect(conn1).to.not.equal(conn2)
+      expect(components.transportManager.dial.callCount).to.equal(2)
+    })
+  })
+
   describe('addressDialTimeout', () => {
     // helper: returns a transport stub that hangs until the signal fires
     function hangUntilAborted (options?: { signal?: AbortSignal }): Promise<Connection> {
