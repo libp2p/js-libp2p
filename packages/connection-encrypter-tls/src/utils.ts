@@ -59,11 +59,20 @@ export async function verifyPeerCertificate (rawCertificate: Uint8Array, expecte
     throw new InvalidCryptoExchangeError('Certificate must be self signed')
   }
 
-  const libp2pPublicKeyExtension = x509Cert.extensions[0]
+  const libp2pPublicKeyExtension = x509Cert.getExtension(LIBP2P_PUBLIC_KEY_EXTENSION)
 
-  if (libp2pPublicKeyExtension == null || libp2pPublicKeyExtension.type !== LIBP2P_PUBLIC_KEY_EXTENSION) {
+  if (libp2pPublicKeyExtension == null) {
     log?.error('the certificate did not include the libp2p public key extension')
     throw new InvalidCertificateError('The certificate did not include the libp2p public key extension')
+  }
+
+  // other extensions are ignored unless they are marked critical
+  // https://github.com/libp2p/specs/blob/master/tls/tls.md#peer-authentication
+  const criticalExtension = x509Cert.extensions.find(ext => ext.critical && ext.type !== LIBP2P_PUBLIC_KEY_EXTENSION)
+
+  if (criticalExtension != null) {
+    log?.error('the certificate included unsupported critical extension %s', criticalExtension.type)
+    throw new InvalidCertificateError('The certificate included an unsupported critical extension')
   }
 
   const { result: libp2pKeySequence } = asn1js.fromBER(libp2pPublicKeyExtension.value)

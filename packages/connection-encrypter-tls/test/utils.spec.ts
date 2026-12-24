@@ -1,20 +1,54 @@
 import 'reflect-metadata'
 import { EventEmitter } from 'node:events'
 import tls from 'node:tls'
+import { generateKeyPair, publicKeyToProtobuf } from '@libp2p/crypto/keys'
 import { logger } from '@libp2p/logger'
+import { peerIdFromPrivateKey } from '@libp2p/peer-id'
 import { multiaddrConnectionPair, streamPair } from '@libp2p/utils'
 import { Crypto } from '@peculiar/webcrypto'
 import * as x509 from '@peculiar/x509'
 import { expect } from 'aegir/chai'
+import * as asn1js from 'asn1js'
 import { pEvent } from 'p-event'
 import { stubInterface } from 'sinon-ts'
 import { Uint8ArrayList } from 'uint8arraylist'
-import { toMessageStream, toNodeDuplex, verifyPeerCertificate } from '../src/utils.ts'
+import { encodeSignatureData, toMessageStream, toNodeDuplex, verifyPeerCertificate } from '../src/utils.ts'
 import * as testVectors from './fixtures/test-vectors.ts'
-import type { StreamCloseEvent } from '@libp2p/interface'
+import type { PrivateKey, StreamCloseEvent } from '@libp2p/interface'
 
 const crypto = new Crypto()
 x509.cryptoProvider.set(crypto)
+
+async function createCertificate (privateKey: PrivateKey, getExtensions: (libp2pExtension: x509.Extension) => x509.Extension[]): Promise<Uint8Array> {
+  const alg = {
+    name: 'ECDSA',
+    namedCurve: 'P-256',
+    hash: 'SHA-256'
+  }
+  const keys = await crypto.subtle.generateKey(alg, true, ['sign', 'verify'])
+  const spki = await crypto.subtle.exportKey('spki', keys.publicKey)
+  const libp2pExtension = new x509.Extension('1.3.6.1.4.1.53594.1.1', false, new asn1js.Sequence({
+    value: [
+      new asn1js.OctetString({
+        valueHex: publicKeyToProtobuf(privateKey.publicKey)
+      }),
+      new asn1js.OctetString({
+        valueHex: await privateKey.sign(encodeSignatureData(spki))
+      })
+    ]
+  }).toBER())
+
+  const cert = await x509.X509CertificateGenerator.createSelfSigned({
+    serialNumber: '01',
+    notBefore: new Date('1970/01/01'),
+    notAfter: new Date('3070/01/01'),
+    signingAlgorithm: alg,
+    keys,
+    extensions: getExtensions(libp2pExtension)
+  })
+
+  return new Uint8Array(cert.rawData)
+}
 
 describe('utils', () => {
   // unsupported key type
@@ -81,6 +115,40 @@ describe('utils', () => {
 
     await expect(verifyPeerCertificate(new Uint8Array(cert.rawData), undefined, logger('libp2p'))).to.eventually.be.rejected
       .with.property('name', 'InvalidCryptoExchangeError')
+  })
+
+  it('should verify certificate with non-critical extensions before the libp2p extension', async () => {
+    const privateKey = await generateKeyPair('Ed25519')
+    const cert = await createCertificate(privateKey, (libp2pExtension) => [
+      new x509.BasicConstraintsExtension(false, undefined, false),
+      new x509.KeyUsagesExtension(x509.KeyUsageFlags.digitalSignature, false),
+      libp2pExtension
+    ])
+
+    const peerId = await verifyPeerCertificate(cert)
+
+    expect(peerId.toString()).to.equal(peerIdFromPrivateKey(privateKey).toString())
+  })
+
+  it('should reject certificate with an unsupported critical extension', async () => {
+    const privateKey = await generateKeyPair('Ed25519')
+    const cert = await createCertificate(privateKey, (libp2pExtension) => [
+      libp2pExtension,
+      new x509.KeyUsagesExtension(x509.KeyUsageFlags.digitalSignature, true)
+    ])
+
+    await expect(verifyPeerCertificate(cert, undefined, logger('libp2p'))).to.eventually.be.rejected
+      .with.property('name', 'InvalidCertificateError')
+  })
+
+  it('should reject certificate without the libp2p extension', async () => {
+    const privateKey = await generateKeyPair('Ed25519')
+    const cert = await createCertificate(privateKey, () => [
+      new x509.BasicConstraintsExtension(false, undefined, false)
+    ])
+
+    await expect(verifyPeerCertificate(cert, undefined, logger('libp2p'))).to.eventually.be.rejected
+      .with.property('name', 'InvalidCertificateError')
   })
 
   it('should pipe stream messages to socket', async () => {
