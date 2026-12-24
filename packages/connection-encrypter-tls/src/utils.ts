@@ -59,11 +59,16 @@ export async function verifyPeerCertificate (rawCertificate: Uint8Array, expecte
     throw new InvalidCryptoExchangeError('Certificate must be self signed')
   }
 
-  const libp2pPublicKeyExtension = x509Cert.getExtension(LIBP2P_PUBLIC_KEY_EXTENSION)
+  const [libp2pPublicKeyExtension, ...duplicateExtensions] = x509Cert.getExtensions(LIBP2P_PUBLIC_KEY_EXTENSION)
 
   if (libp2pPublicKeyExtension == null) {
     log?.error('the certificate did not include the libp2p public key extension')
     throw new InvalidCertificateError('The certificate did not include the libp2p public key extension')
+  }
+
+  if (duplicateExtensions.length > 0) {
+    log?.error('the certificate included more than one libp2p public key extension')
+    throw new InvalidCertificateError('The certificate included more than one libp2p public key extension')
   }
 
   // other extensions are ignored unless they are marked critical
@@ -72,7 +77,7 @@ export async function verifyPeerCertificate (rawCertificate: Uint8Array, expecte
 
   if (criticalExtension != null) {
     log?.error('the certificate included unsupported critical extension %s', criticalExtension.type)
-    throw new InvalidCertificateError('The certificate included an unsupported critical extension')
+    throw new InvalidCertificateError(`The certificate included an unsupported critical extension ${criticalExtension.type}`)
   }
 
   const { result: libp2pKeySequence } = asn1js.fromBER(libp2pPublicKeyExtension.value)
@@ -100,6 +105,27 @@ export async function verifyPeerCertificate (rawCertificate: Uint8Array, expecte
   }
 
   return remotePeerId
+}
+
+/**
+ * Verifies the certificate the remote sent during the handshake, which must be
+ * the only certificate it sent
+ */
+export async function verifyRemoteCertificate (socket: tls.TLSSocket, expectedPeerId?: PeerId, log?: Logger): Promise<PeerId> {
+  const cert = socket.getPeerX509Certificate()
+
+  if (cert == null) {
+    log?.error('the remote did not send a certificate')
+    throw new InvalidCertificateError('The remote did not send a certificate')
+  }
+
+  // node sets this when the remote sent any certificate after its own
+  if (cert.issuerCertificate != null) {
+    log?.error('the remote sent more than one certificate')
+    throw new InvalidCertificateError('The remote sent more than one certificate')
+  }
+
+  return verifyPeerCertificate(cert.raw, expectedPeerId, log)
 }
 
 export async function generateCertificate (privateKey: PrivateKey, options?: AbortOptions): Promise<{ cert: string, key: string }> {

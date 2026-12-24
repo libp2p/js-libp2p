@@ -12,6 +12,7 @@ import * as asn1js from 'asn1js'
 import { pEvent } from 'p-event'
 import { stubInterface } from 'sinon-ts'
 import { Uint8ArrayList } from 'uint8arraylist'
+import { InvalidCertificateError } from '../src/errors.ts'
 import { encodeSignatureData, toMessageStream, toNodeDuplex, verifyPeerCertificate } from '../src/utils.ts'
 import * as testVectors from './fixtures/test-vectors.ts'
 import type { PrivateKey, StreamCloseEvent } from '@libp2p/interface'
@@ -80,7 +81,7 @@ describe('utils', () => {
       .with.property('name', 'InvalidCryptoExchangeError')
   })
 
-  it('should reject certificate with a chain', async () => {
+  it('should reject certificate that is not self signed', async () => {
     const alg = {
       name: 'ECDSA',
       namedCurve: 'P-256',
@@ -139,6 +140,49 @@ describe('utils', () => {
 
     await expect(verifyPeerCertificate(cert, undefined, logger('libp2p'))).to.eventually.be.rejected
       .with.property('name', 'InvalidCertificateError')
+  })
+
+  it('should verify certificate with a critical libp2p extension', async () => {
+    const privateKey = await generateKeyPair('Ed25519')
+    const cert = await createCertificate(privateKey, (libp2pExtension) => [
+      new x509.Extension(libp2pExtension.type, true, libp2pExtension.value)
+    ])
+
+    const peerId = await verifyPeerCertificate(cert)
+
+    expect(peerId.toString()).to.equal(peerIdFromPrivateKey(privateKey).toString())
+  })
+
+  it('should ignore non-critical extensions with unknown OIDs', async () => {
+    const privateKey = await generateKeyPair('Ed25519')
+    const cert = await createCertificate(privateKey, (libp2pExtension) => [
+      new x509.Extension('1.2.3.4.5', false, new Uint8Array([0x05, 0x00])),
+      libp2pExtension
+    ])
+
+    const peerId = await verifyPeerCertificate(cert)
+
+    expect(peerId.toString()).to.equal(peerIdFromPrivateKey(privateKey).toString())
+  })
+
+  it('should reject certificate with an unknown critical extension before the libp2p extension', async () => {
+    const privateKey = await generateKeyPair('Ed25519')
+    const cert = await createCertificate(privateKey, (libp2pExtension) => [
+      new x509.Extension('1.2.3.4.5', true, new Uint8Array([0x05, 0x00])),
+      libp2pExtension
+    ])
+
+    await expect(verifyPeerCertificate(cert, undefined, logger('libp2p'))).to.eventually.be.rejectedWith(InvalidCertificateError, 'unsupported critical extension 1.2.3.4.5')
+  })
+
+  it('should reject certificate with more than one libp2p extension', async () => {
+    const privateKey = await generateKeyPair('Ed25519')
+    const cert = await createCertificate(privateKey, (libp2pExtension) => [
+      libp2pExtension,
+      libp2pExtension
+    ])
+
+    await expect(verifyPeerCertificate(cert, undefined, logger('libp2p'))).to.eventually.be.rejectedWith(InvalidCertificateError, 'more than one libp2p public key extension')
   })
 
   it('should reject certificate without the libp2p extension', async () => {
