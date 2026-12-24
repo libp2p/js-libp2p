@@ -93,5 +93,24 @@ describe('Listener', () => {
       await expect(inputStream.read()).to.eventually.deep.equal(new Uint8ArrayList(input[1]))
       await expect(inputStream.read()).to.eventually.deep.equal(new Uint8ArrayList(input[2]))
     })
+
+    for (const message of ['/echo/1.0.0', '/not/supported/1.0.0', 'ls']) {
+      it(`should abort when the first message is "${message}" and not the multistream header`, async () => {
+        const [outgoingStream, incomingStream] = await streamPair()
+        const outputStream = lpStream(outgoingStream)
+
+        void outputStream.write(uint8ArrayFromString(`${message}\n`))
+
+        await expect(mss.handle(incomingStream, '/echo/1.0.0', {
+          signal: AbortSignal.timeout(1_000)
+        })).to.eventually.be.rejected
+          .with.property('name', 'ProtocolError')
+
+        // the listener should not have sent any response
+        await incomingStream.close()
+        await expect(outputStream.read()).to.eventually.be.rejected
+          .with.property('name', 'UnexpectedEOFError')
+      })
+    }
   })
 })
