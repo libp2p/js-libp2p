@@ -47,6 +47,27 @@ describe('connections', () => {
     expect(dialer.getConnections()).to.have.lengthOf(2)
   })
 
+  it('should dial separately when forced and unforced dials are concurrent', async () => {
+    ({ dialer, listener } = await createPeers())
+
+    const onOpen = Sinon.stub()
+    dialer.addEventListener('connection:open', onOpen)
+
+    const [forced, ...unforced] = await Promise.all([
+      dialer.dial(listener.getMultiaddrs(), {
+        force: true
+      }),
+      dialer.dial(listener.getMultiaddrs()),
+      dialer.dial(listener.getMultiaddrs())
+    ])
+
+    // one for the forced dial, one shared by the unforced dials
+    expect(onOpen.callCount).to.equal(2)
+    expect(forced).to.have.property('status', 'open')
+    expect(unforced[0]).to.have.property('status', 'open')
+    expect(unforced[1]).to.have.property('id', unforced[0].id)
+  })
+
   it('should use custom DNS resolver', async () => {
     const resolver = Sinon.stub()
 
