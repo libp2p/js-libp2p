@@ -38,11 +38,6 @@ export interface PendingDialTarget {
 interface DialQueueJobOptions extends PriorityQueueJobOptions, ProgressOptions<OpenConnectionProgressEvents> {
   peerId?: PeerId
   multiaddrs: Set<string>
-
-  /**
-   * False if the dial was forced. Not named `force` because transports receive
-   * the job options and may open other connections with them, forcing those too.
-   */
   joinable: boolean
 }
 
