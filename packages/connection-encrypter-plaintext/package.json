@@ -58,7 +58,7 @@
     "@libp2p/crypto": "^5.2.2",
     "@libp2p/logger": "^6.2.18",
     "aegir": "^48.1.1",
-    "protons": "^9.0.1",
+    "protons": "^10.0.9",
     "sinon": "^22.0.0",
     "uint8-varint": "^3.0.0"
   },
