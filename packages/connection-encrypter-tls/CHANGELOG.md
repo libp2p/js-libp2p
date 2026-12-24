@@ -6,6 +6,13 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [3.1.20](https://github.com/libp2p/js-libp2p/compare/tls-v3.1.19...tls-v3.1.20) (2026-12-24)
+
+
+### Bug Fixes
+
+* **tls:** find the libp2p certificate extension by OID ([#3805](https://github.com/libp2p/js-libp2p/issues/3805)) ([c827d38](https://github.com/libp2p/js-libp2p/commit/c827d3804b776f51c53d360fb7ec549ef1cf456a))
+
 ## [3.1.19](https://github.com/libp2p/js-libp2p/compare/tls-v3.1.18...tls-v3.1.19) (2026-12-22)
 
 

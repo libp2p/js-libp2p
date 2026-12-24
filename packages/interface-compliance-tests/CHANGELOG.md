@@ -75,6 +75,15 @@
   * dependencies
     * @libp2p/utils bumped from ^5.2.4 to ^5.2.5
 
+## [7.0.44](https://github.com/libp2p/js-libp2p/compare/interface-compliance-tests-v7.0.43...interface-compliance-tests-v7.0.44) (2026-12-24)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * libp2p bumped from ^3.6.1 to ^3.6.2
+
 ## [7.0.43](https://github.com/libp2p/js-libp2p/compare/interface-compliance-tests-v7.0.42...interface-compliance-tests-v7.0.43) (2026-12-22)
 
 
