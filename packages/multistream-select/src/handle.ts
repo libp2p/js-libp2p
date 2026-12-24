@@ -75,7 +75,6 @@ export async function handle <Stream extends MessageStream = MultiaddrConnection
     const protocol = await readString(lp, options)
     log.trace('read "%s"', protocol)
 
-    // the first message must be the multistream-select header
     if (!receivedHeader && protocol !== PROTOCOL_ID) {
       log.error('expected multistream-select header but read "%s"', protocol)
       throw new ProtocolError('First message was not the multistream-select header')
