@@ -18,6 +18,8 @@
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Handle multistream protocol selections for the given list of protocols.</p>
 <p>Note that after a protocol is handled <code>listener</code> can no longer be used.</p>
+<p>Throws a <code>ProtocolError</code> without responding if the first message received is
+not the multistream-select header.</p>
 </div>
 <section class="tsd-panel">
 <h4>Type Parameters</h4>
@@ -44,7 +46,7 @@
 
 </div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/libp2p/js-libp2p/blob/e123fe2b2e841b2b50a9de98d87ff40c89fcf23d/packages/multistream-select/src/handle.ts#L56">multistream-select/src/handle.ts:56</a></li></ul></aside></div></li></ul></section></div>
+<li>Defined in <a href="https://github.com/libp2p/js-libp2p/blob/79e136efb3219cbaf48bf60a911bef267e5cd2de/packages/multistream-select/src/handle.ts#L60">multistream-select/src/handle.ts:60</a></li></ul></aside></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
