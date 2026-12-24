@@ -22,7 +22,7 @@ import { TLSSocket, connect } from 'node:tls'
 import { InvalidCryptoExchangeError, serviceCapabilities } from '@libp2p/interface'
 import { HandshakeTimeoutError } from './errors.ts'
 import { PROTOCOL } from './index.ts'
-import { generateCertificate, verifyPeerCertificate, toNodeDuplex, toMessageStream } from './utils.ts'
+import { generateCertificate, verifyRemoteCertificate, toNodeDuplex, toMessageStream } from './utils.ts'
 import type { TLSComponents } from './index.ts'
 import type { ConnectionEncrypter, SecuredConnection, Logger, SecureConnectionOptions, CounterGroup, StreamMuxerFactory, MessageStream } from '@libp2p/interface'
 import type { TLSSocketOptions } from 'node:tls'
@@ -165,9 +165,7 @@ export class TLS implements ConnectionEncrypter {
 
     return new Promise<SecuredConnection<MessageStream>>((resolve, reject) => {
       const verifyRemote = (): void => {
-        const remote = socket.getPeerCertificate()
-
-        verifyPeerCertificate(remote.raw, options?.remotePeer, log)
+        verifyRemoteCertificate(socket, options?.remotePeer, log)
           .then(remotePeer => {
             log('remote certificate ok, remote peer %p', remotePeer)
 
