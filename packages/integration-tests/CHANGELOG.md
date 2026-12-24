@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.2.38](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.37...integration-tests-v1.2.38) (2026-12-24)
+
+
+### Bug Fixes
+
+* **libp2p:** do not join pending dials when force is set ([#3806](https://github.com/libp2p/js-libp2p/issues/3806)) ([fdaadea](https://github.com/libp2p/js-libp2p/commit/fdaadea2dac42c79ab65c372e2a70fea8a83e1f8))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/bootstrap bumped from ^12.0.43 to ^12.0.44
+    * @libp2p/interface-compliance-tests bumped from ^7.0.43 to ^7.0.44
+    * @libp2p/mdns bumped from ^12.0.43 to ^12.0.44
+    * @libp2p/mplex bumped from ^12.0.43 to ^12.0.44
+    * @libp2p/noise bumped from ^17.0.15 to ^17.0.16
+    * @libp2p/tls bumped from ^3.1.19 to ^3.1.20
+    * @libp2p/webrtc bumped from ^8.0.4 to ^8.0.5
+    * @libp2p/webtransport bumped from ^6.0.52 to ^6.0.53
+    * @libp2p/yamux bumped from ^8.0.15 to ^8.0.16
+    * libp2p bumped from ^3.6.1 to ^3.6.2
+
 ## [1.2.37](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.36...integration-tests-v1.2.37) (2026-12-22)
 
 

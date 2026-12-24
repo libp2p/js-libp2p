@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.0.55](https://github.com/libp2p/js-libp2p/compare/transport-interop-libp2p-main-v1.0.54...transport-interop-libp2p-main-v1.0.55) (2026-12-24)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/mplex bumped from ^12.0.43 to ^12.0.44
+    * @libp2p/noise bumped from ^17.0.15 to ^17.0.16
+    * @libp2p/tls bumped from ^3.1.19 to ^3.1.20
+    * @libp2p/webrtc bumped from ^8.0.4 to ^8.0.5
+    * @libp2p/webtransport bumped from ^6.0.52 to ^6.0.53
+    * @libp2p/yamux bumped from ^8.0.15 to ^8.0.16
+    * libp2p bumped from ^3.6.1 to ^3.6.2
+
 ## [1.0.54](https://github.com/libp2p/js-libp2p/compare/transport-interop-libp2p-main-v1.0.53...transport-interop-libp2p-main-v1.0.54) (2026-12-22)
 
 

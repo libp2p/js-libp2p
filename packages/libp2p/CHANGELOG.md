@@ -110,6 +110,20 @@
     * @libp2p/tcp bumped from ^9.0.14 to ^9.0.15
     * @libp2p/websockets bumped from ^8.0.14 to ^8.0.15
 
+## [3.6.2](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.6.1...libp2p-v3.6.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **libp2p:** do not join pending dials when force is set ([#3806](https://github.com/libp2p/js-libp2p/issues/3806)) ([fdaadea](https://github.com/libp2p/js-libp2p/commit/fdaadea2dac42c79ab65c372e2a70fea8a83e1f8))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/multistream-select bumped from ^7.0.36 to ^7.0.37
+
 ## [3.6.1](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.6.0...libp2p-v3.6.1) (2026-12-22)
 
 

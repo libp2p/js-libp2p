@@ -19,6 +19,13 @@
   * devDependencies
     * @libp2p/logger bumped from ^4.0.1 to ^4.0.2
 
+## [7.0.37](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.36...multistream-select-v7.0.37) (2026-12-24)
+
+
+### Bug Fixes
+
+* **multistream-select:** reject inbound streams without a header ([#3801](https://github.com/libp2p/js-libp2p/issues/3801)) ([29d9fde](https://github.com/libp2p/js-libp2p/commit/29d9fded6f2029d304df488d9f19d737e6423763))
+
 ## [7.0.36](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.35...multistream-select-v7.0.36) (2026-12-22)
 
 
