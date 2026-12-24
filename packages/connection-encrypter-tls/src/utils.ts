@@ -71,7 +71,6 @@ export async function verifyPeerCertificate (rawCertificate: Uint8Array, expecte
     throw new InvalidCertificateError('The certificate included more than one libp2p public key extension')
   }
 
-  // other extensions are ignored unless they are marked critical
   // https://github.com/libp2p/specs/blob/master/tls/tls.md#peer-authentication
   const criticalExtension = x509Cert.extensions.find(ext => ext.critical && ext.type !== LIBP2P_PUBLIC_KEY_EXTENSION)
 
@@ -119,7 +118,6 @@ export async function verifyRemoteCertificate (socket: tls.TLSSocket, expectedPe
     throw new InvalidCertificateError('The remote did not send a certificate')
   }
 
-  // node sets this when the remote sent any certificate after its own
   if (cert.issuerCertificate != null) {
     log?.error('the remote sent more than one certificate')
     throw new InvalidCertificateError('The remote sent more than one certificate')
