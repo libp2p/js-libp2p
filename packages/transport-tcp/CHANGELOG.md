@@ -89,6 +89,15 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [11.0.37](https://github.com/libp2p/js-libp2p/compare/tcp-v11.0.36...tcp-v11.0.37) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
 ## [11.0.36](https://github.com/libp2p/js-libp2p/compare/tcp-v11.0.35...tcp-v11.0.36) (2026-12-19)
 
 

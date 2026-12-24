@@ -50,6 +50,17 @@
   * devDependencies
     * @libp2p/peer-id-factory bumped from ^4.0.3 to ^4.0.4
 
+## [3.1.22](https://github.com/libp2p/js-libp2p/compare/ping-v3.1.21...ping-v3.1.22) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+  * devDependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
 ## [3.1.21](https://github.com/libp2p/js-libp2p/compare/ping-v3.1.20...ping-v3.1.21) (2026-12-19)
 
 

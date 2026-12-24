@@ -1,6 +1,6 @@
 {
   "name": "@libp2p/daemon-client",
-  "version": "10.0.50",
+  "version": "10.0.51",
   "description": "libp2p-daemon client implementation",
   "license": "Apache-2.0 OR MIT",
   "homepage": "https://github.com/libp2p/js-libp2p/tree/main/packages/libp2p-daemon-client#readme",
@@ -47,15 +47,15 @@
     "@libp2p/interface": "^3.5.0",
     "@libp2p/logger": "^6.2.18",
     "@libp2p/peer-id": "^6.0.20",
-    "@libp2p/tcp": "^11.0.36",
-    "@libp2p/utils": "^7.4.8",
+    "@libp2p/tcp": "^11.0.37",
+    "@libp2p/utils": "^7.4.9",
     "@multiformats/multiaddr": "^13.0.3",
     "multiformats": "^14.0.0"
   },
   "devDependencies": {
-    "@libp2p/daemon-server": "^9.0.50",
-    "@libp2p/gossipsub": "^17.2.8",
-    "@libp2p/kad-dht": "^16.4.15",
+    "@libp2p/daemon-server": "^9.0.51",
+    "@libp2p/gossipsub": "^17.2.9",
+    "@libp2p/kad-dht": "^16.4.16",
     "aegir": "^48.1.1",
     "it-all": "^3.0.9",
     "p-event": "^8.0.1",

@@ -35,6 +35,15 @@
   * devDependencies
     * @libp2p/peer-id-factory bumped from ^4.0.3 to ^4.0.4
 
+## [7.0.37](https://github.com/libp2p/js-libp2p/compare/peer-collections-v7.0.36...peer-collections-v7.0.37) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
 ## [7.0.36](https://github.com/libp2p/js-libp2p/compare/peer-collections-v7.0.35...peer-collections-v7.0.36) (2026-12-19)
 
 

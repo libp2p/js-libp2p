@@ -36,6 +36,15 @@
     * @libp2p/logger bumped from ^4.0.2 to ^4.0.3
     * @libp2p/peer-id-factory bumped from ^4.0.1 to ^4.0.2
 
+## [7.4.9](https://github.com/libp2p/js-libp2p/compare/utils-v7.4.8...utils-v7.4.9) (2026-12-22)
+
+
+### Bug Fixes
+
+* **utils:** check the length prefix in LengthPrefixedDecoder ([#3797](https://github.com/libp2p/js-libp2p/issues/3797)) ([0226b87](https://github.com/libp2p/js-libp2p/commit/0226b87650be1fc1a88541c34ddf71e7f32c1f0b))
+* **utils:** check the lpStream length prefix limit before decoding ([#3796](https://github.com/libp2p/js-libp2p/issues/3796)) ([00becc8](https://github.com/libp2p/js-libp2p/commit/00becc87891fc1b6570c6a60b892265dc49d9f41))
+* **utils:** do not resume the muxer when a handler pauses the stream ([#3785](https://github.com/libp2p/js-libp2p/issues/3785)) ([47d7e64](https://github.com/libp2p/js-libp2p/commit/47d7e64737106fe4c3fc1777ed48ea21dc94c593))
+
 ## [7.4.8](https://github.com/libp2p/js-libp2p/compare/utils-v7.4.7...utils-v7.4.8) (2026-12-19)
 
 

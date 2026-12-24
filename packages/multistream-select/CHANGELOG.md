@@ -19,6 +19,15 @@
   * devDependencies
     * @libp2p/logger bumped from ^4.0.1 to ^4.0.2
 
+## [7.0.36](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.35...multistream-select-v7.0.36) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
 ## [7.0.35](https://github.com/libp2p/js-libp2p/compare/multistream-select-v7.0.34...multistream-select-v7.0.35) (2026-12-19)
 
 

@@ -64,6 +64,16 @@
   * dependencies
     * @libp2p/utils bumped from ^5.2.4 to ^5.2.5
 
+## [4.0.37](https://github.com/libp2p/js-libp2p/compare/upnp-nat-v4.0.36...upnp-nat-v4.0.37) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
 ## [4.0.36](https://github.com/libp2p/js-libp2p/compare/upnp-nat-v4.0.35...upnp-nat-v4.0.36) (2026-12-19)
 
 

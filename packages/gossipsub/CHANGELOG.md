@@ -1,5 +1,18 @@
 # Changelog
 
+## [17.2.9](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.8...gossipsub-v17.2.9) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+  * devDependencies
+    * @libp2p/floodsub bumped from ^11.1.5 to ^11.1.6
+    * @libp2p/peer-store bumped from ^12.0.38 to ^12.0.39
+
 ## [17.2.8](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.7...gossipsub-v17.2.8) (2026-12-19)
 
 

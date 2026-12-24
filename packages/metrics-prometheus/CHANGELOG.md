@@ -81,6 +81,15 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [5.0.38](https://github.com/libp2p/js-libp2p/compare/prometheus-metrics-v5.0.37...prometheus-metrics-v5.0.38) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
 ## [5.0.37](https://github.com/libp2p/js-libp2p/compare/prometheus-metrics-v5.0.36...prometheus-metrics-v5.0.37) (2026-12-19)
 
 

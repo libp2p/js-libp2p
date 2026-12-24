@@ -106,6 +106,29 @@
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
     * @libp2p/peer-store bumped from ^10.0.9 to ^10.0.10
 
+## [16.4.16](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.15...kad-dht-v16.4.16) (2026-12-22)
+
+
+### Bug Fixes
+
+* **kad-dht:** accept any multihash as provider record key ([#3752](https://github.com/libp2p/js-libp2p/issues/3752)) ([b3e1db3](https://github.com/libp2p/js-libp2p/commit/b3e1db3307bf28dd43c44ed06588ce29acdc9d49))
+* **kad-dht:** check PUT_VALUE keys and FIND_NODE target entries ([#3793](https://github.com/libp2p/js-libp2p/issues/3793)) ([462cffc](https://github.com/libp2p/js-libp2p/commit/462cffc57cef0e699dfaf0ab61532b1fd98b311e))
+* **kad-dht:** filter closer peers in GET_VALUE and GET_PROVIDERS ([#3795](https://github.com/libp2p/js-libp2p/issues/3795)) ([8c05200](https://github.com/libp2p/js-libp2p/commit/8c05200c925eba0b641a5d538e8f8eea5a67418c))
+* **kad-dht:** limit repeated fields when decoding messages ([#3800](https://github.com/libp2p/js-libp2p/issues/3800)) ([26ec841](https://github.com/libp2p/js-libp2p/commit/26ec841513a9bde716c08dd36996d5ffb4e81f7d))
+* **kad-dht:** skip forgotten providers and cap provider key length ([#3792](https://github.com/libp2p/js-libp2p/issues/3792)) ([04484f8](https://github.com/libp2p/js-libp2p/commit/04484f8c55aa38c392fc84812631fb844b04b1ee))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/peer-collections bumped from ^7.0.36 to ^7.0.37
+    * @libp2p/ping bumped from ^3.1.21 to ^3.1.22
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+  * devDependencies
+    * @libp2p/peer-store bumped from ^12.0.38 to ^12.0.39
+
 ## [16.4.15](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.14...kad-dht-v16.4.15) (2026-12-19)
 
 

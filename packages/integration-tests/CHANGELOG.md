@@ -1,5 +1,42 @@
 # Changelog
 
+## [1.2.37](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.36...integration-tests-v1.2.37) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/bootstrap bumped from ^12.0.42 to ^12.0.43
+    * @libp2p/circuit-relay-v2 bumped from ^4.2.21 to ^4.2.22
+    * @libp2p/daemon-client bumped from ^10.0.50 to ^10.0.51
+    * @libp2p/daemon-server bumped from ^9.0.50 to ^9.0.51
+    * @libp2p/dcutr bumped from ^3.0.36 to ^3.0.37
+    * @libp2p/echo bumped from ^3.1.22 to ^3.1.23
+    * @libp2p/fetch bumped from ^4.1.21 to ^4.1.22
+    * @libp2p/floodsub bumped from ^11.1.5 to ^11.1.6
+    * @libp2p/gossipsub bumped from ^17.2.8 to ^17.2.9
+    * @libp2p/identify bumped from ^4.1.22 to ^4.1.23
+    * @libp2p/interface-compliance-tests bumped from ^7.0.42 to ^7.0.43
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/interop bumped from ^14.0.50 to ^14.0.51
+    * @libp2p/kad-dht bumped from ^16.4.15 to ^16.4.16
+    * @libp2p/mdns bumped from ^12.0.42 to ^12.0.43
+    * @libp2p/memory bumped from ^2.0.35 to ^2.0.36
+    * @libp2p/mplex bumped from ^12.0.42 to ^12.0.43
+    * @libp2p/noise bumped from ^17.0.14 to ^17.0.15
+    * @libp2p/peer-collections bumped from ^7.0.36 to ^7.0.37
+    * @libp2p/ping bumped from ^3.1.21 to ^3.1.22
+    * @libp2p/plaintext bumped from ^3.0.35 to ^3.0.36
+    * @libp2p/tcp bumped from ^11.0.36 to ^11.0.37
+    * @libp2p/tls bumped from ^3.1.18 to ^3.1.19
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+    * @libp2p/webrtc bumped from ^8.0.3 to ^8.0.4
+    * @libp2p/websockets bumped from ^10.1.30 to ^10.1.31
+    * @libp2p/webtransport bumped from ^6.0.51 to ^6.0.52
+    * @libp2p/yamux bumped from ^8.0.14 to ^8.0.15
+    * libp2p bumped from ^3.6.0 to ^3.6.1
+
 ## [1.2.36](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.35...integration-tests-v1.2.36) (2026-12-19)
 
 
