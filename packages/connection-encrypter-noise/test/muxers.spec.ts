@@ -68,6 +68,34 @@ describe('early muxer selection', () => {
     expect(securedOutbound).to.have.nested.property('streamMuxer.protocol', commonMuxer)
   })
 
+  it('should pick the first common muxer of the initiator when the responder lists them in another order', async () => {
+    const preferred = '/preferred/muxer'
+    const fallback = '/fallback/muxer'
+
+    initUpgrader.getStreamMuxers.returns(new Map([
+      ['/other/muxer', stubInterface<StreamMuxerFactory>()],
+      [preferred, stubInterface<StreamMuxerFactory>({
+        protocol: preferred
+      })],
+      [fallback, stubInterface<StreamMuxerFactory>({
+        protocol: fallback
+      })]
+    ]))
+    respUpgrader.getStreamMuxers.returns(new Map([
+      [fallback, stubInterface<StreamMuxerFactory>({
+        protocol: fallback
+      })],
+      [preferred, stubInterface<StreamMuxerFactory>({
+        protocol: preferred
+      })]
+    ]))
+
+    const [securedOutbound, securedInbound] = await testMuxerNegotiation()
+
+    expect(securedOutbound).to.have.nested.property('streamMuxer.protocol', preferred)
+    expect(securedInbound).to.have.nested.property('streamMuxer.protocol', preferred)
+  })
+
   it('should fail to negotiate early muxer when there are no common muxers', async () => {
     initUpgrader.getStreamMuxers.returns(new Map([
       ['/other/muxer', stubInterface<StreamMuxerFactory>()],
