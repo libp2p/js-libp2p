@@ -89,6 +89,34 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [11.0.37](https://github.com/libp2p/js-libp2p/compare/tcp-v11.0.36...tcp-v11.0.37) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
+## [11.0.36](https://github.com/libp2p/js-libp2p/compare/tcp-v11.0.35...tcp-v11.0.36) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+
+## [11.0.35](https://github.com/libp2p/js-libp2p/compare/tcp-v11.0.34...tcp-v11.0.35) (2026-12-13)
+
+
+### Bug Fixes
+
+* **tcp:** write multi-chunk sends to the socket in one call ([#3779](https://github.com/libp2p/js-libp2p/issues/3779)) ([0fa5710](https://github.com/libp2p/js-libp2p/commit/0fa5710024fa524c5f9b51d5e1dbffd83613558c))
+
 ## [11.0.34](https://github.com/libp2p/js-libp2p/compare/tcp-v11.0.33...tcp-v11.0.34) (2026-11-29)
 
 

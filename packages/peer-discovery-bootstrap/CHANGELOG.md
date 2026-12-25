@@ -83,6 +83,65 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [12.0.44](https://github.com/libp2p/js-libp2p/compare/bootstrap-v12.0.43...bootstrap-v12.0.44) (2026-12-24)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.43 to ^7.0.44
+
+## [12.0.43](https://github.com/libp2p/js-libp2p/compare/bootstrap-v12.0.42...bootstrap-v12.0.43) (2026-12-22)
+
+
+### Documentation
+
+* dial discovered peers by peer id ([#3546](https://github.com/libp2p/js-libp2p/issues/3546)) ([df5d336](https://github.com/libp2p/js-libp2p/commit/df5d33655ea6aed4156298d5ee44025b43c2099f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.42 to ^7.0.43
+
+## [12.0.42](https://github.com/libp2p/js-libp2p/compare/bootstrap-v12.0.41...bootstrap-v12.0.42) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/interface-internal bumped from ^3.2.5 to ^3.3.0
+    * @libp2p/peer-id bumped from ^6.0.19 to ^6.0.20
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.41 to ^7.0.42
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+
+## [12.0.41](https://github.com/libp2p/js-libp2p/compare/bootstrap-v12.0.40...bootstrap-v12.0.41) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.40 to ^7.0.41
+
+## [12.0.40](https://github.com/libp2p/js-libp2p/compare/bootstrap-v12.0.39...bootstrap-v12.0.40) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.39 to ^7.0.40
+
 ## [12.0.39](https://github.com/libp2p/js-libp2p/compare/bootstrap-v12.0.38...bootstrap-v12.0.39) (2026-12-04)
 
 

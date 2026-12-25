@@ -341,24 +341,41 @@ export class PeerRouting {
    */
   async getClosestPeersOffline (key: Uint8Array, options?: GetClosestPeersOptions): Promise<PeerInfo[]> {
     const output: PeerInfo[] = []
+    let targetPeerId: PeerId | undefined
+    let targetAdded = false
+
+    try {
+      targetPeerId = peerIdFromMultihash(Digest.decode(key))
+    } catch {
+      // the key is not a peer id
+    }
 
     // try getting the peer directly
-    try {
-      const multihash = Digest.decode(key)
-      const targetPeerId = peerIdFromMultihash(multihash)
+    if (targetPeerId != null) {
+      try {
+        const peer = await this.components.peerStore.get(targetPeerId, options)
 
-      const peer = await this.components.peerStore.get(targetPeerId, options)
-
-      output.push({
-        id: peer.id,
-        multiaddrs: peer.addresses.map(({ multiaddr }) => multiaddr)
-      })
-    } catch {}
+        output.push({
+          id: peer.id,
+          multiaddrs: peer.addresses.map(({ multiaddr }) => multiaddr)
+        })
+        targetAdded = true
+      } catch (err: any) {
+        if (err.name !== 'NotFoundError') {
+          throw err
+        }
+      }
+    }
 
     const keyKadId = await convertBuffer(key, options)
     const ids = this.routingTable.closestPeers(keyKadId, options)
 
     for (const peerId of ids) {
+      // the target was already added above
+      if (targetAdded && targetPeerId?.equals(peerId) === true) {
+        continue
+      }
+
       try {
         output.push(await this.components.peerStore.getInfo(peerId, options))
       } catch (err: any) {
@@ -371,7 +388,7 @@ export class PeerRouting {
     if (output.length > 0) {
       this.log('getClosestPeersOffline returning the %d closest peer(s) we know to %b', output.length, key)
     } else {
-      this.log('getClosestPeersOffline could not any peers close to %b with %d peers in the routing table', key, this.routingTable.size)
+      this.log('getClosestPeersOffline could not find any peers close to %b with %d peers in the routing table', key, this.routingTable.size)
     }
 
     return output

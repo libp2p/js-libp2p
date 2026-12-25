@@ -25,14 +25,24 @@ describe('rpc - handlers - Ping', () => {
     })
   })
 
-  it('replies with the same message', async () => {
+  it('replies with a ping', async () => {
     const msg: Message = {
       type: T,
-      closer: [],
+      clusterLevel: 1,
+      key: Uint8Array.from([0, 1, 2]),
+      closer: [{
+        id: sourcePeer.peerId.toMultihash().bytes,
+        multiaddrs: []
+      }],
       providers: []
     }
     const response = await handler.handle(sourcePeer.peerId, msg)
 
-    expect(response).to.be.deep.equal(msg)
+    expect(response).to.deep.equal({
+      type: T,
+      clusterLevel: 1,
+      closer: [],
+      providers: []
+    })
   })
 })

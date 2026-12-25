@@ -1,3 +1,4 @@
+import { TLSSocket, connect } from 'node:tls'
 import { generateKeyPair } from '@libp2p/crypto/keys'
 import { defaultLogger } from '@libp2p/logger'
 import { peerIdFromMultihash, peerIdFromPrivateKey } from '@libp2p/peer-id'
@@ -5,17 +6,36 @@ import { multiaddrConnectionPair, streamPair } from '@libp2p/utils'
 import { expect } from 'aegir/chai'
 import sinon from 'sinon'
 import { stubInterface } from 'sinon-ts'
+import { InvalidCertificateError } from '../src/errors.ts'
 import { tls } from '../src/index.ts'
-import type { StreamMuxerFactory, ConnectionEncrypter, PeerId, Upgrader } from '@libp2p/interface'
+import { generateCertificate, toNodeDuplex } from '../src/utils.ts'
+import type { StreamMuxerFactory, ConnectionEncrypter, PeerId, PrivateKey, Upgrader } from '@libp2p/interface'
+
+/**
+ * Returns a valid libp2p certificate for the passed key followed by a second,
+ * unrelated certificate
+ */
+async function generateCertificateChain (privateKey: PrivateKey): Promise<{ cert: string, key: string }> {
+  const { cert, key } = await generateCertificate(privateKey)
+  const extra = await generateCertificate(await generateKeyPair('Ed25519'))
+
+  return {
+    cert: `${cert}\n${extra.cert}`,
+    key
+  }
+}
 
 describe('tls', () => {
   let localPeer: PeerId
   let remotePeer: PeerId
+  let remoteKeyPair: PrivateKey
+  let sockets: TLSSocket[]
   let wrongPeer: PeerId
   let localEncrypter: ConnectionEncrypter
   let remoteEncrypter: ConnectionEncrypter
 
   beforeEach(async () => {
+    sockets = []
     wrongPeer = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
 
     const localKeyPair = await generateKeyPair('Ed25519')
@@ -33,7 +53,7 @@ describe('tls', () => {
       })
     })
 
-    const remoteKeyPair = await generateKeyPair('Ed25519')
+    remoteKeyPair = await generateKeyPair('Ed25519')
     remotePeer = peerIdFromPrivateKey(remoteKeyPair)
 
     remoteEncrypter = tls()({
@@ -51,6 +71,7 @@ describe('tls', () => {
 
   afterEach(() => {
     sinon.restore()
+    sockets.forEach(socket => socket.destroy())
   })
 
   it('should verify the public key and id match', async () => {
@@ -100,6 +121,48 @@ describe('tls', () => {
 
     expect(inboundErr).to.have.property('name', 'StreamResetError')
     expect(outboundErr).to.have.property('name', 'UnexpectedPeerError')
+  })
+
+  it('should reject a client that sends no certificate', async () => {
+    const [outbound, inbound] = multiaddrConnectionPair()
+
+    // the handshake is rejected so the raw socket errors
+    sockets.push(connect({
+      socket: toNodeDuplex(outbound),
+      minVersion: 'TLSv1.3',
+      rejectUnauthorized: false,
+      ALPNProtocols: ['libp2p']
+    }).on('error', () => {}))
+
+    await expect(localEncrypter.secureInbound(inbound)).to.eventually.be.rejectedWith(InvalidCertificateError, 'did not send a certificate')
+  })
+
+  it('should reject a client that sends more than one certificate', async () => {
+    const [outbound, inbound] = multiaddrConnectionPair()
+
+    sockets.push(connect({
+      socket: toNodeDuplex(outbound),
+      ...await generateCertificateChain(remoteKeyPair),
+      minVersion: 'TLSv1.3',
+      rejectUnauthorized: false,
+      ALPNProtocols: ['libp2p']
+    }).on('error', () => {}))
+
+    await expect(localEncrypter.secureInbound(inbound)).to.eventually.be.rejectedWith(InvalidCertificateError, 'more than one certificate')
+  })
+
+  it('should reject a server that sends more than one certificate', async () => {
+    const [outbound, inbound] = multiaddrConnectionPair()
+
+    sockets.push(new TLSSocket(toNodeDuplex(inbound), {
+      ...await generateCertificateChain(remoteKeyPair),
+      isServer: true,
+      minVersion: 'TLSv1.3',
+      rejectUnauthorized: false,
+      ALPNProtocols: ['libp2p']
+    }).on('error', () => {}))
+
+    await expect(localEncrypter.secureOutbound(outbound, { remotePeer })).to.eventually.be.rejectedWith(InvalidCertificateError, 'more than one certificate')
   })
 
   it('should select an early muxer', async () => {

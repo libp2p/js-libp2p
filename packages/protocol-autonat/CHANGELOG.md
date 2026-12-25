@@ -55,6 +55,43 @@
   * dependencies
     * @libp2p/utils bumped from ^5.2.4 to ^5.2.5
 
+## [3.0.37](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.36...autonat-v3.0.37) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/peer-collections bumped from ^7.0.36 to ^7.0.37
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
+## [3.0.36](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.35...autonat-v3.0.36) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/interface-internal bumped from ^3.2.5 to ^3.3.0
+    * @libp2p/peer-collections bumped from ^7.0.35 to ^7.0.36
+    * @libp2p/peer-id bumped from ^6.0.19 to ^6.0.20
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+  * devDependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+
+## [3.0.35](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.34...autonat-v3.0.35) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+    * @libp2p/peer-collections bumped from ^7.0.34 to ^7.0.35
+
 ## [3.0.34](https://github.com/libp2p/js-libp2p/compare/autonat-v3.0.33...autonat-v3.0.34) (2026-11-29)
 
 

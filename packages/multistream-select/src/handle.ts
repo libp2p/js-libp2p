@@ -1,3 +1,4 @@
+import { ProtocolError } from '@libp2p/interface'
 import { lpStream } from '@libp2p/utils'
 import { encode } from 'it-length-prefixed'
 import { Uint8ArrayList } from 'uint8arraylist'
@@ -11,6 +12,9 @@ import type { MultiaddrConnection, MessageStream } from '@libp2p/interface'
  * Handle multistream protocol selections for the given list of protocols.
  *
  * Note that after a protocol is handled `listener` can no longer be used.
+ *
+ * Throws a `ProtocolError` without responding if the first message received is
+ * not the multistream-select header.
  *
  * @param stream - A duplex iterable stream to listen on
  * @param protocols - A list of protocols (or single protocol) that this listener is able to speak.
@@ -64,12 +68,20 @@ export async function handle <Stream extends MessageStream = MultiaddrConnection
     maxLengthLength: 2 // 2 bytes is enough to length-prefix MAX_PROTOCOL_LENGTH
   })
 
+  let receivedHeader = false
+
   while (true) {
     log.trace('reading incoming string')
     const protocol = await readString(lp, options)
     log.trace('read "%s"', protocol)
 
+    if (!receivedHeader && protocol !== PROTOCOL_ID) {
+      log.error('expected multistream-select header but read "%s"', protocol)
+      throw new ProtocolError('First message was not the multistream-select header')
+    }
+
     if (protocol === PROTOCOL_ID) {
+      receivedHeader = true
       log.trace('respond with "%s" for "%s"', PROTOCOL_ID, protocol)
       await lp.write(uint8ArrayFromString(`${PROTOCOL_ID}\n`), options)
       log.trace('responded with "%s" for "%s"', PROTOCOL_ID, protocol)

@@ -302,7 +302,9 @@ const node = await createLibp2p({
 
 node.addEventListener('peer:discovery', (event) => {
   console.log('Discovered new peer:', event.detail.id.toString())
-  node.dial(event.detail.multiaddrs)
+  node.dial(event.detail.id).catch(err => {
+    console.error('dial failed', err)
+  })
 })
 ```
 
@@ -734,7 +736,7 @@ import { createLibp2p } from 'libp2p'
 import { tcp } from '@libp2p/tcp'
 import { yamux } from '@libp2p/yamux'
 import { noise } from '@libp2p/noise'
-import { FaultTolerance } from '@libp2p/interface-transport'
+import { FaultTolerance } from '@libp2p/interface'
 
 const node = await createLibp2p({
   transports: [

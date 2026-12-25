@@ -12,6 +12,8 @@ export interface YamuxStreamOptions extends StreamOptions {
 
   /**
    * Used to control the maximum window size that we allow for a stream.
+   *
+   * The window never grows past `maxReadBufferLength`.
    */
   maxStreamWindowSize?: number
 }

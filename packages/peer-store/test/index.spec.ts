@@ -16,7 +16,8 @@ import { persistentPeerStore } from '../src/index.ts'
 import { Peer as PeerPB } from '../src/pb/peer.ts'
 import { peerIdToDatastoreKey } from '../src/utils/peer-id-to-datastore-key.ts'
 import type { PersistentPeerStoreComponents } from '../src/index.ts'
-import type { Libp2pEvents, PeerId, PrivateKey, PeerStore } from '@libp2p/interface'
+import type { Libp2pEvents, Peer, PeerId, PrivateKey, PeerStore } from '@libp2p/interface'
+import type { Multiaddr } from '@multiformats/multiaddr'
 import type { Datastore } from 'interface-datastore'
 import type { TypedEventTarget } from 'main-event'
 
@@ -421,6 +422,60 @@ describe('PersistentPeerStore', () => {
       ], 'expired a newly added multiaddr')
     })
 
+    describe('restoring expired multiaddrs', () => {
+      const maxAddressAge = 100
+      let clock: sinon.SinonFakeTimers
+
+      beforeEach(() => {
+        peerStore = persistentPeerStore(components, { maxAddressAge })
+        clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] })
+      })
+
+      afterEach(() => {
+        clock.restore()
+      })
+
+      async function expectRestored (store: (peerId: PeerId, data: { multiaddrs: Multiaddr[] }) => Promise<Peer>): Promise<void> {
+        await store(otherPeerId, { multiaddrs: [addr1] })
+        clock.tick(maxAddressAge)
+
+        await expect(peerStore.get(otherPeerId)).to.eventually.have.property('addresses')
+          .with.lengthOf(0, 'did not expire multiaddr')
+
+        const listener = sinon.stub()
+        events.addEventListener('peer:update', listener)
+
+        await store(otherPeerId, { multiaddrs: [addr1] })
+        clock.tick(maxAddressAge - 1)
+
+        const peer = await peerStore.get(otherPeerId)
+        expect(peer.addresses.map(({ multiaddr }) => multiaddr.toString())).to.deep.equal([
+          addr1.toString()
+        ], 'did not restore expired multiaddr')
+
+        expect(listener.callCount).to.equal(1, 'did not emit peer:update')
+        expect(listener.getCall(0).args[0].detail.previous.addresses).to.be.empty()
+      }
+
+      it('should restore an expired multiaddr when it is merged again', async () => {
+        await expectRestored(async (peerId, data) => peerStore.merge(peerId, data))
+      })
+
+      it('should restore an expired multiaddr when it is patched again', async () => {
+        await expectRestored(async (peerId, data) => peerStore.patch(peerId, data))
+      })
+
+      it('should not restore an expired multiaddr that is not stored again', async () => {
+        await peerStore.merge(otherPeerId, { multiaddrs: [addr1] })
+        clock.tick(maxAddressAge)
+
+        await peerStore.merge(otherPeerId, { tags: { foo: { value: 5 } } })
+
+        await expect(peerStore.get(otherPeerId)).to.eventually.have.property('addresses')
+          .with.lengthOf(0, 'restored a multiaddr that was not stored again')
+      })
+    })
+
     it('should not expire self peer multiaddrs', async () => {
       const peerStore = persistentPeerStore(components, {
         maxAddressAge: 100
@@ -439,6 +494,31 @@ describe('PersistentPeerStore', () => {
 
       await expect(peerStore.get(components.peerId)).to.eventually.have.property('addresses')
         .with.lengthOf(1, 'deleted own multiaddrs')
+    })
+
+    it('should keep self peer multiaddrs when merging after maxAddressAge', async () => {
+      const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] })
+
+      try {
+        const peerStore = persistentPeerStore(components, {
+          maxAddressAge: 100
+        })
+        const listener = sinon.stub()
+        events.addEventListener('self:peer:update', listener)
+
+        await peerStore.patch(components.peerId, { multiaddrs: [addr1] })
+        clock.tick(500)
+
+        await peerStore.patch(components.peerId, { multiaddrs: [addr1] })
+        expect(listener.callCount).to.equal(1, 'emitted self:peer:update for unchanged addresses')
+
+        await peerStore.merge(components.peerId, { protocols: ['/foo/1.0.0'] })
+
+        await expect(peerStore.get(components.peerId)).to.eventually.have.property('addresses')
+          .with.lengthOf(1, 'dropped own multiaddrs')
+      } finally {
+        clock.restore()
+      }
     })
 
     it('should evict expired peers from .has', async () => {

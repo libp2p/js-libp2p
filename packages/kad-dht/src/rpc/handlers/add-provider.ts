@@ -2,7 +2,9 @@ import { InvalidMessageError } from '@libp2p/interface'
 import { peerIdFromMultihash } from '@libp2p/peer-id'
 import { multiaddr } from '@multiformats/multiaddr'
 import { CID } from 'multiformats/cid'
+import * as raw from 'multiformats/codecs/raw'
 import * as Digest from 'multiformats/hashes/digest'
+import { MAX_PROVIDER_KEY_LENGTH } from '../../constants.ts'
 import type { Message } from '../../message/dht.ts'
 import type { Providers } from '../../providers.ts'
 import type { DHTMessageHandler } from '../index.ts'
@@ -37,12 +39,16 @@ export class AddProviderHandler implements DHTMessageHandler {
       throw new InvalidMessageError('Missing key')
     }
 
+    if (msg.key.byteLength > MAX_PROVIDER_KEY_LENGTH) {
+      throw new InvalidMessageError(`Invalid ADD_PROVIDER message received - key was ${msg.key.byteLength} bytes, the maximum is ${MAX_PROVIDER_KEY_LENGTH}`)
+    }
+
     let cid: CID
     try {
-      // this is actually just the multihash, not the whole CID
-      cid = CID.decode(msg.key)
+      // the key is a multihash, not a CID, and may use any hash function
+      cid = CID.createV1(raw.code, Digest.decode(msg.key))
     } catch (err: any) {
-      throw new InvalidMessageError('Invalid CID')
+      throw new InvalidMessageError('Invalid multihash')
     }
 
     if (msg.providers == null || msg.providers.length === 0) {

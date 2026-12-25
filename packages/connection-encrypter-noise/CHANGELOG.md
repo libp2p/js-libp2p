@@ -16,6 +16,96 @@
 
 * **release:** 17.0.0 [skip ci] ([3c628a2](https://github.com/ChainSafe/js-libp2p-noise/commit/3c628a2641c8ddaf0738f25128c7dfb586bdca5b))
 
+## [17.0.16](https://github.com/libp2p/js-libp2p/compare/noise-v17.0.15...noise-v17.0.16) (2026-12-24)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/interface-compliance-tests bumped from ^7.0.43 to ^7.0.44
+    * @libp2p/yamux bumped from ^8.0.15 to ^8.0.16
+    * libp2p bumped from ^3.6.1 to ^3.6.2
+
+## [17.0.15](https://github.com/libp2p/js-libp2p/compare/noise-v17.0.14...noise-v17.0.15) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+  * devDependencies
+    * @libp2p/daemon-client bumped from ^10.0.50 to ^10.0.51
+    * @libp2p/daemon-server bumped from ^9.0.50 to ^9.0.51
+    * @libp2p/interface-compliance-tests bumped from ^7.0.42 to ^7.0.43
+    * @libp2p/interop bumped from ^14.0.50 to ^14.0.51
+    * @libp2p/tcp bumped from ^11.0.36 to ^11.0.37
+    * @libp2p/yamux bumped from ^8.0.14 to ^8.0.15
+    * libp2p bumped from ^3.6.0 to ^3.6.1
+
+## [17.0.14](https://github.com/libp2p/js-libp2p/compare/noise-v17.0.13...noise-v17.0.14) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/peer-id bumped from ^6.0.19 to ^6.0.20
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+  * devDependencies
+    * @libp2p/daemon-client bumped from ^10.0.49 to ^10.0.50
+    * @libp2p/daemon-server bumped from ^9.0.49 to ^9.0.50
+    * @libp2p/interface-compliance-tests bumped from ^7.0.41 to ^7.0.42
+    * @libp2p/interop bumped from ^14.0.49 to ^14.0.50
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+    * @libp2p/tcp bumped from ^11.0.35 to ^11.0.36
+    * @libp2p/yamux bumped from ^8.0.13 to ^8.0.14
+    * libp2p bumped from ^3.5.6 to ^3.6.0
+
+## [17.0.13](https://github.com/libp2p/js-libp2p/compare/noise-v17.0.12...noise-v17.0.13) (2026-12-13)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/daemon-client bumped from ^10.0.48 to ^10.0.49
+    * @libp2p/daemon-server bumped from ^9.0.48 to ^9.0.49
+    * @libp2p/interop bumped from ^14.0.48 to ^14.0.49
+    * @libp2p/tcp bumped from ^11.0.34 to ^11.0.35
+    * @libp2p/yamux bumped from ^8.0.12 to ^8.0.13
+
+## [17.0.12](https://github.com/libp2p/js-libp2p/compare/noise-v17.0.11...noise-v17.0.12) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/daemon-client bumped from ^10.0.47 to ^10.0.48
+    * @libp2p/daemon-server bumped from ^9.0.47 to ^9.0.48
+    * @libp2p/interface-compliance-tests bumped from ^7.0.40 to ^7.0.41
+    * @libp2p/interop bumped from ^14.0.47 to ^14.0.48
+    * @libp2p/yamux bumped from ^8.0.11 to ^8.0.12
+    * libp2p bumped from ^3.5.5 to ^3.5.6
+
+## [17.0.11](https://github.com/libp2p/js-libp2p/compare/noise-v17.0.10...noise-v17.0.11) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/daemon-client bumped from ^10.0.46 to ^10.0.47
+    * @libp2p/daemon-server bumped from ^9.0.46 to ^9.0.47
+    * @libp2p/interface-compliance-tests bumped from ^7.0.39 to ^7.0.40
+    * @libp2p/interop bumped from ^14.0.46 to ^14.0.47
+    * @libp2p/yamux bumped from ^8.0.10 to ^8.0.11
+    * libp2p bumped from ^3.5.4 to ^3.5.5
+
 ## [17.0.10](https://github.com/libp2p/js-libp2p/compare/noise-v17.0.9...noise-v17.0.10) (2026-12-04)
 
 

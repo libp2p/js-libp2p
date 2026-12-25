@@ -1,9 +1,11 @@
 import { generateKeyPair } from '@libp2p/crypto/keys'
+import { NotFoundError } from '@libp2p/interface'
 import { defaultLogger } from '@libp2p/logger'
 import { peerIdFromPrivateKey } from '@libp2p/peer-id'
 import { Libp2pRecord } from '@libp2p/record'
 import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
+import * as Digest from 'multiformats/hashes/digest'
 import { stubInterface } from 'sinon-ts'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
 import { K } from '../src/constants.ts'
@@ -138,6 +140,90 @@ describe('peer-routing', () => {
       expect(closer).to.have.lengthOf(2)
       expect(closer[0].id).to.equal(clientPeer.id)
       expect(closer[1].id).to.equal(serverPeer.id)
+    })
+
+    it('should include an excluded target peer that is in the peer store', async () => {
+      // a peer looking up its own id is told its own addresses
+      const requesterPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      const key = requesterPeerId.toMultihash().bytes
+
+      init.routingTable.closestPeers.returns([])
+      components.peerStore.get.withArgs(requesterPeerId).resolves(stubInterface<Peer>({
+        id: requesterPeerId,
+        addresses: [{ isCertified: true, multiaddr: multiaddr('/ip4/127.0.0.1/tcp/4001') }]
+      }))
+
+      const closer = await peerRouting.getClosestPeersOffline(key, {
+        exclude: [requesterPeerId]
+      })
+
+      expect(closer.map(p => p.id.toString())).to.deep.equal([requesterPeerId.toString()])
+    })
+
+    it('should not look up a key that is not a peer id in the peer store', async () => {
+      // a blake2b-256 multihash cannot be a peer id
+      const key = Digest.create(0xb220, new Uint8Array(32)).bytes
+
+      init.routingTable.closestPeers.returns([])
+
+      await expect(peerRouting.getClosestPeersOffline(key)).to.eventually.deep.equal([])
+      expect(components.peerStore.get.called).to.be.false()
+    })
+
+    it('should fail when looking up the target peer fails for a reason other than not finding it', async () => {
+      const targetPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+
+      init.routingTable.closestPeers.returns([])
+      components.peerStore.get.withArgs(targetPeerId).rejects(new Error('datastore failure'))
+
+      await expect(peerRouting.getClosestPeersOffline(targetPeerId.toMultihash().bytes))
+        .to.eventually.be.rejectedWith('datastore failure')
+    })
+  })
+
+  describe('getClosestPeersOffline duplicates', () => {
+    it('should list the target peer once when it is also in the routing table', async () => {
+      const targetPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      const key = targetPeerId.toMultihash().bytes
+
+      const targetPeer: Peer = stubInterface<Peer>({
+        id: targetPeerId,
+        addresses: [{
+          isCertified: true,
+          multiaddr: multiaddr('/ip4/127.0.0.1/tcp/4001')
+        }]
+      })
+
+      init.routingTable.closestPeers.returns([targetPeerId])
+      components.peerStore.get.withArgs(targetPeerId).resolves(targetPeer)
+      components.peerStore.getInfo.withArgs(targetPeerId).resolves({
+        id: targetPeerId,
+        multiaddrs: targetPeer.addresses.map(({ multiaddr }) => multiaddr)
+      })
+
+      const closer = await peerRouting.getClosestPeersOffline(key)
+
+      expect(closer.map(p => p.id.toString())).to.deep.equal([targetPeerId.toString()])
+    })
+
+    it('should not skip a routing table target that the peer store lookup missed', async () => {
+      const targetPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      const otherPeerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+      const key = targetPeerId.toMultihash().bytes
+
+      init.routingTable.closestPeers.returns([otherPeerId, targetPeerId])
+      components.peerStore.get.withArgs(targetPeerId).rejects(new NotFoundError())
+
+      for (const peerId of [targetPeerId, otherPeerId]) {
+        components.peerStore.getInfo.withArgs(peerId).resolves({
+          id: peerId,
+          multiaddrs: [multiaddr('/ip4/127.0.0.1/tcp/4002')]
+        })
+      }
+
+      const closer = await peerRouting.getClosestPeersOffline(key)
+
+      expect(closer.map(p => p.id.toString())).to.deep.equal([otherPeerId.toString(), targetPeerId.toString()])
     })
   })
 

@@ -38,6 +38,7 @@ export interface PendingDialTarget {
 interface DialQueueJobOptions extends PriorityQueueJobOptions, ProgressOptions<OpenConnectionProgressEvents> {
   peerId?: PeerId
   multiaddrs: Set<string>
+  joinable: boolean
 }
 
 interface DialerInit {
@@ -138,6 +139,9 @@ export class DialQueue {
    *
    * The dial to the first address that is successfully able to upgrade a
    * connection will be used, all other dials will be aborted when that happens.
+   *
+   * If a dial to the same peer is in the queue, or one to the same multiaddr has
+   * yet to start, it will be joined unless either dial has `force` set.
    */
   async dial (peerIdOrMultiaddr: DialTarget, options: OpenConnectionOptions = {}): Promise<Connection> {
     const { peerId, multiaddrs } = getPeerAddress(peerIdOrMultiaddr)
@@ -154,7 +158,12 @@ export class DialQueue {
 
     // ready to dial, all async work finished - make sure we don't have any
     // pending dials in progress for this peer or set of multiaddrs
+    const joinable = options.force !== true
     const existingDial = this.queue.queue.find(job => {
+      if (!joinable || !job.options.joinable) {
+        return false
+      }
+
       if (peerId?.equals(job.options.peerId) === true) {
         return true
       }
@@ -214,6 +223,7 @@ export class DialQueue {
       peerId,
       priority: options.priority ?? DEFAULT_DIAL_PRIORITY,
       multiaddrs: new Set(multiaddrs.map(ma => ma.toString())),
+      joinable,
       signal: options.signal ?? AbortSignal.timeout(this.dialTimeout),
       onProgress: options.onProgress
     })

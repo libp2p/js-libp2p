@@ -29,6 +29,13 @@ class RTCPeerConnectionMultiaddrConnection extends AbstractMultiaddrConnection {
         this.peerConnection.close()
       }
     }
+
+    // the peer connection may have failed or closed before the handler was set
+    if (initialState === 'failed' || initialState === 'closed') {
+      this.log.trace('peer connection already in terminal state %s at construction time', initialState)
+      this.onTransportClosed()
+      this.peerConnection.close()
+    }
   }
 
   sendData (data: Uint8ArrayList): SendResult {

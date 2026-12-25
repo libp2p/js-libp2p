@@ -4,7 +4,7 @@ import { TypedEventEmitter } from 'main-event'
 import Queue from 'p-queue'
 import { toString as uint8ArrayToString } from 'uint8arrays/to-string'
 import { SimpleTimeCache } from './cache.ts'
-import { pubSubSymbol } from './constants.ts'
+import { MAX_TOPIC_BYTES_PER_PEER, pubSubSymbol, TOPIC_ENTRY_OVERHEAD } from './constants.ts'
 import { createRPCDecodeLimits, defaultDecodeRpcLimits } from './decodeRpc.ts'
 import { protocol, StrictNoSign, TopicValidatorResult, StrictSign } from './index.ts'
 import { RPC } from './message/rpc.ts'
@@ -12,7 +12,7 @@ import { PeerStreams } from './peer-streams.ts'
 import { signMessage, verifySignature } from './sign.ts'
 import { toMessage, noSignMsgId, msgId, toRpcMessage, nextSeqno } from './utils.ts'
 import type { RPCDecodeLimits } from './decodeRpc.ts'
-import type { FloodSubComponents, FloodSubEvents, FloodSubInit, FloodSub as FloodSubInterface, Message, PublishResult, SubscriptionChangeData, TopicValidatorFn } from './index.ts'
+import type { FloodSubComponents, FloodSubEvents, FloodSubInit, FloodSub as FloodSubInterface, Message, PublishResult, Subscription, SubscriptionChangeData, TopicValidatorFn } from './index.ts'
 import type { Logger, Connection, PeerId, Stream } from '@libp2p/interface'
 
 export interface PubSubRPCMessage {
@@ -82,6 +82,8 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
   private readonly maxOutboundStreams: number
   public seenCache: SimpleTimeCache<boolean>
   private readonly decodeRpcLimits: RPCDecodeLimits
+  private readonly maxTopicBytesPerPeer: number
+  private readonly peerTopicBytes: PeerMap<number>
 
   constructor (components: FloodSubComponents, init: FloodSubInit) {
     super()
@@ -106,6 +108,8 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
       validityMs: init?.seenTTL ?? 30000
     })
     this.decodeRpcLimits = createRPCDecodeLimits(init.decodeRpcLimits ?? defaultDecodeRpcLimits)
+    this.maxTopicBytesPerPeer = init.maxTopicBytesPerPeer ?? MAX_TOPIC_BYTES_PER_PEER
+    this.peerTopicBytes = new PeerMap<number>()
 
     this._onIncomingStream = this._onIncomingStream.bind(this)
     this._onPeerConnected = this._onPeerConnected.bind(this)
@@ -178,6 +182,7 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
 
     this.peers.clear()
     this.topics.clear()
+    this.peerTopicBytes.clear()
     this.subscriptions = new Set()
     this.started = false
     this.log('stopped')
@@ -244,6 +249,11 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
 
     this.peers.set(peerId, peerStreams)
     peerStreams.addEventListener('message', (evt) => {
+      // the peer was removed after this frame was read
+      if (this.peers.get(peerId) !== peerStreams) {
+        return
+      }
+
       const rpcMsg = evt.detail
       const messages: PubSubRPCMessage[] = []
 
@@ -306,6 +316,7 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
         this.topics.delete(topic)
       }
     }
+    this.peerTopicBytes.delete(peerId)
   }
 
   /**
@@ -320,17 +331,18 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
       this.log('subscription update from %p', peerStream.peerId)
 
       // update peer subscriptions
-      subscriptions.forEach((subOpt) => {
-        this.processRpcSubOpt(peerStream.peerId, subOpt)
-      })
+      const accepted: Subscription[] = []
+
+      for (const { topic, subscribe } of subscriptions) {
+        if (topic != null && this.processRpcSubOpt(peerStream.peerId, { topic, subscribe })) {
+          accepted.push({ topic, subscribe: Boolean(subscribe) })
+        }
+      }
 
       super.dispatchEvent(new CustomEvent<SubscriptionChangeData>('subscription-change', {
         detail: {
           peerId: peerStream.peerId,
-          subscriptions: subscriptions.map(({ topic, subscribe }) => ({
-            topic: `${topic ?? ''}`,
-            subscribe: Boolean(subscribe)
-          }))
+          subscriptions: accepted
         }
       }))
     }
@@ -359,18 +371,33 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
   }
 
   /**
-   * Handles a subscription change from a peer
+   * Handles a subscription change from a peer. Returns false if the topic is
+   * missing or would exceed the peer's topic budget.
    */
-  processRpcSubOpt (id: PeerId, subOpt: PubSubRPCSubscription): void {
+  processRpcSubOpt (id: PeerId, subOpt: PubSubRPCSubscription): boolean {
     const t = subOpt.topic
 
     if (t == null) {
-      return
+      return false
     }
 
     let topicSet = this.topics.get(t)
+    const subscribed = topicSet?.has(id) === true
+    const cost = t.length + TOPIC_ENTRY_OVERHEAD
+    const used = this.peerTopicBytes.get(id) ?? 0
 
     if (subOpt.subscribe === true) {
+      if (subscribed) {
+        return true
+      }
+
+      if (used + cost > this.maxTopicBytesPerPeer) {
+        this.log('ignoring subscription from %p topic %s, over per-peer topic budget', id, t)
+        return false
+      }
+
+      this.peerTopicBytes.set(id, used + cost)
+
       if (topicSet == null) {
         topicSet = new PeerSet()
         this.topics.set(t, topicSet)
@@ -378,13 +405,17 @@ export class FloodSub extends TypedEventEmitter<FloodSubEvents> implements Flood
 
       // subscribe peer to new topic
       topicSet.add(id)
-    } else if (topicSet != null) {
-      // unsubscribe from existing topic
+    } else if (topicSet != null && subscribed) {
+      // unsubscribe from existing topic and refund its cost
       topicSet.delete(id)
+      this.peerTopicBytes.set(id, used - cost)
+
       if (topicSet.size === 0) {
         this.topics.delete(t)
       }
     }
+
+    return true
   }
 
   /**

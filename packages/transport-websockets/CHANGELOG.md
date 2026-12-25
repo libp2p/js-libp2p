@@ -70,6 +70,40 @@
   * devDependencies
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
 
+## [10.1.31](https://github.com/libp2p/js-libp2p/compare/websockets-v10.1.30...websockets-v10.1.31) (2026-12-22)
+
+
+### Bug Fixes
+
+* **websockets:** wrap ErrorEvent in ConnectionFailedError on failed dial ([#3701](https://github.com/libp2p/js-libp2p/issues/3701)) ([ae18f97](https://github.com/libp2p/js-libp2p/commit/ae18f9734714f2926dfcae6c0f7ccacc240403f0))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
+## [10.1.30](https://github.com/libp2p/js-libp2p/compare/websockets-v10.1.29...websockets-v10.1.30) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+
+## [10.1.29](https://github.com/libp2p/js-libp2p/compare/websockets-v10.1.28...websockets-v10.1.29) (2026-12-10)
+
+
+### Bug Fixes
+
+* clean up aborted websocket connections ([#3625](https://github.com/libp2p/js-libp2p/issues/3625)) ([d5032a8](https://github.com/libp2p/js-libp2p/commit/d5032a8275a16462e74bd8a381e1debcbd5475de))
+* **websockets:** add a timeout for inbound handshakes ([#3770](https://github.com/libp2p/js-libp2p/issues/3770)) ([464a3d1](https://github.com/libp2p/js-libp2p/commit/464a3d1f3b315c23786afffef6147ff00e04ad83))
+
 ## [10.1.28](https://github.com/libp2p/js-libp2p/compare/websockets-v10.1.27...websockets-v10.1.28) (2026-12-04)
 
 

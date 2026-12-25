@@ -32,6 +32,39 @@
   * dependencies
     * @libp2p/peer-collections bumped from ^5.1.3 to ^5.1.4
 
+## [3.3.1](https://github.com/libp2p/js-libp2p/compare/interface-internal-v3.3.0...interface-internal-v3.3.1) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/peer-collections bumped from ^7.0.36 to ^7.0.37
+
+## [3.3.0](https://github.com/libp2p/js-libp2p/compare/interface-internal-v3.2.5...interface-internal-v3.3.0) (2026-12-19)
+
+
+### Features
+
+* add listen and unlisten to libp2p ([#3679](https://github.com/libp2p/js-libp2p/issues/3679)) ([9ed85d5](https://github.com/libp2p/js-libp2p/commit/9ed85d5fc13dfa6ba8dea98ab9669e7392069ca9))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/peer-collections bumped from ^7.0.35 to ^7.0.36
+
+## [3.2.5](https://github.com/libp2p/js-libp2p/compare/interface-internal-v3.2.4...interface-internal-v3.2.5) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/peer-collections bumped from ^7.0.34 to ^7.0.35
+
 ## [3.2.4](https://github.com/libp2p/js-libp2p/compare/interface-internal-v3.2.3...interface-internal-v3.2.4) (2026-11-29)
 
 

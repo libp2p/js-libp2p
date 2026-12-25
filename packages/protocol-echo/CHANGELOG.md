@@ -1,5 +1,35 @@
 # Changelog
 
+## [3.1.23](https://github.com/libp2p/js-libp2p/compare/echo-v3.1.22...echo-v3.1.23) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+
+## [3.1.22](https://github.com/libp2p/js-libp2p/compare/echo-v3.1.21...echo-v3.1.22) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/interface-internal bumped from ^3.2.5 to ^3.3.0
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+
+## [3.1.21](https://github.com/libp2p/js-libp2p/compare/echo-v3.1.20...echo-v3.1.21) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+
 ## [3.1.20](https://github.com/libp2p/js-libp2p/compare/echo-v3.1.19...echo-v3.1.20) (2026-11-29)
 
 

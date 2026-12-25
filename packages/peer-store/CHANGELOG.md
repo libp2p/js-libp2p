@@ -68,6 +68,52 @@
   * dependencies
     * @libp2p/peer-record bumped from ^7.0.8 to ^7.0.9
 
+## [12.0.39](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.38...peer-store-v12.0.39) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/peer-collections bumped from ^7.0.36 to ^7.0.37
+
+## [12.0.38](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.37...peer-store-v12.0.38) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/peer-collections bumped from ^7.0.35 to ^7.0.36
+    * @libp2p/peer-id bumped from ^6.0.19 to ^6.0.20
+    * @libp2p/peer-record bumped from ^9.0.20 to ^9.0.21
+  * devDependencies
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+
+## [12.0.37](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.36...peer-store-v12.0.37) (2026-12-10)
+
+
+### Bug Fixes
+
+* **peer-store:** restore expired addresses when they are stored again ([#3773](https://github.com/libp2p/js-libp2p/issues/3773)) ([34ef0c0](https://github.com/libp2p/js-libp2p/commit/34ef0c0c4e34e715f60403af26e2f4f0f34b502d))
+
+## [12.0.36](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.35...peer-store-v12.0.36) (2026-12-08)
+
+
+### Bug Fixes
+
+* **peer-store:** dedupe addresses with a trailing peer id ([#3720](https://github.com/libp2p/js-libp2p/issues/3720)) ([063ed55](https://github.com/libp2p/js-libp2p/commit/063ed55b9e54ef44517009ae2fed8ae4d5ec8d01))
+* **peer-store:** preserve certified status when deduplicating addresses ([#3713](https://github.com/libp2p/js-libp2p/issues/3713)) ([f73e89f](https://github.com/libp2p/js-libp2p/commit/f73e89f418cfa9a2119d3005b49ad71eeca2058b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/peer-collections bumped from ^7.0.34 to ^7.0.35
+
 ## [12.0.35](https://github.com/libp2p/js-libp2p/compare/peer-store-v12.0.34...peer-store-v12.0.35) (2026-12-04)
 
 

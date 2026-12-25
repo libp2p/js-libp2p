@@ -1,3 +1,4 @@
+import { MessageType } from '../../message/dht.ts'
 import type { Message } from '../../message/dht.ts'
 import type { DHTMessageHandler } from '../index.ts'
 import type { ComponentLogger, Logger, PeerId } from '@libp2p/interface'
@@ -19,6 +20,12 @@ export class PingHandler implements DHTMessageHandler {
 
   async handle (peerId: PeerId, msg: Message): Promise<Message> {
     this.log('ping from %p', peerId)
-    return msg
+
+    return {
+      type: MessageType.PING,
+      clusterLevel: msg.clusterLevel,
+      closer: [],
+      providers: []
+    }
   }
 }

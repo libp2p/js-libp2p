@@ -68,6 +68,17 @@ export interface WebSocketsInit extends AbortOptions {
    * @default 500
    */
   bufferedAmountPollInterval?: number
+
+  /**
+   * An optional number in ms that each stage of an inbound handshake may take,
+   * after which the socket will be closed. For /ws that is from accept until
+   * the WebSocket upgrade, for /tls/ws it is the first byte, the TLS handshake
+   * (unless `https.handshakeTimeout` is set) and then the WebSocket upgrade.
+   * Pass 0 to disable, which leaves Node's default TLS handshake timeout
+   *
+   * @default 15_000
+   */
+  inboundHandshakeTimeout?: number
 }
 
 export interface WebSocketsComponents {
@@ -164,18 +175,19 @@ class WebSockets implements Transport<WebSocketsDialEvents> {
       options.onProgress?.(new CustomProgressEvent('websockets:open-connection'))
       await pEvent(websocket, 'open', options)
     } catch (err: any) {
-      if (options.signal?.aborted) {
-        this.metrics?.dialerEvents.increment({ abort: true })
-        throw new ConnectionFailedError(`Could not connect to ${uri}`)
-      } else {
-        this.metrics?.dialerEvents.increment({ error: true })
-      }
-
       try {
         websocket.close()
       } catch {}
 
-      throw err
+      if (options.signal?.aborted) {
+        this.metrics?.dialerEvents.increment({ abort: true })
+      } else {
+        this.metrics?.dialerEvents.increment({ error: true })
+      }
+
+      const error = new ConnectionFailedError(`Could not connect to ${uri}`)
+      error.cause = err
+      throw error
     }
 
     this.log('connected %s', ma)

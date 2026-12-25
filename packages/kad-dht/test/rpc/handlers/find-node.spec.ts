@@ -86,6 +86,44 @@ describe('rpc - handlers - FindNode', () => {
     expect(peerIdFromMultihash(Digest.decode(self.id)).toString()).to.equal(peerId.peerId.toString())
   })
 
+  it('lists self once when asked for self and self is in the peer store', async () => {
+    const msg: Message = {
+      type: T,
+      key: peerId.peerId.toMultihash().bytes,
+      closer: [],
+      providers: []
+    }
+
+    addressManager.getAddresses.returns([
+      multiaddr('/ip4/221.4.67.0/tcp/4002')
+    ])
+
+    // the peer store holds our own addresses, so the closest peers lookup
+    // returns us as the target
+    peerRouting.getClosestPeersOffline
+      .withArgs(peerId.peerId.toMultihash().bytes)
+      .resolves([{
+        id: peerId.peerId,
+        multiaddrs: [multiaddr('/ip4/221.4.67.0/tcp/4001')]
+      }, {
+        id: targetPeer.peerId,
+        multiaddrs: [multiaddr('/ip4/221.4.67.1/tcp/4002')]
+      }])
+
+    const response = await handler.handle(sourcePeer.peerId, msg)
+
+    if (response == null) {
+      throw new Error('No response received from handler')
+    }
+
+    const ids = response.closer.map(peer => peerIdFromMultihash(Digest.decode(peer.id)).toString())
+    expect(ids).to.have.members([peerId.peerId.toString(), targetPeer.peerId.toString()])
+    expect(ids).to.have.lengthOf(2)
+
+    const self = response.closer[ids.indexOf(peerId.peerId.toString())]
+    expect(self.multiaddrs.map(ma => multiaddr(ma).toString())).to.deep.equal(['/ip4/221.4.67.0/tcp/4002'])
+  })
+
   it('returns closer peers', async () => {
     const msg: Message = {
       type: T,

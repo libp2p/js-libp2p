@@ -1,4 +1,4 @@
-import { ListenError } from '@libp2p/interface'
+import { ListenError, NotStartedError } from '@libp2p/interface'
 import { PeerMap } from '@libp2p/peer-collections'
 import { createScalableCuckooFilter, PeerQueue, pbStream } from '@libp2p/utils'
 import { CODE_P2P, multiaddr } from '@multiformats/multiaddr'
@@ -269,6 +269,11 @@ export class ReservationStore extends TypedEventEmitter<ReservationStoreEvents> 
         const reservation = await this.#createReservation(connection, {
           signal
         })
+
+        // stopped while reserving, so don't keep the reservation or arm a refresh timer
+        if (!this.started) {
+          throw new NotStartedError('Made reservation on relay but the reservation store is not started')
+        }
 
         const expiration = getExpirationMilliseconds(reservation.expire)
 

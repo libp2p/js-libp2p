@@ -2,6 +2,9 @@ import { InvalidMessageError } from '@libp2p/interface'
 import all from 'it-all'
 import map from 'it-map'
 import { CID } from 'multiformats/cid'
+import * as raw from 'multiformats/codecs/raw'
+import * as Digest from 'multiformats/hashes/digest'
+import { MAX_PROVIDER_KEY_LENGTH } from '../../constants.ts'
 import { MessageType } from '../../message/dht.ts'
 import type { PeerInfoMapper } from '../../index.ts'
 import type { Message } from '../../message/dht.ts'
@@ -48,26 +51,47 @@ export class GetProvidersHandler implements DHTMessageHandler {
       throw new InvalidMessageError('Invalid GET_PROVIDERS message received - key was missing')
     }
 
+    if (msg.key.byteLength > MAX_PROVIDER_KEY_LENGTH) {
+      throw new InvalidMessageError(`Invalid GET_PROVIDERS message received - key was ${msg.key.byteLength} bytes, the maximum is ${MAX_PROVIDER_KEY_LENGTH}`)
+    }
+
     let cid
     try {
-      cid = CID.decode(msg.key)
+      // the key is a multihash, not a CID, and may use any hash function
+      cid = CID.createV1(raw.code, Digest.decode(msg.key))
     } catch (err: any) {
-      throw new InvalidMessageError('Invalid CID')
+      throw new InvalidMessageError('Invalid multihash')
     }
 
     this.log('%p asking for providers for %s', peerId, cid)
 
     const [providerPeers, closerPeers] = await Promise.all([
-      all(map(await this.providers.getProviders(cid), async (peerId) => {
-        const peer = await this.peerStore.get(peerId)
-        const info: PeerInfo = {
-          id: peer.id,
-          multiaddrs: peer.addresses.map(({ multiaddr }) => multiaddr)
-        }
+      all(map(await this.providers.getProviders(cid), async (peerId): Promise<PeerInfo> => {
+        try {
+          const peer = await this.peerStore.get(peerId)
 
-        return info
+          return {
+            id: peer.id,
+            multiaddrs: peer.addresses.map(({ multiaddr }) => multiaddr)
+          }
+        } catch (err: any) {
+          if (err.name !== 'NotFoundError') {
+            throw err
+          }
+
+          this.log('no peer store entry for provider %p of %s', peerId, cid)
+
+          // the peer store can forget a provider before its record expires,
+          // without addresses it is filtered out of the response below
+          return {
+            id: peerId,
+            multiaddrs: []
+          }
+        }
       })),
-      this.peerRouting.getClosestPeersOffline(msg.key)
+      this.peerRouting.getClosestPeersOffline(msg.key, {
+        exclude: [peerId, this.peerId]
+      })
     ])
 
     const response: Message = {

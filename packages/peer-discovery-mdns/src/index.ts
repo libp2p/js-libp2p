@@ -16,8 +16,12 @@
  * })
  *
  * libp2p.addEventListener('peer:discovery', (evt) => {
- *   libp2p.dial(evt.detail.multiaddrs) // dial discovered peers
- *   console.log('found peer: ', evt.detail.toString())
+ *   console.log('found peer: ', evt.detail.id.toString())
+ *
+ *   // dial discovered peers
+ *   libp2p.dial(evt.detail.id).catch(err => {
+ *     console.error('dial failed', err)
+ *   })
  * })
  * ```
  *

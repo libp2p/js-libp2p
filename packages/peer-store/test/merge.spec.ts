@@ -231,6 +231,27 @@ describe('merge', () => {
     expect([...event.detail.peer.metadata.keys()]).to.deep.equal(['bar', 'foo'])
   })
 
+  it('emits peer:update event with the previous multiaddrs when merging multiaddrs', async () => {
+    await peerStore.merge(otherPeerId, {
+      multiaddrs: [addr1]
+    })
+
+    const eventPromise = pEvent<'peer:update', CustomEvent<PeerUpdate>>(events, 'peer:update')
+
+    await peerStore.merge(otherPeerId, {
+      multiaddrs: [addr2]
+    })
+
+    const event = await eventPromise
+    expect(event.detail.previous?.addresses.map(({ multiaddr }) => multiaddr.toString())).to.deep.equal([
+      addr1.toString()
+    ])
+    expect(event.detail.peer.addresses.map(({ multiaddr }) => multiaddr.toString())).to.deep.equal([
+      addr1.toString(),
+      addr2.toString()
+    ])
+  })
+
   it('merges tags', async () => {
     const peer: PeerData = {
       multiaddrs: [

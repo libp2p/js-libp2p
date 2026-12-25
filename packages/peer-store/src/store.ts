@@ -257,7 +257,7 @@ export class PersistentStore {
       throw new NotFoundError()
     }
 
-    return pbToPeer(peerId, peer, this.peerId.equals(peerId) ? Infinity : this.maxAddressAge)
+    return pbToPeer(peerId, peer, this.#maxAddressAgeFor(peerId))
   }
 
   async save (peerId: PeerId, data: PeerData, options?: AbortOptions): Promise<PeerUpdate> {
@@ -317,7 +317,7 @@ export class PersistentStore {
         continue
       }
 
-      yield pbToPeer(peerId, peer, this.peerId.equals(peerId) ? Infinity : this.maxAddressAge)
+      yield pbToPeer(peerId, peer, this.#maxAddressAgeFor(peerId))
     }
   }
 
@@ -335,7 +335,7 @@ export class PersistentStore {
 
       return {
         peerPB,
-        peer: pbToPeer(peerId, peerPB, this.maxAddressAge)
+        peer: pbToPeer(peerId, peerPB, this.#maxAddressAgeFor(peerId))
       }
     } catch (err: any) {
       if (err.name !== 'NotFoundError') {
@@ -363,10 +363,13 @@ export class PersistentStore {
       peer.updated = existingPeer.peerPB.updated
     }
 
+    const updatedPeer = pbToPeer(peerId, peer, this.#maxAddressAgeFor(peerId))
+
     return {
-      peer: pbToPeer(peerId, peer, this.maxAddressAge),
+      peer: updatedPeer,
       previous: existingPeer?.peer,
-      updated: changed
+      // an expired address that was stored again is visible again
+      updated: changed || updatedPeer.addresses.length !== existingPeer.peer.addresses.length
     }
   }
 
@@ -375,6 +378,11 @@ export class PersistentStore {
 
     // a future timestamp means the clock went backwards, rewrite to correct it
     return peer.updated == null || peer.updated <= now - this.peerRefreshInterval || peer.updated > now
+  }
+
+  #maxAddressAgeFor (peerId: PeerId): number {
+    // our own addresses do not expire
+    return this.peerId.equals(peerId) ? Infinity : this.maxAddressAge
   }
 
   #maxAddressesFor (peerId: PeerId): number {

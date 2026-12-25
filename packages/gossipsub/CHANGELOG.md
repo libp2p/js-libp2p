@@ -1,5 +1,69 @@
 # Changelog
 
+## [17.2.9](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.8...gossipsub-v17.2.9) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.3.0 to ^3.3.1
+    * @libp2p/utils bumped from ^7.4.8 to ^7.4.9
+  * devDependencies
+    * @libp2p/floodsub bumped from ^11.1.5 to ^11.1.6
+    * @libp2p/peer-store bumped from ^12.0.38 to ^12.0.39
+
+## [17.2.8](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.7...gossipsub-v17.2.8) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/crypto bumped from ^5.2.1 to ^5.2.2
+    * @libp2p/interface bumped from ^3.4.0 to ^3.5.0
+    * @libp2p/interface-internal bumped from ^3.2.5 to ^3.3.0
+    * @libp2p/peer-id bumped from ^6.0.19 to ^6.0.20
+    * @libp2p/utils bumped from ^7.4.7 to ^7.4.8
+  * devDependencies
+    * @libp2p/floodsub bumped from ^11.1.4 to ^11.1.5
+    * @libp2p/logger bumped from ^6.2.17 to ^6.2.18
+    * @libp2p/peer-store bumped from ^12.0.37 to ^12.0.38
+
+## [17.2.7](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.6...gossipsub-v17.2.7) (2026-12-13)
+
+
+### Bug Fixes
+
+* **gossipsub:** clear heartbeat timer on stop ([#3708](https://github.com/libp2p/js-libp2p/issues/3708)) ([10bcfec](https://github.com/libp2p/js-libp2p/commit/10bcfec23330f7ff2aaf92dbf1b137f4924ceab5)), closes [#3703](https://github.com/libp2p/js-libp2p/issues/3703)
+
+## [17.2.6](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.5...gossipsub-v17.2.6) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/peer-store bumped from ^12.0.36 to ^12.0.37
+
+## [17.2.5](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.4...gossipsub-v17.2.5) (2026-12-08)
+
+
+### Bug Fixes
+
+* **gossipsub:** clear cached scores when discarding peer state ([#3754](https://github.com/libp2p/js-libp2p/issues/3754)) ([425659d](https://github.com/libp2p/js-libp2p/commit/425659db54017e28dc1ae22e6cdb604f172559b5))
+* **gossipsub:** keep the peer when a replaced inbound stream errors ([#3702](https://github.com/libp2p/js-libp2p/issues/3702)) ([11be418](https://github.com/libp2p/js-libp2p/commit/11be418aa008398d4181c548ec83b5db8cd67f58))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/interface-internal bumped from ^3.2.4 to ^3.2.5
+  * devDependencies
+    * @libp2p/floodsub bumped from ^11.1.3 to ^11.1.4
+    * @libp2p/peer-store bumped from ^12.0.35 to ^12.0.36
+
 ## [17.2.4](https://github.com/libp2p/js-libp2p/compare/gossipsub-v17.2.3...gossipsub-v17.2.4) (2026-12-04)
 
 

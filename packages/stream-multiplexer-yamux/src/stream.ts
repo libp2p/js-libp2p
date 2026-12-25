@@ -15,6 +15,9 @@ export enum StreamState {
   SYNReceived,
   Established,
   Finished,
+  /**
+   * @deprecated pausing no longer changes the stream state
+   */
   Paused
 }
 
@@ -40,6 +43,8 @@ export class YamuxStream extends AbstractStream {
   /** The number of available bytes to receive */
   private recvWindowCapacity: number
   private maxStreamWindowSize: number
+  /** Whether receive window grants are withheld */
+  private paused: boolean
 
   /**
    * An 'epoch' is the time it takes to process and read data
@@ -65,6 +70,7 @@ export class YamuxStream extends AbstractStream {
     this.recvWindow = initialWindowSize
     this.recvWindowCapacity = this.recvWindow
     this.maxStreamWindowSize = init.maxStreamWindowSize ?? MAX_STREAM_WINDOW
+    this.paused = false
     this.epochStart = Date.now()
     this.getRTT = init.getRTT
     this.sendFrame = init.sendFrame
@@ -151,26 +157,31 @@ export class YamuxStream extends AbstractStream {
   }
 
   /**
-   * Send a message to the remote muxer, informing them no more data messages
-   * will be read by this end of the stream - this is a no-op on Yamux streams
+   * Yamux has no close-read frame. Incoming data is now discarded, so clear any
+   * pause or a remote that keeps writing would stall waiting for window
    */
   async sendCloseRead (options?: AbortOptions): Promise<void> {
+    if (this.paused && this.status === 'open') {
+      this.sendResume()
+    }
+
     options?.signal?.throwIfAborted()
   }
 
   /**
-   * Stop sending window updates temporarily - in the interim the the remote
-   * send window will exhaust and the remote will stop sending data
+   * Stop granting receive window temporarily - in the interim the remote send
+   * window will exhaust and the remote will stop sending data. A pending SYN or
+   * ACK is still sent
    */
   sendPause (): void {
-    this.state = StreamState.Paused
+    this.paused = true
   }
 
   /**
    * Start sending window updates as normal
    */
   sendResume (): void {
-    this.state = StreamState.Established
+    this.paused = false
     this.sendWindowUpdate()
   }
 
@@ -263,21 +274,37 @@ export class YamuxStream extends AbstractStream {
   }
 
   /**
-   * Potentially sends a window update enabling further remote writes to take
-   * place.
+   * Potentially grants more receive window, enabling further remote writes to
+   * take place. While paused no window is granted, but a pending SYN or ACK is
+   * still sent.
    */
   sendWindowUpdate (): void {
-    if (this.state === StreamState.Paused) {
+    // before the pause check so a SYN or ACK is still sent while paused
+    const flags = this.getSendFlags()
+
+    if (this.paused) {
       // we don't want any more data from the remote right now - update the
       // epoch start as otherwise when we unpause we'd be looking at the epoch
       // start from before we were paused
       this.epochStart = Date.now()
 
+      // still open or accept the stream, with a window delta (length) of 0
+      if (flags !== 0) {
+        this.sendFrame({
+          type: FrameType.WindowUpdate,
+          flag: flags,
+          streamID: this.streamId,
+          length: 0
+        })
+      }
+
       return
     }
 
-    // determine the flags if any
-    const flags = this.getSendFlags()
+    // like go-yamux, only grant more window once half of it has been used
+    if (flags === 0 && (this.recvWindow - this.recvWindowCapacity) < this.recvWindow / 2) {
+      return
+    }
 
     // If the stream has already been established
     // and we've processed data within the time it takes for 4 round trips
@@ -286,12 +313,13 @@ export class YamuxStream extends AbstractStream {
     const rtt = this.getRTT()
 
     if (flags === 0 && rtt > -1 && (now - this.epochStart) <= (rtt * 4)) {
-      // we've already validated that maxStreamWindowSize can't be more than MAX_UINT32
-      this.recvWindow = Math.min(this.recvWindow * 2, this.maxStreamWindowSize)
+      // maxStreamWindowSize is validated to fit in a uint32. Don't grow past
+      // the read buffer limit or a paused reader's buffer can overflow
+      this.recvWindow = Math.min(this.recvWindow * 2, this.maxStreamWindowSize, this.maxReadBufferLength)
     }
 
-    if (this.recvWindowCapacity >= this.recvWindow && flags === 0) {
-      // a window update isn't needed
+    // the window shrinks when a cap is below the current window size
+    if (flags === 0 && this.recvWindowCapacity >= this.recvWindow) {
       return
     }
 
