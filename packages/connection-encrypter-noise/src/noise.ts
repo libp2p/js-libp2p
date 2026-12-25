@@ -97,28 +97,34 @@ export class Noise implements INoiseConnection {
       connection: toMessageStream(wrappedConnection.unwrap(), handshake, this.metrics),
       remoteExtensions: handshake.payload.extensions,
       remotePeer: handshake.remotePeer,
-      streamMuxer: options?.skipStreamMuxerNegotiation === true ? undefined : this.getStreamMuxer(handshake.payload.extensions?.streamMuxers)
+      streamMuxer: options?.skipStreamMuxerNegotiation === true ? undefined : this.getStreamMuxer(handshake.payload.extensions?.streamMuxers, true)
     }
   }
 
-  private getStreamMuxer (protocols?: string[]): StreamMuxerFactory | undefined {
-    if (protocols == null || protocols.length === 0) {
+  /**
+   * Both peers must arrive at the same muxer, so the first one in the
+   * initiator's list that the responder also supports is used
+   *
+   * @see https://github.com/libp2p/specs/blob/master/connections/inlined-muxer-negotiation.md#multiplexer-negotiation-over-noise
+   */
+  private getStreamMuxer (remoteProtocols: string[] | undefined, isInitiator: boolean): StreamMuxerFactory | undefined {
+    if (remoteProtocols == null || remoteProtocols.length === 0) {
       return
     }
 
     const streamMuxers = this.components.upgrader.getStreamMuxers()
 
     if (streamMuxers != null) {
-      for (const protocol of protocols) {
-        const streamMuxer = streamMuxers.get(protocol)
+      const localProtocols = [...streamMuxers.keys()]
+      const [initiatorProtocols, responderProtocols] = isInitiator ? [localProtocols, remoteProtocols] : [remoteProtocols, localProtocols]
+      const protocol = initiatorProtocols.find(protocol => responderProtocols.includes(protocol))
 
-        if (streamMuxer != null) {
-          return streamMuxer
-        }
+      if (protocol != null) {
+        return streamMuxers.get(protocol)
       }
     }
 
-    if (protocols.length) {
+    if (remoteProtocols.length) {
       throw new InvalidCryptoExchangeError('Early muxer negotiation was requested but the initiator and responder had no common muxers')
     }
   }
@@ -150,7 +156,7 @@ export class Noise implements INoiseConnection {
       connection: toMessageStream(wrappedConnection.unwrap(), handshake, this.metrics),
       remoteExtensions: handshake.payload.extensions,
       remotePeer: handshake.remotePeer,
-      streamMuxer: options?.skipStreamMuxerNegotiation === true ? undefined : this.getStreamMuxer(handshake.payload.extensions?.streamMuxers)
+      streamMuxer: options?.skipStreamMuxerNegotiation === true ? undefined : this.getStreamMuxer(handshake.payload.extensions?.streamMuxers, false)
     }
   }
 
