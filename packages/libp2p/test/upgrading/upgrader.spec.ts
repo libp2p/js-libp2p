@@ -11,12 +11,13 @@ import { stubInterface } from 'sinon-ts'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
 import { Upgrader } from '../../src/upgrader.ts'
 import { createDefaultUpgraderComponents } from './utils.ts'
-import type { UpgraderComponents, UpgraderInit } from '../../src/upgrader.ts'
+import type { StubbedUpgraderComponents } from './utils.ts'
+import type { UpgraderInit } from '../../src/upgrader.ts'
 import type { ConnectionEncrypter, StreamMuxerFactory, StreamMuxer, ConnectionProtector, PeerId, SecuredConnection, Connection, MultiaddrConnection } from '@libp2p/interface'
 import type { ConnectionManager } from '@libp2p/interface-internal'
 
 describe('upgrader', () => {
-  let components: UpgraderComponents
+  let components: StubbedUpgraderComponents
   let init: UpgraderInit
   const encrypterProtocol = '/test-encrypter'
   const muxerProtocol = '/test-muxer'
@@ -126,6 +127,7 @@ describe('upgrader', () => {
     ])
 
     expect(connectionProtector.protect.callCount).to.equal(1)
+    expect(components.connectionManager.afterUpgradeInbound.calledOnceWithExactly(inbound)).to.be.true()
   })
 
   it('should use a private connection protector when provided for outbound connections', async () => {
@@ -178,6 +180,7 @@ describe('upgrader', () => {
       })()
     ])).to.eventually.be.rejected
       .with.property('name', 'EncryptionFailedError')
+    expect(components.connectionManager.afterUpgradeInbound.calledOnceWithExactly(inbound)).to.be.true()
   })
 
   it('should fail outbound if crypto fails', async () => {
