@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+message TopicSubscription {
+  optional bytes topicID = 1;
+}
+
+message ObjectPieces {
+  optional bytes objectID = 2;
+  optional bytes piecesMetadata = 3;
+  optional bytes pieces = 4;
+}
