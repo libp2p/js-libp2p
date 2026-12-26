@@ -625,4 +625,15 @@ describe('Connection Manager', () => {
 
     expect(connectionManager.getConnections(remotePeer)).to.have.lengthOf(0)
   })
+
+  it('should not open connections after stopping', async () => {
+    connectionManager = new DefaultConnectionManager(components, defaultOptions)
+
+    await start(connectionManager)
+    await stop(connectionManager)
+
+    await expect(connectionManager.openConnection(multiaddr('/ip4/127.0.0.1/tcp/4001'))).to.eventually.be.rejected
+      .with.property('name', 'NotStartedError')
+    expect(components.transportManager.dial.called).to.be.false()
+  })
 })
