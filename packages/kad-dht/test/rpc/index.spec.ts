@@ -2,7 +2,7 @@ import { start } from '@libp2p/interface'
 import { defaultLogger } from '@libp2p/logger'
 import { persistentPeerStore } from '@libp2p/peer-store'
 import { Libp2pRecord } from '@libp2p/record'
-import { streamPair } from '@libp2p/utils'
+import { pbStream, streamPair } from '@libp2p/utils'
 import { expect } from 'aegir/chai'
 import { MemoryDatastore } from 'datastore-core'
 import * as lp from 'it-length-prefixed'
@@ -120,6 +120,35 @@ describe('rpc', () => {
     )
 
     await defer.promise
+  })
+
+  it('closes the stream gracefully when the remote closes its writable end', async () => {
+    const msg: Message = {
+      type: MessageType.GET_VALUE,
+      key: uint8ArrayFromString('hello'),
+      closer: [],
+      providers: []
+    }
+
+    peerRouting.getClosestPeersOffline.resolves([])
+
+    const [outboundStream, incomingStream] = await streamPair()
+    const messages = pbStream(outboundStream).pb(Message)
+
+    const handled = rpc.onIncomingStream(
+      incomingStream,
+      stubInterface<Connection>()
+    )
+
+    await messages.write(msg)
+    // the handler waits for a second message once we have the response
+    const response = await messages.read()
+    expect(response).to.have.property('key').eql(uint8ArrayFromString('hello'))
+
+    await outboundStream.close()
+    await handled
+
+    expect(incomingStream.status).to.equal('closed')
   })
 
   it('resets the stream when a handler throws', async function () {
