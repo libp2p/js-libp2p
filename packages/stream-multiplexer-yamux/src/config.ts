@@ -43,7 +43,7 @@ export const defaultConfig: Required<Config> & { streamOptions: Required<YamuxSt
   streamOptions: {
     initialStreamWindowSize: INITIAL_STREAM_WINDOW,
     maxStreamWindowSize: MAX_STREAM_WINDOW,
-    inactivityTimeout: 120_000,
+    inactivityTimeout: Infinity,
     maxReadBufferLength: 4_194_304,
     maxWriteBufferLength: Infinity
   }

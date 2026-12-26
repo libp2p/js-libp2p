@@ -34,6 +34,8 @@ class TCPSocketMultiaddrConnection extends AbstractMultiaddrConnection {
 
     super({
       ...init,
+      // the socket has its own inactivity timeout
+      inactivityTimeout: undefined,
       remoteAddr
     })
 

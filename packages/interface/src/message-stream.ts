@@ -134,7 +134,10 @@ export interface MessageStream<Timeline extends MessageStreamTimeline = MessageS
 
   /**
    * If no data is transmitted over the stream in this many ms, the stream will
-   * be aborted with an InactivityTimeoutError
+   * be aborted with an InactivityTimeoutError. `Infinity` means the stream can
+   * stay idle forever.
+   *
+   * This value can be changed at runtime, which restarts the timeout.
    */
   inactivityTimeout: number
 
