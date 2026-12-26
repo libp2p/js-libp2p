@@ -172,7 +172,7 @@ class Bootstrap extends TypedEventEmitter<PeerDiscoveryEvents> implements PeerDi
         tags: {
           [this._init.tagName ?? DEFAULT_BOOTSTRAP_TAG_NAME]: {
             value: this._init.tagValue ?? DEFAULT_BOOTSTRAP_TAG_VALUE,
-            ttl: this._init.tagTTL
+            ttl: this._init.tagTTL === Infinity ? undefined : this._init.tagTTL
           }
         },
         multiaddrs: peerData.multiaddrs

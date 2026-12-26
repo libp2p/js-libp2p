@@ -129,6 +129,28 @@ describe('bootstrap', () => {
     await stop(r)
   })
 
+  it('should tag bootstrap peers without an expiry when tagTTL is Infinity', async () => {
+    components.connectionManager.openConnection.resolves()
+
+    const r = bootstrap({
+      list: [peerList[0]],
+      timeout: 0,
+      tagTTL: Infinity
+    })(components)
+
+    const discovered = new Promise(resolve => {
+      r.addEventListener('peer', resolve, { once: true })
+    })
+
+    await start(r)
+    await discovered
+    await stop(r)
+
+    expect(peerStore.merge.firstCall.args[1].tags).to.deep.equal({
+      bootstrap: { value: 50, ttl: undefined }
+    })
+  })
+
   it('should fail on malformed peers in peer list', async function () {
     expect(() => {
       bootstrap({
