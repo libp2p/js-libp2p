@@ -59,9 +59,9 @@ export class CuckooFilter implements Filter {
       item = uint8ArrayFromString(item)
     }
 
-    const fingerprint = new Fingerprint(item, this.hash, this.seed, this.fingerprintSize)
+    let fingerprint = new Fingerprint(item, this.hash, this.seed, this.fingerprintSize)
     const j = this.hash.hash(item, this.seed) % this.filterSize
-    const k = (j ^ fingerprint.hash()) % this.filterSize
+    const k = this.alternateIndex(j, fingerprint)
 
     if (this.buckets[j] == null) {
       this.buckets[j] = new Bucket(this.bucketSize)
@@ -90,7 +90,7 @@ export class CuckooFilter implements Filter {
         continue
       }
 
-      i = (i ^ swapped.hash()) % this.filterSize
+      i = this.alternateIndex(i, swapped)
 
       if (this.buckets[i] == null) {
         this.buckets[i] = new Bucket(this.bucketSize)
@@ -100,9 +100,10 @@ export class CuckooFilter implements Filter {
         this.count++
 
         return true
-      } else {
-        continue
       }
+
+      // that bucket was full too, so find a new home for the swapped fingerprint
+      fingerprint = swapped
     }
 
     return false
@@ -121,7 +122,7 @@ export class CuckooFilter implements Filter {
       return inJ
     }
 
-    const k = (j ^ fingerprint.hash()) % this.filterSize
+    const k = this.alternateIndex(j, fingerprint)
 
     return this.buckets[k]?.has(fingerprint) ?? false
   }
@@ -140,7 +141,7 @@ export class CuckooFilter implements Filter {
       return inJ
     }
 
-    const k = (j ^ fingerprint.hash()) % this.filterSize
+    const k = this.alternateIndex(j, fingerprint)
     const inK = this.buckets[k]?.remove(fingerprint) ?? false
 
     if (inK) {
@@ -148,6 +149,15 @@ export class CuckooFilter implements Filter {
     }
 
     return inK
+  }
+
+  /**
+   * Returns the other of the two buckets a fingerprint can live in. Subtraction
+   * leads back to the first bucket for any filter size, but xor only does so when
+   * the size is a power of two.
+   */
+  private alternateIndex (index: number, fingerprint: Fingerprint): number {
+    return ((fingerprint.hash() % this.filterSize) - index + this.filterSize) % this.filterSize
   }
 
   get reliable (): boolean {
