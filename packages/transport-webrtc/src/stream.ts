@@ -142,7 +142,7 @@ export class WebRTCStream extends AbstractStream {
         this.channel.send(withArrayBuffer(buf))
       }
     } catch (err: any) {
-      // channel.send can throw synchronously if the polyfill's cached readyState is stale
+      // channel.send throws synchronously if its buffer is full or the message is too large
       this.log.error('error sending datachannel message - %e', err)
       this.abort(err)
     }
