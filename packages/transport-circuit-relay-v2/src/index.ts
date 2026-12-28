@@ -137,6 +137,7 @@ export interface CircuitRelayServerComponents {
   privateKey: PrivateKey
   connectionManager: ConnectionManager
   connectionGater: ConnectionGater
+  events: TypedEventTarget<Libp2pEvents>
   logger: ComponentLogger
   metrics?: Metrics
 }
