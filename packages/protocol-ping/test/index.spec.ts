@@ -79,6 +79,37 @@ describe('ping', () => {
     expect(outgoingStreamAbortSpy).to.have.property('called', true)
   })
 
+  it('should use the configured timeout when no signal is passed', async () => {
+    const remotePeer = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    const [outgoingStream, incomingStream] = await streamPair()
+
+    // the remote reads the ping but never sends a pong
+    void Promise.resolve()
+      .then(async () => {
+        for await (const buf of incomingStream) { // eslint-disable-line @typescript-eslint/no-unused-vars
+
+        }
+      })
+      .catch(() => {})
+
+    components.connectionManager.openStream.withArgs(remotePeer, PING_PROTOCOL).resolves(outgoingStream)
+
+    const outgoingStreamAbortSpy = Sinon.spy(outgoingStream, 'abort')
+
+    // the service was created with a 50ms timeout so the ping should reject
+    // long before this
+    const result = await Promise.race([
+      ping.ping(remotePeer).then(
+        () => 'resolved',
+        (err: Error) => err.name
+      ),
+      delay(1_000).then(() => 'still pending')
+    ])
+
+    expect(result).to.equal('TimeoutError')
+    expect(outgoingStreamAbortSpy).to.have.property('called', true)
+  })
+
   it('should handle incoming ping', async () => {
     const [outgoingStream, incomingStream] = await streamPair()
     const handler = components.registrar.handle.getCall(0).args[1]
