@@ -555,8 +555,10 @@ async function wrapPromise (promise: Promise<any>, span: Span, attributes: Trace
       return res
     })
     .catch(err => {
-      span.recordException(err)
-      span.setStatus({ code: SpanStatusCode.ERROR, message: err.toString() })
+      const message = String(err)
+      span.recordException(err ?? message)
+      span.setStatus({ code: SpanStatusCode.ERROR, message })
+      throw err
     })
     .finally(() => {
       span.end()
