@@ -1,5 +1,7 @@
+import { generateKeyPair } from '@libp2p/crypto/keys'
 import { ConnectionClosedError, UnsupportedProtocolError, start, stop } from '@libp2p/interface'
 import { defaultLogger } from '@libp2p/logger'
+import { peerIdFromPrivateKey } from '@libp2p/peer-id'
 import { echoStream } from '@libp2p/utils'
 import { expect } from 'aegir/chai'
 import delay from 'delay'
@@ -188,6 +190,46 @@ describe('connection monitor', () => {
     await delay(500)
 
     expect(connection.abort).to.have.property('called', false)
+  })
+
+  it('should ping connections to the same peer one at a time', async () => {
+    monitor = new ConnectionMonitor(components, {
+      pingInterval: 10
+    })
+
+    const peer = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+
+    let inFlight = 0
+    let maxInFlight = 0
+
+    const connections = await Promise.all([1, 2, 3].map(async () => {
+      const connection = stubInterface<Connection>({
+        remotePeer: peer
+      })
+      connection.newStream.withArgs('/ipfs/ping/1.0.0').callsFake(async () => {
+        inFlight++
+        maxInFlight = Math.max(maxInFlight, inFlight)
+
+        const stream = await echoStream()
+        const close = stream.close.bind(stream)
+        stream.close = async (options) => {
+          inFlight--
+          await close(options)
+        }
+
+        return stream
+      })
+
+      return connection
+    }))
+
+    components.connectionManager.getConnections.returns(connections)
+
+    await start(monitor)
+
+    await pWaitFor(() => connections.every(conn => typeof conn.rtt === 'number'))
+
+    expect(maxInFlight).to.equal(1)
   })
 
   it('should abort a connection that fails when abortConnectionOnPingFailure is true', async () => {
