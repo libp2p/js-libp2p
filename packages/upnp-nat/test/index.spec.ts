@@ -5,6 +5,7 @@ import { peerIdFromPrivateKey } from '@libp2p/peer-id'
 import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
 import { TypedEventEmitter } from 'main-event'
+import pDefer from 'p-defer'
 import { stubInterface } from 'sinon-ts'
 import { UPnPNAT } from '../src/upnp-nat.ts'
 import type { UPnPNATInit } from '../src/index.ts'
@@ -158,6 +159,88 @@ describe('UPnP NAT (TCP)', () => {
       protocol: 'TCP'
     })
     expect(components.addressManager.addPublicAddressMapping.called).to.be.true()
+  })
+
+  it('should replace mappings every time the external address changes', async () => {
+    const {
+      natManager,
+      components
+    } = await createNatManager({
+      externalAddressCheckInterval: 10,
+      autoConfirmAddress: true
+    })
+
+    const internalHost = '192.168.1.12'
+    const internalPort = 4002
+
+    const externalHosts = ['82.3.1.5', '82.3.1.6', '82.3.1.7']
+    const externalPort = 4003
+
+    components.addressManager.getAddressesWithMetadata.returns([{
+      multiaddr: multiaddr(`/ip4/${internalHost}/tcp/${internalPort}`),
+      verified: true,
+      type: 'transport',
+      expires: Date.now() + 10_000
+    }])
+
+    gateway.externalIp.resolves(externalHosts[0])
+    gateway.map.withArgs(internalPort, internalHost).resolves({
+      internalHost,
+      internalPort,
+      externalHost: externalHosts[0],
+      externalPort,
+      protocol: 'TCP'
+    })
+
+    await start(natManager)
+    await natManager.mapIpAddresses()
+
+    const { addPublicAddressMapping, removePublicAddressMapping, confirmObservedAddr } = components.addressManager
+
+    for (let i = 1; i < externalHosts.length; i++) {
+      const mapped = pDefer()
+      addPublicAddressMapping.callsFake(() => { mapped.resolve() })
+      gateway.externalIp.resolves(externalHosts[i])
+      await mapped.promise
+    }
+
+    expect(removePublicAddressMapping.args).to.deep.equal([
+      [internalHost, internalPort, externalHosts[0], externalPort, 'tcp'],
+      [internalHost, internalPort, externalHosts[1], externalPort, 'tcp']
+    ])
+    expect(addPublicAddressMapping.args).to.deep.equal(
+      externalHosts.map(host => [internalHost, internalPort, host, externalPort, 'tcp'])
+    )
+    expect(confirmObservedAddr.callCount).to.equal(externalHosts.length)
+
+    for (let i = 0; i < externalHosts.length; i++) {
+      expect(confirmObservedAddr.getCall(i).args[0].toString()).to.equal(`/ip4/${externalHosts[i]}/tcp/${externalPort}`)
+    }
+  })
+
+  it('should use the gateway search interval after finding a gateway', async function () {
+    this.timeout(5_000)
+
+    const searchedAgain = pDefer()
+    let searches = 0
+
+    const { natManager } = await createNatManager({
+      gatewaySearchInterval: 10,
+      portMappingClient: stubInterface<UPnPNATClient>({
+        findGateways: async function * () {
+          searches++
+
+          if (searches === 2) {
+            searchedAgain.resolve()
+          }
+
+          yield gateway
+        }
+      })
+    })
+
+    await start(natManager)
+    await searchedAgain.promise
   })
 
   it('should not map TCP connections when double-NATed', async () => {
