@@ -1,6 +1,7 @@
 import { peerIdFromMultihash, peerIdFromString } from '@libp2p/peer-id'
 import { Libp2pRecord } from '@libp2p/record'
 import { isPrivate } from '@libp2p/utils'
+import { Circuit } from '@multiformats/multiaddr-matcher'
 import { Key } from 'interface-datastore/key'
 import { CID } from 'multiformats/cid'
 import * as raw from 'multiformats/codecs/raw'
@@ -11,7 +12,7 @@ import { concat as uint8ArrayConcat } from 'uint8arrays/concat'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
 import { toString as uint8ArrayToString } from 'uint8arrays/to-string'
 import type { Operation, OperationMetrics } from './kad-dht.ts'
-import type { AbortOptions, PeerId, PeerInfo } from '@libp2p/interface'
+import type { AbortOptions, Connection, PeerId, PeerInfo } from '@libp2p/interface'
 
 // const IPNS_PREFIX = uint8ArrayFromString('/ipns/')
 const PK_PREFIX = uint8ArrayFromString('/pk/')
@@ -32,6 +33,17 @@ export function removePublicAddressesMapper (peer: PeerInfo): PeerInfo {
       return isPrivate(multiaddr)
     })
   }
+}
+
+/**
+ * Only accept direct connections from private addresses, for a DHT that serves
+ * the local network.
+ *
+ * Peers on the same network that connect from a public address, as is common
+ * with IPv6, are not accepted.
+ */
+export function privateConnectionsFilter (connection: Connection): boolean {
+  return isPrivate(connection.remoteAddr) && !Circuit.matches(connection.remoteAddr)
 }
 
 export function passthroughMapper (info: PeerInfo): PeerInfo {

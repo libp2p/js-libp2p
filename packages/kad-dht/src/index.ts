@@ -66,8 +66,12 @@
  *
  * This is for use when peers are on the local area network.
  *
+ * `connectionFilter` keeps peers outside the network from using the DHT.
+ * Otherwise, a node that can be reached from the internet tells them the private
+ * addresses of its neighbors.
+ *
  * ```TypeScript
- * import { kadDHT, removePublicAddressesMapper } from '@libp2p/kad-dht'
+ * import { kadDHT, privateConnectionsFilter, removePublicAddressesMapper } from '@libp2p/kad-dht'
  * import { createLibp2p } from 'libp2p'
  * import { peerIdFromString } from '@libp2p/peer-id'
  * import { ping } from '@libp2p/ping'
@@ -78,6 +82,7 @@
  *     lanDHT: kadDHT({
  *       protocol: '/ipfs/lan/kad/1.0.0',
  *       peerInfoMapper: removePublicAddressesMapper,
+ *       connectionFilter: privateConnectionsFilter,
  *       clientMode: false
  *     }),
  *     ping: ping(),
@@ -97,7 +102,7 @@
  * log prefixes to ensure that data is kept separate for each instance.
  *
  * ```TypeScript
- * import { kadDHT, removePublicAddressesMapper, removePrivateAddressesMapper } from '@libp2p/kad-dht'
+ * import { kadDHT, privateConnectionsFilter, removePublicAddressesMapper, removePrivateAddressesMapper } from '@libp2p/kad-dht'
  * import { createLibp2p } from 'libp2p'
  * import { peerIdFromString } from '@libp2p/peer-id'
  * import { ping } from '@libp2p/ping'
@@ -108,6 +113,7 @@
  *     lanDHT: kadDHT({
  *       protocol: '/ipfs/lan/kad/1.0.0',
  *       peerInfoMapper: removePublicAddressesMapper,
+ *       connectionFilter: privateConnectionsFilter,
  *       clientMode: false,
  *       logPrefix: 'libp2p:dht-lan',
  *       datastorePrefix: '/dht-lan',
@@ -134,8 +140,8 @@
 
 import { KadDHT as KadDHTClass } from './kad-dht.ts'
 import { MessageType } from './message/dht.ts'
-import { removePrivateAddressesMapper, removePublicAddressesMapper, passthroughMapper } from './utils.ts'
-import type { Libp2pEvents, ComponentLogger, Metrics, PeerId, PeerInfo, PeerStore, RoutingOptions, PrivateKey, AbortOptions } from '@libp2p/interface'
+import { privateConnectionsFilter, removePrivateAddressesMapper, removePublicAddressesMapper, passthroughMapper } from './utils.ts'
+import type { Connection, Libp2pEvents, ComponentLogger, Metrics, PeerId, PeerInfo, PeerStore, RoutingOptions, PrivateKey, AbortOptions } from '@libp2p/interface'
 import type { AddressManager, ConnectionManager, Registrar } from '@libp2p/interface-internal'
 import type { Ping } from '@libp2p/ping'
 import type { AdaptiveTimeoutInit } from '@libp2p/utils'
@@ -145,7 +151,7 @@ import type { CID } from 'multiformats/cid'
 import type { ProgressEvent } from 'progress-events'
 
 export { Libp2pRecord as Record } from '@libp2p/record'
-export { removePrivateAddressesMapper, removePublicAddressesMapper, passthroughMapper }
+export { privateConnectionsFilter, removePrivateAddressesMapper, removePublicAddressesMapper, passthroughMapper }
 
 /**
  * The types of events emitted during DHT queries
@@ -724,6 +730,16 @@ export interface KadDHTInit {
    * with this filter.
    */
   peerInfoMapper?(peer: PeerInfo): PeerInfo
+
+  /**
+   * Decides which connections this DHT accepts peers from. Streams that are
+   * opened over a refused connection are reset, and the peer is not added to the
+   * routing table when it connects.
+   *
+   * Pass `privateConnectionsFilter` to serve the local network only. By default
+   * all connections are accepted.
+   */
+  connectionFilter?(connection: Connection): boolean
 
   /**
    * Dynamic network timeout settings for sending messages to peers

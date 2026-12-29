@@ -282,11 +282,13 @@ export class KadDHT extends TypedEventEmitter<PeerDiscoveryEvents> implements Ka
       logPrefix,
       metricsPrefix,
       datastorePrefix,
-      peerInfoMapper: this.peerInfoMapper
+      peerInfoMapper: this.peerInfoMapper,
+      connectionFilter: init.connectionFilter
     })
     this.topologyListener = new TopologyListener(components, {
       protocol: this.protocol,
-      logPrefix
+      logPrefix,
+      connectionFilter: init.connectionFilter
     })
     this.querySelf = new QuerySelf(components, {
       peerRouting: this.peerRouting,
