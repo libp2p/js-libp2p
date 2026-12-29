@@ -201,7 +201,7 @@ class PrometheusMetrics implements Metrics {
           total,
           free: stats.bsize * stats.bfree,
           available,
-          used: (available / total) * 100
+          used: ((total - available) / total) * 100
         }
       }
     })
