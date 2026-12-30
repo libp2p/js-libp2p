@@ -124,9 +124,7 @@ export class Noise implements INoiseConnection {
       }
     }
 
-    if (remoteProtocols.length) {
-      throw new InvalidCryptoExchangeError('Early muxer negotiation was requested but the initiator and responder had no common muxers')
-    }
+    throw new InvalidCryptoExchangeError('Early muxer negotiation was requested but the initiator and responder had no common muxers')
   }
 
   /**
