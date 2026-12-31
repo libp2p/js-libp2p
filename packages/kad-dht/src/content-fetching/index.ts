@@ -189,7 +189,7 @@ export class ContentFetching {
     }, options)
 
     let attempted = 0
-    let n = 0
+    let stored = 0
 
     // put record to the closest peers
     yield * pipe(
@@ -231,7 +231,7 @@ export class ContentFetching {
                 path: putEvent.path
               }, options))
             } else {
-              n++
+              stored++
             }
           }
 
@@ -249,7 +249,7 @@ export class ContentFetching {
       }
     )
 
-    options.onProgress?.(new CustomEvent<PutEndEvent>('kad-dht:put:end', { detail: { key, attempted, n } }))
+    options.onProgress?.(new CustomEvent<PutEndEvent>('kad-dht:put:end', { detail: { key, attempted, stored } }))
   }
 
   /**

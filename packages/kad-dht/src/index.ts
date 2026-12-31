@@ -303,7 +303,7 @@ export interface PutEndEvent {
   /** How many peers we tried to send the record to */
   attempted: number
   /** How many of the attempted peers stored the record */
-  n: number
+  stored: number
 }
 
 export type QueryEvent = SendQueryEvent | PeerResponseEvent | FinalPeerEvent | QueryErrorEvent | ProviderEvent | ValueEvent | AddPeerEvent | DialPeerEvent | PathEndedEvent
