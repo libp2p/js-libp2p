@@ -16,7 +16,7 @@ import {
 import { bestRecord, isStaleRecord } from '../record/selectors.ts'
 import { verifyRecord } from '../record/validators.ts'
 import { createPutRecord, bufferToRecordKey } from '../utils.ts'
-import type { KadDHTComponents, Validators, Selectors, ValueEvent, QueryEvent } from '../index.ts'
+import type { KadDHTComponents, Validators, Selectors, ValueEvent, QueryEvent, PutEndEvent } from '../index.ts'
 import type { Message } from '../message/dht.ts'
 import type { Network, SendMessageOptions } from '../network.ts'
 import type { PeerRouting } from '../peer-routing/index.ts'
@@ -27,6 +27,7 @@ import type { AbortOptions, Logger, RoutingOptions } from '@libp2p/interface'
 import type { Key } from 'interface-datastore'
 
 export interface ContentFetchingInit {
+  k: number
   validators: Validators
   selectors: Selectors
   recordLocks: RecordLocks
@@ -39,6 +40,7 @@ export interface ContentFetchingInit {
 
 export class ContentFetching {
   private readonly log: Logger
+  private readonly k: number
   private readonly components: KadDHTComponents
   private readonly validators: Validators
   private readonly selectors: Selectors
@@ -52,6 +54,7 @@ export class ContentFetching {
     const { validators, selectors, recordLocks, peerRouting, queryManager, network, logPrefix } = init
 
     this.components = components
+    this.k = init.k
     this.log = components.logger.forComponent(`${logPrefix}:content-fetching`)
     this.datastorePrefix = `${init.datastorePrefix}/record`
     this.validators = validators
@@ -188,6 +191,9 @@ export class ContentFetching {
       await this.components.datastore.put(dsKey, record.subarray(), options)
     }, options)
 
+    let attempted = 0
+    let n = 0
+
     // put record to the closest peers
     yield * pipe(
       this.peerRouting.getClosestPeers(key, {
@@ -199,6 +205,8 @@ export class ContentFetching {
           if (event.name !== 'FINAL_PEER') {
             return [event]
           }
+
+          attempted++
 
           const events = []
 
@@ -225,6 +233,8 @@ export class ContentFetching {
                 error: new QueryError('Value not put correctly'),
                 path: putEvent.path
               }, options))
+            } else {
+              n++
             }
           }
 
@@ -241,6 +251,8 @@ export class ContentFetching {
         }
       }
     )
+
+    options.onProgress?.(new CustomEvent<PutEndEvent>('kad-dht:put:end', { detail: { key, k: this.k, attempted, n } }))
   }
 
   /**

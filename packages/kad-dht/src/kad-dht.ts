@@ -250,6 +250,7 @@ export class KadDHT extends TypedEventEmitter<PeerDiscoveryEvents> implements Ka
     const recordLocks = new RecordLocks()
 
     this.contentFetching = new ContentFetching(components, {
+      k: this.k,
       validators: this.validators,
       selectors: this.selectors,
       recordLocks,

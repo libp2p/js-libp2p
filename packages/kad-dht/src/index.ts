@@ -183,7 +183,8 @@ export type DHTProgressEvents =
   ProgressEvent<'kad-dht:query:provider', ProviderEvent> |
   ProgressEvent<'kad-dht:query:value', ValueEvent> |
   ProgressEvent<'kad-dht:query:add-peer', AddPeerEvent> |
-  ProgressEvent<'kad-dht:query:dial-peer', DialPeerEvent>
+  ProgressEvent<'kad-dht:query:dial-peer', DialPeerEvent> |
+  ProgressEvent<'kad-dht:put:end', PutEndEvent>
 
 export interface DisjointPath {
   index: number
@@ -291,6 +292,20 @@ export interface PathEndedEvent {
   type: EventTypes.PATH_ENDED
   name: 'PATH_ENDED'
   path: DisjointPath
+}
+
+/**
+ * Progress event detail, emitted once when a `put` finishes without throwing
+ */
+export interface PutEndEvent {
+  /** The key passed to `put` */
+  key: Uint8Array
+  /** The DHT's `k` parameter, can be `Infinity` */
+  k: number
+  /** How many peers we tried to send the record to, can be fewer than `k` */
+  attempted: number
+  /** How many of the attempted peers stored the record */
+  n: number
 }
 
 export type QueryEvent = SendQueryEvent | PeerResponseEvent | FinalPeerEvent | QueryErrorEvent | ProviderEvent | ValueEvent | AddPeerEvent | DialPeerEvent | PathEndedEvent
