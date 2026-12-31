@@ -295,14 +295,25 @@ export interface PathEndedEvent {
 }
 
 /**
- * Progress event detail, emitted once when a `put` finishes without throwing
+ * Emitted once when a `put` finishes, with how many peers stored the record. A
+ * `put` that stores the record on no peers does not throw, so check `stored` to
+ * find out if it needs to be retried.
  */
 export interface PutEndEvent {
-  /** The key passed to `put` */
+  /**
+   * The key passed to `put`
+   */
   key: Uint8Array
-  /** How many peers we tried to send the record to */
+
+  /**
+   * How many peers we tried to send the record to. Can be 0 if no peers were
+   * found.
+   */
   attempted: number
-  /** How many of the attempted peers stored the record */
+
+  /**
+   * How many of the attempted peers confirmed they stored the record
+   */
   stored: number
 }
 
@@ -390,6 +401,9 @@ export interface KadDHT {
    * `StaleRecordError`). Peers that enforce the same check and hold a preferred
    * record refuse the put by resetting the stream, which is reported as a
    * `QUERY_ERROR` event for that peer.
+   *
+   * Does not throw if no peers store the record. The `kad-dht:put:end` progress
+   * event reports how many did.
    */
   put(key: Uint8Array, value: Uint8Array, options?: RoutingOptions): AsyncIterable<QueryEvent>
 
