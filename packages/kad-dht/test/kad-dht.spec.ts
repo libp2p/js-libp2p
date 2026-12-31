@@ -346,7 +346,7 @@ describe('KadDHT', () => {
       const value = uint8ArrayFromString('world')
 
       const [dhtA, dhtB, dhtC] = await Promise.all([
-        testDHT.spawn({ kBucketSize: 5 }),
+        testDHT.spawn(),
         testDHT.spawn(),
         testDHT.spawn({
           // refuse to store the record
@@ -365,7 +365,7 @@ describe('KadDHT', () => {
       await drain(dhtA.dht.put(key, value, { onProgress }))
 
       const events = onProgress.args.map(([evt]) => evt).filter(evt => evt.type === 'kad-dht:put:end')
-      expect(events.map(evt => evt.detail)).to.deep.equal([{ key, k: 5, attempted: 2, n: 1 }])
+      expect(events.map(evt => evt.detail)).to.deep.equal([{ key, attempted: 2, n: 1 }])
     })
 
     it('put - reports when no peer stored the record', async function () {
@@ -390,7 +390,7 @@ describe('KadDHT', () => {
       await drain(dhtA.dht.put(key, value, { onProgress }))
 
       const events = onProgress.args.map(([evt]) => evt).filter(evt => evt.type === 'kad-dht:put:end')
-      expect(events.map(evt => evt.detail)).to.deep.equal([{ key, k: 20, attempted: 1, n: 0 }])
+      expect(events.map(evt => evt.detail)).to.deep.equal([{ key, attempted: 1, n: 0 }])
     })
 
     it('put - should require a minimum number of peers to have successful puts', async function () {

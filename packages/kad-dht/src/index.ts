@@ -300,9 +300,7 @@ export interface PathEndedEvent {
 export interface PutEndEvent {
   /** The key passed to `put` */
   key: Uint8Array
-  /** The DHT's `k` parameter, can be `Infinity` */
-  k: number
-  /** How many peers we tried to send the record to, can be fewer than `k` */
+  /** How many peers we tried to send the record to */
   attempted: number
   /** How many of the attempted peers stored the record */
   n: number

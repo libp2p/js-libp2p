@@ -27,7 +27,6 @@ import type { AbortOptions, Logger, RoutingOptions } from '@libp2p/interface'
 import type { Key } from 'interface-datastore'
 
 export interface ContentFetchingInit {
-  k: number
   validators: Validators
   selectors: Selectors
   recordLocks: RecordLocks
@@ -40,7 +39,6 @@ export interface ContentFetchingInit {
 
 export class ContentFetching {
   private readonly log: Logger
-  private readonly k: number
   private readonly components: KadDHTComponents
   private readonly validators: Validators
   private readonly selectors: Selectors
@@ -54,7 +52,6 @@ export class ContentFetching {
     const { validators, selectors, recordLocks, peerRouting, queryManager, network, logPrefix } = init
 
     this.components = components
-    this.k = init.k
     this.log = components.logger.forComponent(`${logPrefix}:content-fetching`)
     this.datastorePrefix = `${init.datastorePrefix}/record`
     this.validators = validators
@@ -252,7 +249,7 @@ export class ContentFetching {
       }
     )
 
-    options.onProgress?.(new CustomEvent<PutEndEvent>('kad-dht:put:end', { detail: { key, k: this.k, attempted, n } }))
+    options.onProgress?.(new CustomEvent<PutEndEvent>('kad-dht:put:end', { detail: { key, attempted, n } }))
   }
 
   /**
