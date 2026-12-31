@@ -339,6 +339,60 @@ describe('KadDHT', () => {
       expect(getProgress).to.have.property('called', true)
     })
 
+    it('put - reports how many peers stored the record', async function () {
+      this.timeout(10 * 1000)
+
+      const key = uint8ArrayFromString('/v/hello')
+      const value = uint8ArrayFromString('world')
+
+      const [dhtA, dhtB, dhtC] = await Promise.all([
+        testDHT.spawn(),
+        testDHT.spawn(),
+        testDHT.spawn({
+          // refuse to store the record
+          validators: {
+            v: sinon.stub().rejects(new Error('fake error'))
+          }
+        })
+      ])
+
+      await Promise.all([
+        testDHT.connect(dhtA, dhtB),
+        testDHT.connect(dhtA, dhtC)
+      ])
+
+      const onProgress = sinon.stub()
+      await drain(dhtA.dht.put(key, value, { onProgress }))
+
+      const events = onProgress.args.map(([evt]) => evt).filter(evt => evt.type === 'kad-dht:put:end')
+      expect(events.map(evt => evt.detail)).to.deep.equal([{ key, attempted: 2, stored: 1 }])
+    })
+
+    it('put - reports when no peer stored the record', async function () {
+      this.timeout(10 * 1000)
+
+      const key = uint8ArrayFromString('/v/hello')
+      const value = uint8ArrayFromString('world')
+
+      const [dhtA, dhtB] = await Promise.all([
+        testDHT.spawn(),
+        testDHT.spawn({
+          // refuse to store the record
+          validators: {
+            v: sinon.stub().rejects(new Error('fake error'))
+          }
+        })
+      ])
+
+      await testDHT.connect(dhtA, dhtB)
+
+      const onProgress = sinon.stub()
+      await drain(dhtA.dht.put(key, value, { onProgress }))
+
+      const events = onProgress.args.map(([evt]) => evt).filter(evt => evt.type === 'kad-dht:put:end')
+      expect(events.map(evt => evt.detail)).to.deep.equal([{ key, attempted: 1, stored: 0 }])
+    })
+
     it('put - should require a minimum number of peers to have successful puts', async function () {
       this.timeout(10 * 1000)
 

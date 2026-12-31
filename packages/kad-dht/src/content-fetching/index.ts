@@ -16,7 +16,7 @@ import {
 import { bestRecord, isStaleRecord } from '../record/selectors.ts'
 import { verifyRecord } from '../record/validators.ts'
 import { createPutRecord, bufferToRecordKey } from '../utils.ts'
-import type { KadDHTComponents, Validators, Selectors, ValueEvent, QueryEvent } from '../index.ts'
+import type { KadDHTComponents, Validators, Selectors, ValueEvent, QueryEvent, PutEndEvent } from '../index.ts'
 import type { Message } from '../message/dht.ts'
 import type { Network, SendMessageOptions } from '../network.ts'
 import type { PeerRouting } from '../peer-routing/index.ts'
@@ -188,6 +188,9 @@ export class ContentFetching {
       await this.components.datastore.put(dsKey, record.subarray(), options)
     }, options)
 
+    let attempted = 0
+    let stored = 0
+
     // put record to the closest peers
     yield * pipe(
       this.peerRouting.getClosestPeers(key, {
@@ -199,6 +202,8 @@ export class ContentFetching {
           if (event.name !== 'FINAL_PEER') {
             return [event]
           }
+
+          attempted++
 
           const events = []
 
@@ -225,6 +230,8 @@ export class ContentFetching {
                 error: new QueryError('Value not put correctly'),
                 path: putEvent.path
               }, options))
+            } else {
+              stored++
             }
           }
 
@@ -241,6 +248,8 @@ export class ContentFetching {
         }
       }
     )
+
+    options.onProgress?.(new CustomEvent<PutEndEvent>('kad-dht:put:end', { detail: { key, attempted, stored } }))
   }
 
   /**
