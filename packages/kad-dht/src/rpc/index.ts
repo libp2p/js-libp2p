@@ -36,6 +36,7 @@ export interface RPCInit {
   datastorePrefix: string
   peerInfoMapper: PeerInfoMapper
   incomingMessageTimeout?: number
+  connectionFilter?(connection: Connection): boolean
 }
 
 export interface RPCComponents extends GetValueHandlerComponents, PutValueHandlerComponents, FindNodeHandlerComponents, GetProvidersHandlerComponents {
@@ -52,6 +53,7 @@ export class RPC {
   }
 
   private readonly incomingMessageTimeout: number
+  private readonly connectionFilter?: (connection: Connection) => boolean
 
   constructor (components: RPCComponents, init: RPCInit) {
     this.metrics = {
@@ -62,6 +64,7 @@ export class RPC {
 
     this.log = components.logger.forComponent(`${init.logPrefix}:rpc`)
     this.incomingMessageTimeout = init.incomingMessageTimeout ?? 10_000
+    this.connectionFilter = init.connectionFilter
     this.handlers = {
       [MessageType.GET_VALUE.toString()]: new GetValueHandler(components, init),
       [MessageType.PUT_VALUE.toString()]: new PutValueHandler(components, init),
@@ -102,6 +105,12 @@ export class RPC {
    * Handle incoming streams on the dht protocol
    */
   async onIncomingStream (stream: Stream, connection: Connection): Promise<void> {
+    if (this.connectionFilter?.(connection) === false) {
+      this.log('refusing requests from %p at %a', connection.remotePeer, connection.remoteAddr)
+      stream.abort(new InvalidMessageError('Connection refused by filter'))
+      return
+    }
+
     const abortListener = (): void => {
       stream.abort(new TimeoutError())
     }

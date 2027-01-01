@@ -89,8 +89,12 @@ This DHT only works with privately dialable peers.
 
 This is for use when peers are on the local area network.
 
+`connectionFilter` keeps peers outside the network from using the DHT.
+Otherwise, a node that can be reached from the internet tells them the private
+addresses of its neighbors.
+
 ```TypeScript
-import { kadDHT, removePublicAddressesMapper } from '@libp2p/kad-dht'
+import { kadDHT, privateConnectionsFilter, removePublicAddressesMapper } from '@libp2p/kad-dht'
 import { createLibp2p } from 'libp2p'
 import { peerIdFromString } from '@libp2p/peer-id'
 import { ping } from '@libp2p/ping'
@@ -101,6 +105,7 @@ const node = await createLibp2p({
     lanDHT: kadDHT({
       protocol: '/ipfs/lan/kad/1.0.0',
       peerInfoMapper: removePublicAddressesMapper,
+      connectionFilter: privateConnectionsFilter,
       clientMode: false
     }),
     ping: ping(),
@@ -120,7 +125,7 @@ When using multiple DHTs, you should specify distinct datastore, metrics and
 log prefixes to ensure that data is kept separate for each instance.
 
 ```TypeScript
-import { kadDHT, removePublicAddressesMapper, removePrivateAddressesMapper } from '@libp2p/kad-dht'
+import { kadDHT, privateConnectionsFilter, removePublicAddressesMapper, removePrivateAddressesMapper } from '@libp2p/kad-dht'
 import { createLibp2p } from 'libp2p'
 import { peerIdFromString } from '@libp2p/peer-id'
 import { ping } from '@libp2p/ping'
@@ -131,6 +136,7 @@ const node = await createLibp2p({
     lanDHT: kadDHT({
       protocol: '/ipfs/lan/kad/1.0.0',
       peerInfoMapper: removePublicAddressesMapper,
+      connectionFilter: privateConnectionsFilter,
       clientMode: false,
       logPrefix: 'libp2p:dht-lan',
       datastorePrefix: '/dht-lan',

@@ -1,10 +1,11 @@
 import { TypedEventEmitter } from 'main-event'
 import type { KadDHTComponents } from './index.ts'
-import type { Logger, PeerId, Startable } from '@libp2p/interface'
+import type { Connection, Logger, PeerId, Startable } from '@libp2p/interface'
 
 export interface TopologyListenerInit {
   protocol: string
   logPrefix: string
+  connectionFilter?(connection: Connection): boolean
 }
 
 export interface TopologyListenerEvents {
@@ -20,6 +21,7 @@ export class TopologyListener extends TypedEventEmitter<TopologyListenerEvents> 
   private readonly protocol: string
   private running: boolean
   private registrarId?: string
+  private readonly connectionFilter?: (connection: Connection) => boolean
 
   constructor (components: KadDHTComponents, init: TopologyListenerInit) {
     super()
@@ -30,6 +32,7 @@ export class TopologyListener extends TypedEventEmitter<TopologyListenerEvents> 
     this.log = components.logger.forComponent(`${logPrefix}:topology-listener`)
     this.running = false
     this.protocol = protocol
+    this.connectionFilter = init.connectionFilter
   }
 
   isStarted (): boolean {
@@ -48,7 +51,11 @@ export class TopologyListener extends TypedEventEmitter<TopologyListenerEvents> 
 
     // register protocol with topology
     this.registrarId = await this.components.registrar.register(this.protocol, {
-      onConnect: (peerId) => {
+      onConnect: (peerId, connection) => {
+        if (this.connectionFilter?.(connection) === false) {
+          return
+        }
+
         this.log('observed peer %p with protocol %s', peerId, this.protocol)
         this.dispatchEvent(new CustomEvent('peer', {
           detail: peerId
