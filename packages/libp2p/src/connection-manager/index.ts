@@ -392,6 +392,7 @@ export class DefaultConnectionManager implements ConnectionManager, Startable {
    * Stops the Connection Manager
    */
   async stop (): Promise<void> {
+    this.started = false
     this.events.removeEventListener('connection:open', this.onConnect)
     this.events.removeEventListener('connection:close', this.onDisconnect)
 

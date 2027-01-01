@@ -1,5 +1,5 @@
 import { generateKeyPair } from '@libp2p/crypto/keys'
-import { InvalidParametersError, KEEP_ALIVE, start, stop } from '@libp2p/interface'
+import { InvalidParametersError, KEEP_ALIVE, NotStartedError, start, stop } from '@libp2p/interface'
 import { peerIdFromPrivateKey } from '@libp2p/peer-id'
 import { multiaddr } from '@multiformats/multiaddr'
 import { expect } from 'aegir/chai'
@@ -624,5 +624,13 @@ describe('Connection Manager', () => {
     expect(conn2.close.called).to.be.true()
 
     expect(connectionManager.getConnections(remotePeer)).to.have.lengthOf(0)
+  })
+
+  it('should throw NotStartedError when dialing a stopped node', async () => {
+    libp2p = await createLibp2p()
+    await libp2p.stop()
+
+    await expect(libp2p.dial(multiaddr('/ip4/127.0.0.1/tcp/4001')))
+      .to.eventually.be.rejectedWith(NotStartedError, 'Not started')
   })
 })
