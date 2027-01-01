@@ -1,7 +1,7 @@
 import { serviceCapabilities } from '@libp2p/interface'
 import { AdaptiveTimeout, byteStream } from '@libp2p/utils'
 import { setMaxListeners } from 'main-event'
-import type { ComponentLogger, Logger, Metrics, Startable, Stream } from '@libp2p/interface'
+import type { ComponentLogger, Connection, Logger, Metrics, Startable, Stream } from '@libp2p/interface'
 import type { ConnectionManager } from '@libp2p/interface-internal'
 import type { AdaptiveTimeoutInit } from '@libp2p/utils'
 
@@ -66,6 +66,7 @@ export class ConnectionMonitor implements Startable {
   private abortController?: AbortController
   private readonly timeout: AdaptiveTimeout
   private readonly abortConnectionOnPingFailure: boolean
+  private readonly pinging = new Set<string>()
 
   constructor (components: ConnectionMonitorComponents, init: ConnectionMonitorInit = {}) {
     this.components = components
@@ -92,65 +93,102 @@ export class ConnectionMonitor implements Startable {
     setMaxListeners(Infinity, this.abortController.signal)
 
     this.heartbeatInterval = setInterval(() => {
-      this.components.connectionManager.getConnections().forEach(conn => {
+      const connectionsByPeer = new Map<string, Connection[]>()
+
+      for (const conn of this.components.connectionManager.getConnections()) {
+        const peerId = conn.remotePeer.toString()
+        let connections = connectionsByPeer.get(peerId)
+
+        if (connections == null) {
+          connections = []
+          connectionsByPeer.set(peerId, connections)
+        }
+
+        connections.push(conn)
+      }
+
+      // ping the connections to each peer one after the other as the ping spec
+      // allows at most one outbound ping stream per peer, but ping different
+      // peers concurrently
+      for (const [peerId, connections] of connectionsByPeer) {
+        // the previous round of pings to this peer has not finished yet
+        if (this.pinging.has(peerId)) {
+          continue
+        }
+
+        this.pinging.add(peerId)
+
         Promise.resolve().then(async () => {
-          let start = Date.now()
-          const signal = this.timeout.getTimeoutSignal({
-            signal: this.abortController?.signal
-          })
-          let stream: Stream | undefined
-
-          try {
-            stream = await conn.newStream(this.protocol, {
-              signal,
-              runOnLimitedConnection: true
-            })
-            const bs = byteStream(stream)
-            start = Date.now()
-
-            await Promise.all([
-              bs.write(crypto.getRandomValues(new Uint8Array(PING_LENGTH)), {
-                signal
-              }),
-              bs.read({
-                bytes: PING_LENGTH,
-                signal
-              })
-            ])
-
-            conn.rtt = Date.now() - start
-
-            await stream.close({
-              signal
-            })
-          } catch (err: any) {
-            stream?.abort(err)
-
-            if (err.name !== 'UnsupportedProtocolError') {
-              throw err
+          for (const conn of connections) {
+            if (this.abortController?.signal.aborted === true) {
+              return
             }
 
-            // protocol was unsupported, but that's ok as it means the remote
-            // peer was still alive. We ran multistream-select which means two
-            // round trips (e.g. 1x for the mss header, then another for the
-            // protocol) so divide the time it took by two
-            conn.rtt = (Date.now() - start) / 2
-          } finally {
-            this.timeout.cleanUp(signal)
+            await this.pingConnection(conn)
           }
         })
           .catch(err => {
             this.log.error('error during heartbeat - %e', err)
-
-            if (this.abortConnectionOnPingFailure) {
-              this.log.error('aborting connection due to ping failure')
-              conn.abort(err)
-            } else {
-              this.log('connection ping failed, but not aborting due to abortConnectionOnPingFailure flag')
-            }
           })
-      })
+          .finally(() => {
+            this.pinging.delete(peerId)
+          })
+      }
     }, this.pingIntervalMs)
+  }
+
+  private async pingConnection (conn: Connection): Promise<void> {
+    let start = Date.now()
+    const signal = this.timeout.getTimeoutSignal({
+      signal: this.abortController?.signal
+    })
+    let stream: Stream | undefined
+
+    try {
+      stream = await conn.newStream(this.protocol, {
+        signal,
+        runOnLimitedConnection: true
+      })
+      const bs = byteStream(stream)
+      start = Date.now()
+
+      await Promise.all([
+        bs.write(crypto.getRandomValues(new Uint8Array(PING_LENGTH)), {
+          signal
+        }),
+        bs.read({
+          bytes: PING_LENGTH,
+          signal
+        })
+      ])
+
+      conn.rtt = Date.now() - start
+
+      await stream.close({
+        signal
+      })
+    } catch (err: any) {
+      stream?.abort(err)
+
+      if (err.name === 'UnsupportedProtocolError') {
+        // protocol was unsupported, but that's ok as it means the remote
+        // peer was still alive. We ran multistream-select which means two
+        // round trips (e.g. 1x for the mss header, then another for the
+        // protocol) so divide the time it took by two
+        conn.rtt = (Date.now() - start) / 2
+      } else {
+        this.log.error('error during heartbeat - %e', err)
+
+        if (this.abortConnectionOnPingFailure) {
+          this.log.error('aborting connection due to ping failure')
+          conn.abort(err)
+        } else {
+          this.log('connection ping failed, but not aborting due to abortConnectionOnPingFailure flag')
+        }
+      }
+    } finally {
+      this.timeout.cleanUp(signal)
+    }
   }
 
   stop (): void {
