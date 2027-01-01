@@ -2,11 +2,14 @@ import { stop } from '@libp2p/interface'
 import { expect } from 'aegir/chai'
 import delay from 'delay'
 import { pEvent } from 'p-event'
+import pWaitFor from 'p-wait-for'
 import { GossipsubDhi } from '../src/constants.ts'
-import { connectAllPubSubNodes, createComponentsArray } from './utils/create-pubsub.ts'
+import { createTopicScoreParams } from '../src/score/index.ts'
+import { connectAllPubSubNodes, connectPubsubNodes, createComponentsArray } from './utils/create-pubsub.ts'
 import type { GossipSubAndComponents } from './utils/create-pubsub.ts'
 
 describe('mesh overlay', () => {
+  const scoredTopic = 'scored-topic'
   let nodes: GossipSubAndComponents[]
 
   // Create pubsub nodes
@@ -16,7 +19,10 @@ describe('mesh overlay', () => {
       connected: false,
       init: {
         scoreParams: {
-          IPColocationFactorThreshold: GossipsubDhi + 3
+          IPColocationFactorThreshold: GossipsubDhi + 3,
+          topics: {
+            [scoredTopic]: createTopicScoreParams()
+          }
         }
       }
     })
@@ -69,5 +75,29 @@ describe('mesh overlay', () => {
 
     const mesh = (node0.pubsub).mesh.get(topic)
     expect(mesh).to.have.property('size').that.is.lte(GossipsubDhi)
+  })
+
+  it('should score peers as mesh members when joining and leaving a topic', async function () {
+    this.timeout(10e3)
+
+    const [node0, node1] = nodes
+    const id1 = node1.components.peerId.toString()
+    const isScoredInMesh = (): boolean | undefined => node0.pubsub.dumpPeerScoreStats()[id1]?.topics[scoredTopic]?.inMesh
+
+    // node1 is a known subscriber before node0 subscribes, so join() grafts it
+    node1.pubsub.subscribe(scoredTopic)
+    await connectPubsubNodes(node0, node1)
+    await pWaitFor(() =>
+      node0.pubsub.streamsOutbound.has(id1) &&
+      node0.pubsub.getSubscribers(scoredTopic).some((peer) => peer.toString() === id1)
+    )
+
+    node0.pubsub.subscribe(scoredTopic)
+    expect(node0.pubsub.getMeshPeers(scoredTopic)).to.include(id1)
+    expect(isScoredInMesh()).to.equal(true)
+
+    node0.pubsub.unsubscribe(scoredTopic)
+    expect(node0.pubsub.getMeshPeers(scoredTopic)).to.not.include(id1)
+    expect(isScoredInMesh()).to.equal(false)
   })
 })

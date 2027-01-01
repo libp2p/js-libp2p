@@ -1962,12 +1962,8 @@ export class GossipSub extends TypedEventEmitter<GossipSubEvents> implements Typ
 
     toAdd.forEach((id) => {
       this.log('JOIN: Add mesh link to %s in %s', id, topic)
+      this.score.graft(id, topic)
       this.sendGraft(id, [topic])
-
-      // rust-libp2p
-      // - peer_score.graft()
-      // - Self::control_pool_add()
-      // - peer_added_to_mesh()
     })
   }
 
