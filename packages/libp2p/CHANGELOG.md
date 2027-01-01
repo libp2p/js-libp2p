@@ -110,6 +110,13 @@
     * @libp2p/tcp bumped from ^9.0.14 to ^9.0.15
     * @libp2p/websockets bumped from ^8.0.14 to ^8.0.15
 
+## [3.6.3](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.6.2...libp2p-v3.6.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* **libp2p:** refuse dials after the connection manager stops ([#3817](https://github.com/libp2p/js-libp2p/issues/3817)) ([8bffb8e](https://github.com/libp2p/js-libp2p/commit/8bffb8e0ed617b37c795400671791e4cadfaa56c))
+
 ## [3.6.2](https://github.com/libp2p/js-libp2p/compare/libp2p-v3.6.1...libp2p-v3.6.2) (2026-12-24)
 
 

@@ -106,6 +106,13 @@
     * @libp2p/interface-compliance-tests bumped from ^5.3.0 to ^5.3.1
     * @libp2p/peer-store bumped from ^10.0.9 to ^10.0.10
 
+## [16.5.0](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.16...kad-dht-v16.5.0) (2027-01-01)
+
+
+### Features
+
+* **kad-dht:** emit a progress event when a put finishes ([#3837](https://github.com/libp2p/js-libp2p/issues/3837)) ([5778ff6](https://github.com/libp2p/js-libp2p/commit/5778ff627c8e5c2ca1a201ed13f2e2990149e4b4))
+
 ## [16.4.16](https://github.com/libp2p/js-libp2p/compare/kad-dht-v16.4.15...kad-dht-v16.4.16) (2026-12-22)
 
 
