@@ -4,6 +4,15 @@
 
 * bump aegir from 46.0.5 to 47.0.21 ([#343](https://github.com/libp2p/js-libp2p-daemon/issues/343)) ([704c22f](https://github.com/libp2p/js-libp2p-daemon/commit/704c22f102362c6036642a73979d262e1214baa5))
 
+## [9.0.52](https://github.com/libp2p/js-libp2p/compare/daemon-server-v9.0.51...daemon-server-v9.0.52) (2027-01-01)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @libp2p/kad-dht bumped from ^16.4.16 to ^16.5.0
+
 ## [9.0.51](https://github.com/libp2p/js-libp2p/compare/daemon-server-v9.0.50...daemon-server-v9.0.51) (2026-12-22)
 
 

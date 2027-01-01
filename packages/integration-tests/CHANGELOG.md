@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.2.39](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.38...integration-tests-v1.2.39) (2027-01-01)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/bootstrap bumped from ^12.0.44 to ^12.0.45
+    * @libp2p/daemon-client bumped from ^10.0.51 to ^10.0.52
+    * @libp2p/daemon-server bumped from ^9.0.51 to ^9.0.52
+    * @libp2p/interface-compliance-tests bumped from ^7.0.44 to ^7.0.45
+    * @libp2p/interop bumped from ^14.0.51 to ^14.0.52
+    * @libp2p/kad-dht bumped from ^16.4.16 to ^16.5.0
+    * @libp2p/mdns bumped from ^12.0.44 to ^12.0.45
+    * @libp2p/mplex bumped from ^12.0.44 to ^12.0.45
+    * @libp2p/noise bumped from ^17.0.16 to ^17.0.17
+    * @libp2p/webrtc bumped from ^8.0.5 to ^8.0.6
+    * @libp2p/webtransport bumped from ^6.0.53 to ^6.0.54
+    * @libp2p/yamux bumped from ^8.0.16 to ^8.0.17
+    * libp2p bumped from ^3.6.2 to ^3.6.3
+
 ## [1.2.38](https://github.com/libp2p/js-libp2p/compare/integration-tests-v1.2.37...integration-tests-v1.2.38) (2026-12-24)
 
 

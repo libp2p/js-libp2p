@@ -16,6 +16,25 @@
 
 * **release:** 17.0.0 [skip ci] ([3c628a2](https://github.com/ChainSafe/js-libp2p-noise/commit/3c628a2641c8ddaf0738f25128c7dfb586bdca5b))
 
+## [17.0.17](https://github.com/libp2p/js-libp2p/compare/noise-v17.0.16...noise-v17.0.17) (2027-01-01)
+
+
+### Bug Fixes
+
+* use the initiator's muxer order in the noise handshake ([#3811](https://github.com/libp2p/js-libp2p/issues/3811)) ([883d4b8](https://github.com/libp2p/js-libp2p/commit/883d4b8776c85b1abd27cb3302f2d83e0c37207f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @libp2p/daemon-client bumped from ^10.0.51 to ^10.0.52
+    * @libp2p/daemon-server bumped from ^9.0.51 to ^9.0.52
+    * @libp2p/interface-compliance-tests bumped from ^7.0.44 to ^7.0.45
+    * @libp2p/interop bumped from ^14.0.51 to ^14.0.52
+    * @libp2p/yamux bumped from ^8.0.16 to ^8.0.17
+    * libp2p bumped from ^3.6.2 to ^3.6.3
+
 ## [17.0.16](https://github.com/libp2p/js-libp2p/compare/noise-v17.0.15...noise-v17.0.16) (2026-12-24)
 
 
