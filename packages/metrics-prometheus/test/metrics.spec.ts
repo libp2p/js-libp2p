@@ -1,6 +1,6 @@
 import { defaultLogger } from '@libp2p/logger'
 import { expect } from 'aegir/chai'
-import client from 'prom-client'
+import client, { Registry } from 'prom-client'
 import { prometheusMetrics } from '../src/index.ts'
 import { randomMetricName } from './fixtures/random-metric-name.ts'
 
@@ -129,5 +129,34 @@ describe('metrics', () => {
     metric2.update(metricValue2)
 
     await expect(client.register.metrics()).to.eventually.include(`${metricName} ${metricValue2}`)
+  })
+
+  it('should report used filesystem percentage', async () => {
+    const registry = new Registry()
+    prometheusMetrics({
+      registry,
+      collectDefaultMetrics: false
+    })({
+      logger: defaultLogger()
+    })
+
+    const report = await registry.metrics()
+    const getValue = (filesystem: string): number => {
+      const match = report.match(new RegExp(`^nodejs_fs_usage_bytes\\{filesystem="${filesystem}"\\} (.+)$`, 'm'))
+
+      if (match == null) {
+        throw new Error(`did not include filesystem ${filesystem} metric`)
+      }
+
+      return Number(match[1])
+    }
+
+    const total = getValue('total')
+    const available = getValue('available')
+    const used = getValue('used')
+    const expectedUsed = ((total - available) / total) * 100
+
+    expect(total).to.be.greaterThan(0)
+    expect(used).to.be.closeTo(expectedUsed, 0.000001, 'used filesystem percentage was incorrect')
   })
 })
