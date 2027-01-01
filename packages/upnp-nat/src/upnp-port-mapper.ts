@@ -28,6 +28,7 @@ export interface UPnPPortMapperComponents {
 interface PortMapping {
   externalHost: string
   externalPort: number
+  autoConfirmAddress?: boolean
 }
 
 export interface MapPortsOptions {
@@ -94,16 +95,36 @@ export class UPnPPortMapper {
    * address changes
    */
   private remapPorts (newExternalHost: string): void {
-    for (const [key, { externalHost, externalPort }] of this.mappedPorts.entries()) {
+    for (const [key, mapping] of this.mappedPorts.entries()) {
+      const { externalHost, externalPort, autoConfirmAddress } = mapping
       const [
         host,
         port,
         transport
       ] = key.split('-')
+      const protocol = transport === 'tcp' ? 'tcp' : 'udp'
 
-      this.addressManager.removePublicAddressMapping(host, parseInt(port), externalHost, externalPort, transport === 'tcp' ? 'tcp' : 'udp')
-      this.addressManager.addPublicAddressMapping(host, parseInt(port), newExternalHost, externalPort, transport === 'tcp' ? 'tcp' : 'udp')
+      this.addressManager.removePublicAddressMapping(host, parseInt(port), externalHost, externalPort, protocol)
+      this.addressManager.addPublicAddressMapping(host, parseInt(port), newExternalHost, externalPort, protocol)
+
+      // store the new host so it is removed if the address changes again
+      mapping.externalHost = newExternalHost
+
+      if (autoConfirmAddress === true) {
+        this.confirmAddress(newExternalHost, externalPort, protocol)
+      }
     }
+  }
+
+  /**
+   * Trust an external address without waiting for it to be verified
+   */
+  private confirmAddress (externalHost: string, externalPort: number, protocol: 'tcp' | 'udp'): void {
+    const ma = multiaddr(`/ip${isIPv4(externalHost) ? 4 : 6}/${externalHost}/${protocol}/${externalPort}`)
+    this.log('auto-confirming IP address %a', ma)
+    this.addressManager.confirmObservedAddr(ma, {
+      ttl: MAX_DATE - Date.now()
+    })
   }
 
   /**
@@ -202,16 +223,16 @@ export class UPnPPortMapper {
           const mapping = await this.gateway.map(port, host, {
             protocol: protocol === 'tcp' ? 'TCP' : 'UDP'
           })
-          this.mappedPorts.set(key, mapping)
+          this.mappedPorts.set(key, {
+            externalHost: mapping.externalHost,
+            externalPort: mapping.externalPort,
+            autoConfirmAddress: options?.autoConfirmAddress
+          })
           this.addressManager.addPublicAddressMapping(mapping.internalHost, mapping.internalPort, mapping.externalHost, mapping.externalPort, protocol === 'tcp' ? 'tcp' : 'udp')
           this.log('created mapping of %s:%s to %s:%s for protocol %s', mapping.internalHost, mapping.internalPort, mapping.externalHost, mapping.externalPort, protocol)
 
           if (options?.autoConfirmAddress === true) {
-            const ma = multiaddr(`/ip${isIPv4(mapping.externalHost) ? 4 : 6}/${mapping.externalHost}/${protocol}/${mapping.externalPort}`)
-            this.log('auto-confirming IP address %a', ma)
-            this.addressManager.confirmObservedAddr(ma, {
-              ttl: MAX_DATE - Date.now()
-            })
+            this.confirmAddress(mapping.externalHost, mapping.externalPort, protocol === 'tcp' ? 'tcp' : 'udp')
           }
         } catch (err) {
           this.log.error('failed to create mapping for %s:%d for protocol - %e', host, port, protocol, err)

@@ -62,7 +62,7 @@ export class SearchGatewayFinder extends TypedEventEmitter<GatewayFinderEvents> 
           })
 
           // we've found a gateway, wait for longer before searching again
-          const searchInterval = init.searchTimeout ?? DEFAULT_GATEWAY_SEARCH_INTERVAL
+          const searchInterval = init.searchInterval ?? DEFAULT_GATEWAY_SEARCH_INTERVAL
           const searchTimeout = init.searchTimeout ?? DEFAULT_GATEWAY_SEARCH_TIMEOUT
           this.log('switching gateway search to every %dms, timing out after %dms', searchInterval, searchTimeout)
           this.findGateways.setInterval(searchInterval)
