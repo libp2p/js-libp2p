@@ -1,7 +1,7 @@
 import { createSocket } from 'node:dgram'
 import { once } from 'node:events'
 import { isIPv4 } from '@chainsafe/is-ip'
-import { IceUdpMuxListener } from 'node-datachannel'
+import { nonstandard } from '@webrtc-node/webrtc'
 import { handleStunRequest } from './stun.ts'
 import type { StunRequestCallback } from './stun.ts'
 import type { Logger } from '@libp2p/interface'
@@ -18,14 +18,14 @@ export interface StunServer {
 export const MAX_EPHEMERAL_BIND_ATTEMPTS = 5
 
 export async function stunListener (host: string, port: number, log: Logger, cb: StunRequestCallback): Promise<StunServer> {
-  let listener: IceUdpMuxListener
+  let listener: nonstandard.IceUdpMuxListener
 
   for (let attempt = 1; ; attempt++) {
-    // libjuice cannot allocate an ephemeral port itself. Probe UDP, not TCP.
+    // find a free port up front. Probe UDP, not TCP.
     const candidate = port === 0 ? await getUDPPort(host) : port
 
     try {
-      listener = new IceUdpMuxListener(candidate, host)
+      listener = new nonstandard.IceUdpMuxListener(candidate, host)
       port = candidate
       break
     } catch (err) {

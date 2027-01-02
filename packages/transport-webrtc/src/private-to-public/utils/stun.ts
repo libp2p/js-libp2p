@@ -1,6 +1,6 @@
 import { UFRAG_PREFIX_V1, UFRAG_PREFIX_V2 } from '../../constants.ts'
 import type { Logger } from '@libp2p/interface'
-import type { IceUdpMuxRequest } from 'node-datachannel'
+import type { nonstandard } from '@webrtc-node/webrtc'
 
 // ICE credential charset and length, per RFC 8839 section 5.4
 // (ice-char = ALPHA / DIGIT / "+" / "/"; ufrag = 4*256ice-char;
@@ -83,7 +83,7 @@ export interface StunRequestCallback {
  * where an invalid value aborts the process, so anything malformed is dropped
  * here.
  */
-export function handleStunRequest (request: IceUdpMuxRequest, log: Logger, cb: StunRequestCallback): void {
+export function handleStunRequest (request: nonstandard.IceUdpMuxRequest, log: Logger, cb: StunRequestCallback): void {
   if (request.ufrag == null) {
     return
   }

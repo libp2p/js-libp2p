@@ -24,8 +24,8 @@ class RTCPeerConnectionMultiaddrConnection extends AbstractMultiaddrConnection {
         // nothing else to do but close the connection
         this.onTransportClosed()
 
-        // only necessary with node-datachannel
-        // https://github.com/murat-dogan/node-datachannel/issues/366#issuecomment-3228453155
+        // release the resources of a failed peer connection, this is a no-op if
+        // it is already closed
         this.peerConnection.close()
       }
     }
