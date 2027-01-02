@@ -65,7 +65,15 @@ class WebTransportStreamMuxer extends AbstractStreamMuxer<WebTransportStream> {
   }
 
   sendReset (): void {
-    this.webTransport.close()
+    // Chromium crashes if WebTransport.close() runs in the same task as
+    // WritableStreamDefaultWriter.abort() on a stream with a pending write
+    queueMicrotask(() => {
+      try {
+        this.webTransport.close()
+      } catch (err) {
+        this.log.error('error closing wt session - %e', err)
+      }
+    })
   }
 }
 

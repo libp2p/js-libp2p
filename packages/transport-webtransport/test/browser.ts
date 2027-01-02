@@ -150,4 +150,22 @@ describe('libp2p-webtransport', () => {
     // should have set timeline events
     expect(stream.timeline.close).to.be.greaterThan(0)
   })
+
+  it('aborts a connection with a pending stream write', async () => {
+    if (process.env.GO_LIBP2P_ADDR == null) {
+      throw new Error('GO_LIBP2P_ADDR not found')
+    }
+
+    const maStr: string = process.env.GO_LIBP2P_ADDR
+    const ma = multiaddr(maStr)
+
+    const conn = await node.dial(ma)
+    const stream = await conn.newStream('/echo/1.0.0')
+
+    stream.send(Uint8Array.from([1]))
+    conn.abort(new Error('abort'))
+
+    expect(conn.status).to.equal('aborted')
+    expect(conn.timeline.close).to.be.greaterThan(0)
+  })
 })

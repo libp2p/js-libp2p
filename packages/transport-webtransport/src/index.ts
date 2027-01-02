@@ -151,18 +151,33 @@ class WebTransportTransport implements Transport<WebTransportDialEvents> {
           return
         }
 
+        closed = true
+
+        // This is how we specify the connection is closed and shouldn't be used.
+        if (maConn != null) {
+          maConn.timeline.close = Date.now()
+        }
+
+        const closeSession = (): void => {
+          try {
+            wt.close()
+          } catch (err) {
+            this.log.error('error closing wt session - %e', err)
+          }
+        }
+
         try {
           this.metrics?.dialerEvents.increment({ [metric]: true })
-          wt.close()
         } catch (err) {
           this.log.error('error closing wt session - %e', err)
-        } finally {
-          // This is how we specify the connection is closed and shouldn't be used.
-          if (maConn != null) {
-            maConn.timeline.close = Date.now()
-          }
+        }
 
-          closed = true
+        if (metric === 'abort') {
+          // Chromium crashes if WebTransport.close() runs in the same task as
+          // WritableStreamDefaultWriter.abort() on a stream with a pending write
+          queueMicrotask(closeSession)
+        } else {
+          closeSession()
         }
       }
 
