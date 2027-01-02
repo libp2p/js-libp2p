@@ -123,10 +123,26 @@ export class RPC {
         break
       }
 
-      const message = await messages.read({
-        signal,
-        limits: REQUEST_LIMITS
-      })
+      let message: Message
+
+      try {
+        message = await messages.read({
+          signal,
+          limits: REQUEST_LIMITS
+        })
+      } catch (err: any) {
+        if (err?.name !== 'UnexpectedEOFError') {
+          throw err
+        }
+
+        // the remote closed its end while we waited for another message - close
+        // ours without a reset as that can discard a response still being sent
+        await stream.close({
+          signal
+        })
+
+        break
+      }
 
       const stopSuccessTimer = this.metrics?.rpcTime?.timer(message.type.toString())
       const stopErrorTimer = this.metrics?.rpcTime?.timer(message.type.toString())
