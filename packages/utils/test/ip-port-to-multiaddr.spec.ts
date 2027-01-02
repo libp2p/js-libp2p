@@ -38,6 +38,17 @@ describe('IP and port to Multiaddr', () => {
     expect(() => ipPortToMultiaddr(ip, port)).to.throw('invalid ip:port for creating a multiaddr').with.property('name', 'InvalidParametersError')
   })
 
+  it('accepts TCP port boundaries', () => {
+    expect(ipPortToMultiaddr('127.0.0.1', 0).toString()).to.equal('/ip4/127.0.0.1/tcp/0')
+    expect(ipPortToMultiaddr('::1', '65535').toString()).to.equal('/ip6/::1/tcp/65535')
+  })
+
+  it('rejects malformed or out-of-range ports', () => {
+    for (const port of ['42abc', '42.5', '', -1, 1.5, 65536]) {
+      expect(() => ipPortToMultiaddr('127.0.0.1', port)).to.throw('invalid port provided')
+    }
+  })
+
   it('throws for invalid port', () => {
     const ip = '127.0.0.1'
     const port = 'garbage'
