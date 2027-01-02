@@ -56,6 +56,20 @@ describe('circuit-relay server reservation store', function () {
     expect(addEventListener.called).to.be.false()
   })
 
+  it('should not expire a new reservation when a removed one would have expired', async function () {
+    const store = new ReservationStore({ logger: defaultLogger() }, { maxReservations: 1, reservationTtl: 200 })
+    const privateKey = await generateKeyPair('Ed25519')
+    const peer = peerIdFromPrivateKey(privateKey)
+
+    store.reserve(peer, multiaddr())
+    await new Promise(resolve => setTimeout(resolve, 150))
+    store.removeReservation(peer)
+    store.reserve(peer, multiaddr())
+    await new Promise(resolve => setTimeout(resolve, 100))
+
+    expect(store.get(peer)).to.be.ok()
+  })
+
   it('should fail to add reservation on exceeding limit', async function () {
     const store = new ReservationStore({ logger: defaultLogger() }, { maxReservations: 0 })
     const privateKey = await generateKeyPair('Ed25519')

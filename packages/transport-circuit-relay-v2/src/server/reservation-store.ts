@@ -82,6 +82,9 @@ export class ReservationStore {
   }
 
   removeReservation (peer: PeerId): void {
+    // stop the expiry timer, otherwise it would later delete a newer reservation
+    // made by the same peer
+    this.reservations.get(peer)?.signal.clear()
     this.reservations.delete(peer)
   }
 

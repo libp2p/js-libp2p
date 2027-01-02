@@ -27,6 +27,7 @@ interface StubbedCircuitRelayServerComponents {
   privateKey: PrivateKey
   connectionManager: StubbedInstance<ConnectionManager>
   connectionGater: StubbedInstance<ConnectionGater>
+  events: TypedEventTarget<Libp2pEvents>
   logger: ComponentLogger
 }
 
@@ -166,6 +167,7 @@ describe('circuit-relay hop protocol', function () {
       privateKey: relayServerKey,
       connectionManager: stubInterface<ConnectionManager>(),
       connectionGater: stubInterface<ConnectionGater>(),
+      events: new TypedEventEmitter<Libp2pEvents>(),
       logger: defaultLogger()
     }
     relayNode = {
@@ -271,6 +273,22 @@ describe('circuit-relay hop protocol', function () {
       expect(successResponse).to.have.property('type', HopMessage.Type.STATUS)
       expect(successResponse).to.have.property('status', Status.OK)
       expect(relayNode.server.reservations.get(peers[0].components.peerId)).to.be.ok()
+    })
+
+    it('should remove reservation when the peer disconnects', async () => {
+      await start(relayNode.server)
+
+      await expect(makeReservation(clientNode, relayNode)).to.eventually.have.nested.property('response.status', Status.OK)
+      await expect(makeReservation(targetNode, relayNode)).to.eventually.have.nested.property('response.status', Status.OK)
+
+      relayNode.components.events.safeDispatchEvent('peer:disconnect', {
+        detail: clientNode.components.peerId
+      })
+
+      expect(relayNode.server.reservations.get(clientNode.components.peerId)).to.be.undefined()
+      expect(relayNode.server.reservations.get(targetNode.components.peerId)).to.be.ok()
+
+      await stop(relayNode.server)
     })
 
     it('should tag peer making reservation', async () => {

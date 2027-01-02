@@ -74,6 +74,7 @@ export class CircuitRelayServer extends TypedEventEmitter<RelayServerEvents> imp
     setMaxListeners(Infinity, this.shutdownController.signal)
 
     this.onHop = this.onHop.bind(this)
+    this.onPeerDisconnect = this.onPeerDisconnect.bind(this)
   }
 
   readonly [Symbol.toStringTag] = '@libp2p/circuit-relay-v2-server'
@@ -95,6 +96,7 @@ export class CircuitRelayServer extends TypedEventEmitter<RelayServerEvents> imp
       maxOutboundStreams: this.maxOutboundHopStreams,
       runOnLimitedConnection: true
     })
+    this.components.events.addEventListener('peer:disconnect', this.onPeerDisconnect)
 
     this.started = true
   }
@@ -103,11 +105,20 @@ export class CircuitRelayServer extends TypedEventEmitter<RelayServerEvents> imp
    * Stop Relay service
    */
   async stop (): Promise<void> {
+    this.components.events.removeEventListener('peer:disconnect', this.onPeerDisconnect)
     this.reservationStore.clear()
     this.shutdownController.abort()
     await this.components.registrar.unhandle(RELAY_V2_HOP_CODEC)
 
     this.started = false
+  }
+
+  /**
+   * A reservation is only valid while there is a connection to the peer that
+   * made it - this event is emitted when the last connection closes
+   */
+  private onPeerDisconnect (evt: CustomEvent<PeerId>): void {
+    this.reservationStore.removeReservation(evt.detail)
   }
 
   async onHop (stream: Stream, connection: Connection): Promise<void> {
