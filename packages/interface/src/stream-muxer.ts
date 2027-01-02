@@ -63,9 +63,9 @@ export interface StreamMuxerOptions<MuxedStreamOptions extends StreamOptions = S
 export interface StreamOptions {
   /**
    * If no data is sent or received in this number of ms the stream will be
-   * reset and an 'error' event emitted.
+   * aborted with an InactivityTimeoutError.
    *
-   * @default 120_000
+   * @default Infinity
    */
   inactivityTimeout?: number
 

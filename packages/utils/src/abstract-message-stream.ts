@@ -1,4 +1,4 @@
-import { StreamResetError, TypedEventEmitter, StreamMessageEvent, StreamBufferError, StreamResetEvent, StreamAbortEvent, StreamCloseEvent, StreamStateError } from '@libp2p/interface'
+import { InactivityTimeoutError, StreamResetError, TypedEventEmitter, StreamMessageEvent, StreamBufferError, StreamResetEvent, StreamAbortEvent, StreamCloseEvent, StreamStateError } from '@libp2p/interface'
 import { pushable } from 'it-pushable'
 import { raceSignal } from 'race-signal'
 import { Uint8ArrayList } from 'uint8arraylist'
@@ -7,6 +7,7 @@ import type { MessageStreamEvents, MessageStreamStatus, MessageStream, AbortOpti
 import type { Logger } from '@libp2p/logger'
 
 const DEFAULT_MAX_READ_BUFFER_LENGTH = Math.pow(2, 20) * 4 // 4MB
+const MAX_TIMER_DELAY = Math.pow(2, 31) - 1 // longer timers fire immediately
 
 export interface MessageStreamInit extends StreamOptions {
   /**
@@ -42,7 +43,6 @@ export interface SendResult {
 export abstract class AbstractMessageStream<Timeline extends MessageStreamTimeline = MessageStreamTimeline> extends TypedEventEmitter<MessageStreamEvents> implements MessageStream {
   public status: MessageStreamStatus
   public readonly timeline: Timeline
-  public inactivityTimeout: number
   public maxReadBufferLength: number
   public maxWriteBufferLength?: number
   public readonly log: Logger
@@ -67,6 +67,10 @@ export abstract class AbstractMessageStream<Timeline extends MessageStreamTimeli
 
   #readableEnded = false
 
+  #inactivityTimeout = Infinity
+  #inactivityTimer?: ReturnType<typeof setTimeout>
+  #lastActivity = Date.now()
+
   /**
    * The error the stream was aborted or reset with, thrown by async iterators
    * after they have yielded all received data and by onDrain once closed
@@ -87,7 +91,7 @@ export abstract class AbstractMessageStream<Timeline extends MessageStreamTimeli
     this.status = 'open'
     this.log = init.log
     this.direction = init.direction ?? 'outbound'
-    this.inactivityTimeout = init.inactivityTimeout ?? 120_000
+    this.inactivityTimeout = init.inactivityTimeout ?? Infinity
     this.maxReadBufferLength = init.maxReadBufferLength ?? DEFAULT_MAX_READ_BUFFER_LENGTH
     this.maxWriteBufferLength = init.maxWriteBufferLength
     this.maxMessageSize = init.maxMessageSize
@@ -132,6 +136,40 @@ export abstract class AbstractMessageStream<Timeline extends MessageStreamTimeli
       this.onDrainPromise = undefined
     }
     this.addEventListener('close', rejectOnDrainOnClose)
+
+    const stopInactivityTimerOnClose = (): void => {
+      clearTimeout(this.#inactivityTimer)
+    }
+    this.addEventListener('close', stopInactivityTimerOnClose)
+  }
+
+  get inactivityTimeout (): number {
+    return this.#inactivityTimeout
+  }
+
+  set inactivityTimeout (ms: number) {
+    this.#inactivityTimeout = ms
+    this.#lastActivity = Date.now()
+    this.checkInactivityAfter(ms)
+  }
+
+  private checkInactivityAfter (ms: number): void {
+    clearTimeout(this.#inactivityTimer)
+
+    if (ms === Infinity || (this.status !== 'open' && this.status !== 'closing')) {
+      return
+    }
+
+    this.#inactivityTimer = setTimeout(() => {
+      const remaining = this.#lastActivity + this.#inactivityTimeout - Date.now()
+
+      if (remaining > 0) {
+        this.checkInactivityAfter(remaining)
+        return
+      }
+
+      this.abort(new InactivityTimeoutError(`No data was sent or received in ${this.#inactivityTimeout}ms`))
+    }, Math.min(ms, MAX_TIMER_DELAY))
   }
 
   get readBufferLength (): number {
@@ -365,6 +403,8 @@ export abstract class AbstractMessageStream<Timeline extends MessageStreamTimeli
       return
     }
 
+    this.#lastActivity = Date.now()
+
     // discard the data if our readable end is closed
     if (this.readStatus === 'closing' || this.readStatus === 'closed') {
       this.log('ignoring data - read status %s', this.readStatus)
@@ -566,6 +606,10 @@ export abstract class AbstractMessageStream<Timeline extends MessageStreamTimeli
 
         canSendMore = sendResult.canSendMore
         sentBytes += sendResult.sentBytes
+
+        if (sendResult.sentBytes > 0) {
+          this.#lastActivity = Date.now()
+        }
 
         if (sendResult.sentBytes !== willSend.byteLength) {
           willSend.consume(sendResult.sentBytes)

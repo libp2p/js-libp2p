@@ -290,6 +290,19 @@ export class TimeoutError extends Error {
 }
 
 /**
+ * Thrown when a stream was aborted because no data was sent or received within
+ * its inactivity timeout
+ */
+export class InactivityTimeoutError extends Error {
+  static name = 'InactivityTimeoutError'
+
+  constructor (message = 'Inactivity timeout') {
+    super(message)
+    this.name = 'InactivityTimeoutError'
+  }
+}
+
+/**
  * Thrown when a startable component is interacted with but it has not been
  * started yet
  */
