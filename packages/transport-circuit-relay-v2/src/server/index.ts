@@ -303,7 +303,9 @@ export class CircuitRelayServer extends TypedEventEmitter<RelayServerEvents> imp
       return
     }
 
-    const destinationConnection = connections[0]
+    // use the newest connection - a peer that has changed network may still have
+    // an older one that is dead but has not timed out yet
+    const destinationConnection = connections[connections.length - 1]
 
     const destinationStream = await this.stopHop({
       connection: destinationConnection,

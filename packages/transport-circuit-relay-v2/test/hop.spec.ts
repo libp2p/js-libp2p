@@ -320,6 +320,35 @@ describe('circuit-relay hop protocol', function () {
       expect(response).to.have.property('status', Status.OK)
     })
 
+    it('should connect over the newest connection to the target', async () => {
+      const [stopOutgoing, stopIncoming] = await streamPair({
+        protocol: RELAY_V2_STOP_CODEC
+      })
+
+      // the target changed network so the older connection never answers
+      const olderConnection = stubInterface<Connection>({
+        newStream: Sinon.stub().rejects(new Error('connection is dead'))
+      })
+      const newerConnection = stubInterface<Connection>({
+        newStream: Sinon.stub().withArgs(RELAY_V2_STOP_CODEC).resolves(stopOutgoing)
+      })
+      relayNode.components.connectionManager.getConnections.withArgs(targetNode.components.peerId).returns([
+        olderConnection,
+        newerConnection
+      ])
+
+      void targetNode.transport.onStop(stopIncoming, stubInterface<Connection>({
+        remotePeer: relayNode.components.peerId,
+        remoteAddr: relayNode.components.addressManager.getAddresses()[0]
+      }))
+
+      await expect(makeReservation(targetNode, relayNode)).to.eventually.have.nested.property('response.status', Status.OK)
+
+      const { response } = await sendConnect(clientNode, targetNode, relayNode)
+      expect(response).to.have.property('status', Status.OK)
+      expect(olderConnection.newStream.called).to.be.false()
+    })
+
     it('should fail to connect - invalid request', async () => {
       // both peers make a reservation on the relay
       await expect(makeReservation(clientNode, relayNode)).to.eventually.have.nested.property('response.status', Status.OK)
