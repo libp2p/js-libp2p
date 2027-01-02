@@ -101,6 +101,17 @@ export class Ping implements Startable, PingInterface {
     })
     const log = stream.log.newScope('ping')
 
+    // wait for at most `timeout` ms for the pong if no signal was passed
+    if (options.signal == null) {
+      const signal = AbortSignal.timeout(this.timeout)
+      setMaxListeners(Infinity, signal)
+
+      options = {
+        ...options,
+        signal
+      }
+    }
+
     try {
       const start = Date.now()
       const finished = Promise.withResolvers<number>()
