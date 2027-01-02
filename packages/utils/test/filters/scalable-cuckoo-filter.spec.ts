@@ -1,4 +1,5 @@
 import { expect } from 'aegir/chai'
+import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
 import { ScalableCuckooFilter, createScalableCuckooFilter } from '../../src/filters/scalable-cuckoo-filter.ts'
 
 describe('scalable-cuckoo-filter', () => {
@@ -14,13 +15,17 @@ describe('scalable-cuckoo-filter', () => {
     })
   })
 
-  it('add 150k keys', () => {
-    for (let i = 0; i < 150000; i++) {
-      const rand = crypto.getRandomValues(new Uint8Array(36))
-      keys.push(rand)
+  function addKeys (count: number): void {
+    for (let i = 0; i < count; i++) {
+      const key = uint8ArrayFromString(`key-${i}`)
+      keys.push(key)
 
-      expect(cuckoo.add(rand)).to.be.true()
+      expect(cuckoo.add(key)).to.be.true()
     }
+  }
+
+  it('add 150k keys', () => {
+    addKeys(150000)
 
     // collisions may occur
     expect(cuckoo.count).to.be.greaterThan(140000)
@@ -29,12 +34,16 @@ describe('scalable-cuckoo-filter', () => {
   })
 
   it('check keys are in filter', () => {
+    addKeys(5000)
+
     for (const key of keys) {
       expect(cuckoo.has(key)).to.be.true()
     }
   })
 
   it('removes keys', () => {
+    addKeys(5000)
+
     for (const key of keys) {
       expect(cuckoo.remove(key)).to.be.true()
       expect(cuckoo.has(key)).to.be.false()

@@ -30,7 +30,7 @@ export class Bucket {
       }
     }
 
-    return true
+    return false
   }
 
   swap (fingerprint: Fingerprint): Fingerprint | null {
