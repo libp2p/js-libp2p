@@ -11,12 +11,14 @@ interface WebTransportStreamInit extends AbstractStreamInit {
 export class WebTransportStream extends AbstractStream {
   private readonly writer: WritableStreamDefaultWriter<Uint8Array>
   private readonly reader: ReadableStreamDefaultReader<Uint8Array>
+  private reading: boolean
 
   constructor (init: WebTransportStreamInit) {
     super(init)
 
     this.writer = init.stream.writable.getWriter()
     this.reader = init.stream.readable.getReader()
+    this.reading = false
 
     void this.writer.closed
       .then(() => {
@@ -39,6 +41,13 @@ export class WebTransportStream extends AbstractStream {
   }
 
   private readData (): void {
+    // still waiting for data requested before the stream was paused
+    if (this.reading) {
+      return
+    }
+
+    this.reading = true
+
     Promise.resolve()
       .then(async () => {
         while (true) {
@@ -55,15 +64,14 @@ export class WebTransportStream extends AbstractStream {
           }
 
           if (this.readStatus === 'paused') {
-            break
+            // keep the lock on the reader, it is used again after resuming
+            this.reading = false
+            return
           }
         }
       })
       .catch(err => {
         this.abort(err)
-      })
-      .finally(() => {
-        this.reader.releaseLock()
       })
   }
 
@@ -119,6 +127,8 @@ export class WebTransportStream extends AbstractStream {
   async sendCloseRead (options?: AbortOptions): Promise<void> {
     this.log('sendCloseRead cancelling reader')
     await raceSignal(this.reader.cancel(), options?.signal)
+    // a paused stream is not reading, so would not see the end of the data
+    this.readData()
     this.log('sendCloseRead cancelled reader')
   }
 
