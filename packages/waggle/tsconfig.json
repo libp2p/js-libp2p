@@ -1,0 +1,45 @@
+{
+  "extends": "aegir/src/config/tsconfig.aegir.json",
+  "compilerOptions": {
+    "outDir": "dist"
+  },
+  "include": [
+    "src",
+    "test"
+  ],
+  "references": [
+    {
+      "path": "../crypto"
+    },
+    {
+      "path": "../connection-encrypter-plaintext"
+    },
+    {
+      "path": "../interface"
+    },
+    {
+      "path": "../interface-internal"
+    },
+    {
+      "path": "../libp2p"
+    },
+    {
+      "path": "../logger"
+    },
+    {
+      "path": "../peer-id"
+    },
+    {
+      "path": "../protocol-identify"
+    },
+    {
+      "path": "../stream-multiplexer-yamux"
+    },
+    {
+      "path": "../transport-memory"
+    },
+    {
+      "path": "../utils"
+    }
+  ]
+}
