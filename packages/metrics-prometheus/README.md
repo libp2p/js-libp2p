@@ -94,6 +94,11 @@ rate(libp2p_tcp_dialer_errors_total[30s])
 $ npm i @libp2p/prometheus-metrics
 ```
 
+# Extracting metrics
+
+See [Extracting metrics](../../doc/METRICS.md#extracting-metrics) for a general
+overview of exposing libp2p metrics to Prometheus and other monitoring systems.
+
 # API Docs
 
 - <https://libp2p.github.io/js-libp2p/modules/_libp2p_prometheus-metrics.html>
