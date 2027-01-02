@@ -175,6 +175,29 @@ describe('save', () => {
     })).to.eventually.be.rejectedWith(/does not match peer id/)
   })
 
+  it('should return the public key of an ML-DSA peer looked up by its hash', async () => {
+    const key = await generateKeyPair('MLDSA')
+    const mldsaPeer = peerIdFromPrivateKey(key)
+    // an id resolved from its multihash has no embedded public key
+    const peerWithoutPublicKey = peerIdFromMultihash(mldsaPeer.toMultihash())
+
+    await peerStore.save(mldsaPeer, {
+      multiaddrs: [addr1]
+    })
+
+    const stored = await peerStore.get(peerWithoutPublicKey)
+    expect(stored.id.publicKey?.equals(key.publicKey)).to.be.true()
+  })
+
+  it('should not set a public key that does not match an ML-DSA peer id', async () => {
+    const mldsaPeer = peerIdFromPrivateKey(await generateKeyPair('MLDSA'))
+    const wrongKey = await generateKeyPair('MLDSA')
+
+    await expect(peerStore.save(peerIdFromMultihash(mldsaPeer.toMultihash()), {
+      publicKey: wrongKey.publicKey
+    })).to.eventually.be.rejectedWith(/does not match peer id/)
+  })
+
   it('should not store a public key if already stored', async () => {
     // @ts-expect-error private fields
     const spy = sinon.spy(peerStore.store, 'save')

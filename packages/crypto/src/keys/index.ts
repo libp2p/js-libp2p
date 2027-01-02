@@ -16,13 +16,15 @@ import { generateECDSAKeyPair, pkiMessageToECDSAPrivateKey, pkiMessageToECDSAPub
 import { privateKeyLength as ed25519PrivateKeyLength, publicKeyLength as ed25519PublicKeyLength } from './ed25519/index.ts'
 import { generateEd25519KeyPair, generateEd25519KeyPairFromSeed, unmarshalEd25519PrivateKey, unmarshalEd25519PublicKey } from './ed25519/utils.ts'
 import * as pb from './keys.ts'
+import { isMLDSAPrivateKeyPKCS8, isMLDSAPublicKeySPKI } from './mldsa/der.ts'
+import { generateMLDSAKeyPair, generateMLDSAKeyPairFromSeed, unmarshalMLDSAPrivateKey, unmarshalMLDSAPublicKey } from './mldsa/utils.ts'
 import { decodeDer } from './rsa/der.ts'
 import { RSAES_PKCS1_V1_5_OID } from './rsa/index.ts'
 import { pkcs1ToRSAPrivateKey, pkixToRSAPublicKey, generateRSAKeyPair, pkcs1MessageToRSAPrivateKey, pkixMessageToRSAPublicKey, jwkToRSAPrivateKey } from './rsa/utils.ts'
 import { privateKeyLength as secp256k1PrivateKeyLength, publicKeyLength as secp256k1PublicKeyLength } from './secp256k1/index.ts'
 import { generateSecp256k1KeyPair, unmarshalSecp256k1PrivateKey, unmarshalSecp256k1PublicKey } from './secp256k1/utils.ts'
 import type { Curve } from './ecdsa/index.ts'
-import type { AbortOptions, PeerId, PrivateKey, PublicKey, KeyType, RSAPrivateKey, Secp256k1PrivateKey, Ed25519PrivateKey, Secp256k1PublicKey, Ed25519PublicKey, ECDSAPrivateKey, ECDSAPublicKey } from '@libp2p/interface'
+import type { AbortOptions, PeerId, PrivateKey, PublicKey, KeyType, RSAPrivateKey, Secp256k1PrivateKey, Ed25519PrivateKey, Secp256k1PublicKey, Ed25519PublicKey, ECDSAPrivateKey, ECDSAPublicKey, MLDSAPrivateKey, MLDSAVariant } from '@libp2p/interface'
 import type { MultihashDigest } from 'multiformats'
 import type { Digest } from 'multiformats/hashes/digest'
 
@@ -38,6 +40,7 @@ export async function generateKeyPair (type: 'Ed25519'): Promise<Ed25519PrivateK
 export async function generateKeyPair (type: 'secp256k1'): Promise<Secp256k1PrivateKey>
 export async function generateKeyPair (type: 'ECDSA', curve?: Curve): Promise<ECDSAPrivateKey>
 export async function generateKeyPair (type: 'RSA', bits?: number): Promise<RSAPrivateKey>
+export async function generateKeyPair (type: 'MLDSA', variant?: MLDSAVariant): Promise<MLDSAPrivateKey>
 export async function generateKeyPair (type: KeyType, bits?: number): Promise<PrivateKey>
 export async function generateKeyPair (type: KeyType, bits?: number | string): Promise<unknown> {
   if (type === 'Ed25519') {
@@ -56,20 +59,29 @@ export async function generateKeyPair (type: KeyType, bits?: number | string): P
     return generateECDSAKeyPair(toCurve(bits))
   }
 
+  if (type === 'MLDSA') {
+    return generateMLDSAKeyPair(toMLDSAVariant(bits))
+  }
+
   throw new UnsupportedKeyTypeError()
 }
 
 /**
  * Generates a keypair of the given type from the passed seed.  Currently only
- * supports Ed25519 keys.
+ * supports Ed25519 and ML-DSA keys.
  *
  * Seed is a 32 byte uint8array
  */
 export async function generateKeyPairFromSeed (type: 'Ed25519', seed: Uint8Array): Promise<Ed25519PrivateKey>
+export async function generateKeyPairFromSeed (type: 'MLDSA', seed: Uint8Array, variant?: MLDSAVariant): Promise<MLDSAPrivateKey>
 export async function generateKeyPairFromSeed <T extends KeyType> (type: T, seed: Uint8Array, bits?: number): Promise<never>
-export async function generateKeyPairFromSeed (type: string, seed: Uint8Array): Promise<unknown> {
+export async function generateKeyPairFromSeed (type: string, seed: Uint8Array, variant?: number | string): Promise<unknown> {
+  if (type === 'MLDSA') {
+    return generateMLDSAKeyPairFromSeed(seed, toMLDSAVariant(variant))
+  }
+
   if (type !== 'Ed25519') {
-    throw new UnsupportedKeyTypeError('Seed key derivation only supported for Ed25519 keys')
+    throw new UnsupportedKeyTypeError('Seed key derivation only supported for Ed25519 and ML-DSA keys')
   }
 
   return generateEd25519KeyPairFromSeed(seed)
@@ -97,6 +109,10 @@ export function publicKeyFromProtobuf (buf: Uint8Array, digest?: Digest<18, numb
       return unmarshalSecp256k1PublicKey(data)
     case pb.KeyType.ECDSA:
       return unmarshalECDSAPublicKey(data)
+    case pb.KeyType.PKIX:
+      // the only algorithm accepted in the generic container is ML-DSA, any
+      // other SubjectPublicKeyInfo is rejected
+      return unmarshalMLDSAPublicKey(data)
     default:
       throw new UnsupportedKeyTypeError()
   }
@@ -110,6 +126,8 @@ export function publicKeyFromRaw (buf: Uint8Array): PublicKey {
     return unmarshalEd25519PublicKey(buf)
   } else if (buf.byteLength === secp256k1PublicKeyLength) {
     return unmarshalSecp256k1PublicKey(buf)
+  } else if (isMLDSAPublicKeySPKI(buf)) {
+    return unmarshalMLDSAPublicKey(buf)
   }
 
   const message = decodeDer(buf)
@@ -154,7 +172,7 @@ export function publicKeyFromMultihash (digest: MultihashDigest<0x0>): Ed25519Pu
  */
 export function publicKeyToProtobuf (key: PublicKey): Uint8Array {
   return pb.PublicKey.encode({
-    Type: pb.KeyType[key.type],
+    Type: key.type === 'MLDSA' ? pb.KeyType.PKIX : pb.KeyType[key.type],
     Data: key.raw
   })
 }
@@ -196,7 +214,7 @@ export async function publicKeyForPeer (peer: Pick<PeerId, 'publicKey' | 'toMult
 /**
  * Converts a protobuf serialized private key into its representative object
  */
-export function privateKeyFromProtobuf (buf: Uint8Array): Ed25519PrivateKey | Secp256k1PrivateKey | RSAPrivateKey | ECDSAPrivateKey {
+export function privateKeyFromProtobuf (buf: Uint8Array): Ed25519PrivateKey | Secp256k1PrivateKey | RSAPrivateKey | ECDSAPrivateKey | MLDSAPrivateKey {
   const decoded = pb.PrivateKey.decode(buf)
   const data = decoded.Data ?? new Uint8Array()
 
@@ -209,6 +227,8 @@ export function privateKeyFromProtobuf (buf: Uint8Array): Ed25519PrivateKey | Se
       return unmarshalSecp256k1PrivateKey(data)
     case pb.KeyType.ECDSA:
       return unmarshalECDSAPrivateKey(data)
+    case pb.KeyType.PKCS8:
+      return unmarshalMLDSAPrivateKey(data)
     default:
       throw new UnsupportedKeyTypeError()
   }
@@ -224,6 +244,8 @@ export function privateKeyFromRaw (buf: Uint8Array): PrivateKey {
     return unmarshalEd25519PrivateKey(buf)
   } else if (buf.byteLength === secp256k1PrivateKeyLength) {
     return unmarshalSecp256k1PrivateKey(buf)
+  } else if (isMLDSAPrivateKeyPKCS8(buf)) {
+    return unmarshalMLDSAPrivateKey(buf)
   }
 
   const message = decodeDer(buf)
@@ -245,7 +267,7 @@ export function privateKeyFromRaw (buf: Uint8Array): PrivateKey {
  */
 export function privateKeyToProtobuf (key: PrivateKey): Uint8Array {
   return pb.PrivateKey.encode({
-    Type: pb.KeyType[key.type],
+    Type: key.type === 'MLDSA' ? pb.KeyType.PKCS8 : pb.KeyType[key.type],
     Data: key.raw
   })
 }
@@ -272,6 +294,14 @@ function toCurve (curve: any): Curve {
   }
 
   throw new InvalidParametersError('Unsupported curve, should be P-256, P-384 or P-521')
+}
+
+function toMLDSAVariant (variant: any): MLDSAVariant | undefined {
+  if (variant == null || variant === 'MLDSA44' || variant === 'MLDSA65' || variant === 'MLDSA87') {
+    return variant ?? undefined
+  }
+
+  throw new InvalidParametersError('Unsupported ML-DSA variant, should be MLDSA44, MLDSA65 or MLDSA87')
 }
 
 /**

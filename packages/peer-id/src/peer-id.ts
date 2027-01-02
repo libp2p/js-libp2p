@@ -21,7 +21,7 @@ import { identity } from 'multiformats/hashes/identity'
 import { equals as uint8ArrayEquals } from 'uint8arrays/equals'
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string'
 import { toString as uint8ArrayToString } from 'uint8arrays/to-string'
-import type { Ed25519PeerId as Ed25519PeerIdInterface, PeerIdType, RSAPeerId as RSAPeerIdInterface, URLPeerId as URLPeerIdInterface, Secp256k1PeerId as Secp256k1PeerIdInterface, PeerId, PublicKey, Ed25519PublicKey, Secp256k1PublicKey, RSAPublicKey } from '@libp2p/interface'
+import type { Ed25519PeerId as Ed25519PeerIdInterface, PeerIdType, RSAPeerId as RSAPeerIdInterface, URLPeerId as URLPeerIdInterface, Secp256k1PeerId as Secp256k1PeerIdInterface, MLDSAPeerId as MLDSAPeerIdInterface, PeerId, PublicKey, Ed25519PublicKey, Secp256k1PublicKey, RSAPublicKey, MLDSAPublicKey } from '@libp2p/interface'
 import type { MultihashDigest } from 'multiformats/hashes/interface'
 
 const inspect = Symbol.for('nodejs.util.inspect.custom')
@@ -37,6 +37,11 @@ interface PeerIdInit <DigestCode extends number> {
 interface RSAPeerIdInit {
   multihash: MultihashDigest<0x12>
   publicKey?: RSAPublicKey
+}
+
+interface MLDSAPeerIdInit {
+  multihash: MultihashDigest<0x12>
+  publicKey: MLDSAPublicKey
 }
 
 interface Ed25519PeerIdInit {
@@ -136,6 +141,17 @@ export class RSAPeerId extends PeerIdImpl<0x12> implements RSAPeerIdInterface {
 
   constructor (init: RSAPeerIdInit) {
     super({ ...init, type: 'RSA' })
+
+    this.publicKey = init.publicKey
+  }
+}
+
+export class MLDSAPeerId extends PeerIdImpl<0x12> implements MLDSAPeerIdInterface {
+  public readonly type = 'MLDSA'
+  public readonly publicKey: MLDSAPublicKey
+
+  constructor (init: MLDSAPeerIdInit) {
+    super({ ...init, type: 'MLDSA' })
 
     this.publicKey = init.publicKey
   }
